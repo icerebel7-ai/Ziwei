@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react'
 import type { Language } from '@/lib/i18n'
+import { translations } from '@/lib/i18n'
 import { supabase } from '@/lib/supabase'
 
 interface LanguageContextType {
@@ -92,8 +93,8 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   // Simple translation function
   const t = (path: string): string => {
     const keys = path.split('.')
-    let result: unknown = language === 'zh' ? zhTranslations : enTranslations
-    
+    let result: unknown = translations[language]
+
     for (const key of keys) {
       if (result && typeof result === 'object' && key in result) {
         result = (result as Record<string, unknown>)[key]
@@ -101,7 +102,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
         return path
       }
     }
-    
+
     return typeof result === 'string' ? result : path
   }
 
@@ -128,57 +129,3 @@ export function useLanguage() {
   return context
 }
 
-// Inline translations for simple access
-const zhTranslations = {
-  brandName: '紫微斗数',
-  brandSubtitle: '卡牌占卜',
-  nav: {
-    home: '首页',
-    divination: '占卜',
-    dailyFortune: '每日运势',
-    profile: '个人中心',
-    recharge: '充值',
-    history: '占卜记录',
-    admin: '管理后台',
-    login: '登录',
-    register: '注册',
-    logout: '退出登录',
-    back: '返回',
-    settings: '设置',
-  },
-  common: {
-    loading: '加载中...',
-    submit: '提交',
-    cancel: '取消',
-    confirm: '确认',
-    success: '成功',
-    error: '错误',
-  },
-}
-
-const enTranslations = {
-  brandName: 'Ziwei',
-  brandSubtitle: 'Card Divination',
-  nav: {
-    home: 'Home',
-    divination: 'Divination',
-    dailyFortune: 'Daily Fortune',
-    profile: 'Profile',
-    recharge: 'Recharge',
-    history: 'History',
-    admin: 'Admin',
-    login: 'Login',
-    register: 'Register',
-    logout: 'Logout',
-    back: 'Back',
-    settings: 'Settings',
-  },
-  common: {
-    loading: 'Loading...',
-    submit: 'Submit',
-    cancel: 'Cancel',
-    confirm: 'Confirm',
-    success: 'Success',
-    error: 'Error',
-  },
-}
