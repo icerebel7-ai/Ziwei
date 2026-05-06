@@ -1,441 +1,296 @@
-// Zi Wei Dou Shu Cards Data
 export interface Card {
-  id: number;
-  nameZh: string;
-  nameEn: string;
-  category: string;
-  descriptionZh: string;
-  descriptionEn: string;
-  fortuneZh: string;
-  fortuneEn: string;
+  id: string
+  nameEn: string
+  nameZh: string
+  category: 'major' | 'auxiliary' | 'malefic' | 'supporting'
+  descriptionEn: string
+  descriptionZh: string
+  fortuneEn: string
+  fortuneZh: string
+  element: 'fire' | 'earth' | 'metal' | 'water' | 'wood'
+  gradient: string
 }
 
-export const cardsData: Card[] = [
-  // 主星 (Major Stars)
+export const cards: Card[] = [
+  // 14 Main Stars (主星)
   {
-    id: 1,
-    nameZh: '紫微',
-    nameEn: 'Emperor Star',
+    id: 'zixuan',
+    nameEn: 'Zi Xuan (Purple Mystery)',
+    nameZh: '紫微星',
     category: 'major',
-    descriptionZh: '帝王之星，代表尊贵、权威与领导力',
-    descriptionEn: 'The Emperor Star represents nobility, authority, and leadership',
-    fortuneZh: '贵人相助，事业有成',
-    fortuneEn: 'Noble people assist, career success awaits'
+    descriptionEn: 'The Emperor Star, representing authority, nobility, and leadership. It governs destiny and brings opportunities for advancement.',
+    descriptionZh: '帝王之星，代表权威、尊贵与领导力。主宰命运，带来晋升发展的机遇。',
+    fortuneEn: 'Great fortune in career and status. Leadership opportunities arise.',
+    fortuneZh: '事业地位大吉，有领导晋升之运。',
+    element: 'earth',
+    gradient: 'from-purple-600 via-purple-700 to-indigo-800',
   },
   {
-    id: 2,
-    nameZh: '天机',
-    nameEn: 'Heavenly Secret',
+    id: 'tianji',
+    nameEn: 'Tian Ji (Heavenly Mechanism)',
+    nameZh: '天机星',
     category: 'major',
-    descriptionZh: '智慧之星，代表聪明、机智与谋略',
-    descriptionEn: 'The Wisdom Star represents intelligence, wit, and strategy',
-    fortuneZh: '智慧引路，灵机应变',
-    fortuneEn: 'Wisdom guides, flexibility brings success'
+    descriptionEn: 'The Cleverness Star, symbolizing intelligence, strategy, and wisdom. Associated with planning and innovative thinking.',
+    descriptionZh: '智慧之星，象征聪明、谋略与智慧。善于策划，富有创新思维。',
+    fortuneEn: 'Creative insights and strategic planning bring success.',
+    fortuneZh: '创意灵感与策略规划带来成功。',
+    element: 'wood',
+    gradient: 'from-blue-500 via-cyan-600 to-blue-700',
   },
   {
-    id: 3,
-    nameZh: '太阳',
-    nameEn: 'Sun',
+    id: 'taiyang',
+    nameEn: 'Tai Yang (Great Sun)',
+    nameZh: '太阳星',
     category: 'major',
-    descriptionZh: '光明之星，代表活力、热情与正直',
-    descriptionEn: 'The Sun Star represents vitality, passion, and integrity',
-    fortuneZh: '光明正大，前途光明',
-    fortuneEn: 'Bright and righteous, promising future ahead'
+    descriptionEn: 'The Sun Star, representing brightness, warmth, and public affairs. Brings fame, recognition, and masculine energy.',
+    descriptionZh: '太阳之星，代表光明、温暖与公众事务。带来名声、认可与阳刚之气。',
+    fortuneEn: 'Public recognition and influence grow. Opportunities in communications.',
+    fortuneZh: '公众声望提升，沟通表达方面有机缘。',
+    element: 'fire',
+    gradient: 'from-yellow-400 via-amber-500 to-orange-500',
   },
   {
-    id: 4,
-    nameZh: '武曲',
-    nameEn: 'Military Star',
+    id: 'wuqu',
+    nameEn: 'Wu Qu (Wu Tang)',
+    nameZh: '武曲星',
     category: 'major',
-    descriptionZh: '财富之星，代表刚毅、果断与财运',
-    descriptionEn: 'The Wealth Star represents determination, decisiveness, and fortune',
-    fortuneZh: '刚毅果断，财运亨通',
-    fortuneEn: 'Determined and decisive, wealth flows freely'
+    descriptionEn: 'The Military Star, representing determination, courage, and financial matters. Associated with wealth through persistence.',
+    descriptionZh: '刚毅之星，代表坚毅、勇敢与财利。凭借坚持获得财富。',
+    fortuneEn: 'Financial growth through perseverance. Unexpected income possible.',
+    fortuneZh: '通过坚持获得财务增长，可能有意外收入。',
+    element: 'metal',
+    gradient: 'from-slate-500 via-gray-600 to-slate-700',
   },
   {
-    id: 5,
-    nameZh: '天同',
-    nameEn: 'Heavenly Unity',
+    id: 'tiantong',
+    nameEn: 'Tian Tong (Heavenly Unity)',
+    nameZh: '天同星',
     category: 'major',
-    descriptionZh: '福德之星，代表和谐、平安与享受',
-    descriptionEn: 'The Blessing Star represents harmony, peace, and enjoyment',
-    fortuneZh: '和谐平安，福寿双全',
-    fortuneEn: 'Harmony and peace, blessings and longevity'
+    descriptionEn: 'The Heavenly Harmony Star, symbolizing happiness, contentment, and diplomacy. Brings joy and smooth relationships.',
+    descriptionZh: '福禄之星，象征快乐、满足与圆滑。带来愉悦与和谐的人际关系。',
+    fortuneEn: 'Harmonious relationships and enjoyable activities prevail.',
+    fortuneZh: '人际关系和谐，愉快活动增多。',
+    element: 'water',
+    gradient: 'from-teal-400 via-emerald-500 to-teal-600',
   },
   {
-    id: 6,
-    nameZh: '廉贞',
-    nameEn: 'Pure Virtue',
+    id: 'lianzhen',
+    nameEn: 'Lian Zhen (Pure Frame)',
+    nameZh: '廉贞星',
     category: 'major',
-    descriptionZh: '囚星，代表桃花、艺术与变化',
-    descriptionEn: 'The Peach Blossom Star represents romance, art, and transformation',
-    fortuneZh: '艺术天赋，魅力无限',
-    fortuneEn: 'Artistic talent, unlimited charm'
+    descriptionEn: 'The Punishment Star, representing passion, controversy, and transformation. Associated with intense emotions and changes.',
+    descriptionZh: '囚星，代表热情、争议与转变。与强烈情感和变化相关。',
+    fortuneEn: 'Passionate pursuits but beware of conflicts. Transformation ahead.',
+    fortuneZh: '追求热情但需防纠纷，前方有转变。',
+    element: 'fire',
+    gradient: 'from-red-500 via-rose-600 to-red-600',
   },
   {
-    id: 7,
-    nameZh: '天府',
-    nameEn: 'Heavenly Mansion',
+    id: 'tianfu',
+    nameEn: 'Tian Fu (Heavenly Wealth)',
+    nameZh: '天府星',
     category: 'major',
-    descriptionZh: '财库之星，代表财富、稳重与守成',
-    descriptionEn: 'The Treasury Star represents wealth, stability, and preservation',
-    fortuneZh: '财源广进，稳重守成',
-    fortuneEn: 'Wealth accumulates, stability maintained'
+    descriptionEn: 'The Heaven Store Star, representing abundance, security, and management. Brings stability and prosperity.',
+    descriptionZh: '府相之星，代表富足、安全与管理。带来稳定与繁荣。',
+    fortuneEn: 'Financial security and stable growth. Good for negotiations.',
+    fortuneZh: '财务稳定增长，适合谈判交易。',
+    element: 'earth',
+    gradient: 'from-orange-500 via-amber-600 to-orange-600',
   },
   {
-    id: 8,
-    nameZh: '太阴',
-    nameEn: 'Moon',
+    id: 'taiyin',
+    nameEn: 'Tai Yin (Great Yin)',
+    nameZh: '太阴星',
     category: 'major',
-    descriptionZh: '田宅之星，代表柔和、内敛与财富',
-    descriptionEn: 'The Moon Star represents gentleness, reserve, and prosperity',
-    fortuneZh: '柔和内敛，财富积累',
-    fortuneEn: 'Gentle and reserved, wealth accumulates'
+    descriptionEn: 'The Moon Star, representing femininity, intuition, and domestic affairs. Associated with creativity and emotional depth.',
+    descriptionZh: '月亮之星，代表阴性、直觉与家宅事务。与创造力和情感深度相关。',
+    fortuneEn: 'Intuitive insights and domestic harmony enhance wellbeing.',
+    fortuneZh: '直觉敏锐，家宅和睦，有助身心健康。',
+    element: 'water',
+    gradient: 'from-sky-300 via-slate-400 to-gray-500',
   },
   {
-    id: 9,
-    nameZh: '贪狼',
-    nameEn: 'Greedy Wolf',
+    id: 'tanlang',
+    nameEn: 'Tan Lang (Greedy Wolf)',
+    nameZh: '贪狼星',
     category: 'major',
-    descriptionZh: '桃花之星，代表欲望、社交与机遇',
-    descriptionEn: 'The Desire Star represents ambition, socializing, and opportunities',
-    fortuneZh: '社交广泛，机遇多多',
-    fortuneEn: 'Wide social circle, abundant opportunities'
+    descriptionEn: 'The Greedy Wolf Star, symbolizing desire, ambition, and social interaction. Associated with passion and pursuit of goals.',
+    descriptionZh: '欲望之星，象征欲望、野心与社交。追求目标时充满热情。',
+    fortuneEn: 'Ambition drives success but guard against excess desires.',
+    fortuneZh: '野心推动成功，但需防范过度欲望。',
+    element: 'water',
+    gradient: 'from-pink-500 via-rose-600 to-pink-600',
   },
   {
-    id: 10,
-    nameZh: '巨门',
-    nameEn: 'Giant Gate',
+    id: 'jumen',
+    nameEn: 'Ju Men (Giant Gate)',
+    nameZh: '巨门星',
     category: 'major',
-    descriptionZh: '口舌之星，代表口才、是非与辩论',
-    descriptionEn: 'The Eloquence Star represents speech, disputes, and debate',
-    fortuneZh: '口才出众，谨言慎行',
-    fortuneEn: 'Excellent eloquence, speak with caution'
+    descriptionEn: 'The Giant Gate Star, representing communication, secrets, and hidden knowledge. Associated with speech and persuasion.',
+    descriptionZh: '暗星，代表沟通、秘密与隐藏知识。与言语表达和说服能力相关。',
+    fortuneEn: 'Communication skills shine. Hidden opportunities may emerge.',
+    fortuneZh: '沟通能力出色，隐藏的机缘可能出现。',
+    element: 'earth',
+    gradient: 'from-stone-500 via-zinc-600 to-stone-600',
   },
   {
-    id: 11,
-    nameZh: '天相',
-    nameEn: 'Heavenly Minister',
+    id: 'tianxiang',
+    nameEn: 'Tian Xiang (Heavenly Minister)',
+    nameZh: '天相星',
     category: 'major',
-    descriptionZh: '印星，代表辅佐、服务与协调',
-    descriptionEn: 'The Minister Star represents assistance, service, and coordination',
-    fortuneZh: '辅佐他人，和谐协调',
-    fortuneEn: 'Assist others, harmony and coordination'
+    descriptionEn: 'The Minister Star, representing service, support, and diplomacy. Associated with helping others and maintaining balance.',
+    descriptionZh: '印星，代表服务、辅佐与调和。善于助人，维持平衡。',
+    fortuneEn: 'Support from others brings success. Diplomacy rewarded.',
+    fortuneZh: '得他助力成功，圆融得体有收获。',
+    element: 'water',
+    gradient: 'from-indigo-400 via-violet-500 to-indigo-600',
   },
   {
-    id: 12,
-    nameZh: '天梁',
-    nameEn: 'Heavenly Support',
+    id: 'tianliang',
+    nameEn: 'Tian Liang (Heavenly Pillar)',
+    nameZh: '天梁星',
     category: 'major',
-    descriptionZh: '荫星，代表庇护、长辈与智慧',
-    descriptionEn: 'The Protection Star represents shelter, elders, and wisdom',
-    fortuneZh: '长辈庇护，智慧相随',
-    fortuneEn: 'Elder protection, wisdom accompanies'
+    descriptionEn: 'The Roof Beam Star, representing protection, supervision, and longevity. Associated with guidance and elder wisdom.',
+    descriptionZh: '荫星，代表庇护、监察与长寿。与指导教化和长辈智慧相关。',
+    fortuneEn: 'Protection and guidance available. Long-term planning favored.',
+    fortuneZh: '有庇护指导，长远规划有利。',
+    element: 'earth',
+    gradient: 'from-yellow-600 via-amber-700 to-yellow-700',
   },
   {
-    id: 13,
-    nameZh: '七杀',
-    nameEn: 'Seven Killings',
-    category: 'major',
-    descriptionZh: '将星，代表勇敢、冲动与变动',
-    descriptionEn: 'The General Star represents courage, impulse, and change',
-    fortuneZh: '勇往直前，勇敢突破',
-    fortuneEn: 'March forward bravely, breakthrough courageously'
-  },
-  {
-    id: 14,
-    nameZh: '破军',
-    nameEn: 'Army Breaker',
-    category: 'major',
-    descriptionZh: '耗星，代表破坏、创新与消耗',
-    descriptionEn: 'The Destroyer Star represents destruction, innovation, and consumption',
-    fortuneZh: '破旧立新，创新突破',
-    fortuneEn: 'Break old, establish new, innovative breakthrough'
-  },
-  
-  // 辅星 (Auxiliary Stars)
-  {
-    id: 15,
-    nameZh: '文昌',
-    nameEn: 'Literary Star',
-    category: 'auxiliary',
-    descriptionZh: '文曲之星，代表学问、考试与文采',
-    descriptionEn: 'The Scholar Star represents learning, examinations, and literary talent',
-    fortuneZh: '学业有成，文采飞扬',
-    fortuneEn: 'Academic success, literary excellence'
-  },
-  {
-    id: 16,
-    nameZh: '文曲',
-    nameEn: 'Literary Music',
-    category: 'auxiliary',
-    descriptionZh: '文艺之星，代表艺术、才华与灵感',
-    descriptionEn: 'The Art Star represents artistry, talent, and inspiration',
-    fortuneZh: '艺术天赋，才华横溢',
-    fortuneEn: 'Artistic talent, exceptional abilities'
-  },
-  {
-    id: 17,
-    nameZh: '左辅',
-    nameEn: 'Left Assistant',
-    category: 'auxiliary',
-    descriptionZh: '贵人之星，代表帮助、支持与协助',
-    descriptionEn: 'The Helper Star represents aid, support, and assistance',
-    fortuneZh: '贵人相助，左右逢源',
-    fortuneEn: 'Noble assistance, support from all sides'
-  },
-  {
-    id: 18,
-    nameZh: '右弼',
-    nameEn: 'Right Assistant',
-    category: 'auxiliary',
-    descriptionZh: '贵人之星，代表辅助、配合与支援',
-    descriptionEn: 'The Support Star represents assistance, cooperation, and backing',
-    fortuneZh: '得道多助，众望所归',
-    fortuneEn: 'Righteous path brings support, popular expectations'
-  },
-  {
-    id: 19,
-    nameZh: '天魁',
-    nameEn: 'Heavenly Leader',
-    category: 'auxiliary',
-    descriptionZh: '日贵人，代表白天的贵人与机遇',
-    descriptionEn: 'Day Noble represents daytime benefactors and opportunities',
-    fortuneZh: '日间贵人，明途指引',
-    fortuneEn: 'Daytime benefactor, clear path guidance'
-  },
-  {
-    id: 20,
-    nameZh: '天钺',
-    nameEn: 'Heavenly Halberd',
-    category: 'auxiliary',
-    descriptionZh: '夜贵人，代表夜晚的贵人与帮助',
-    descriptionEn: 'Night Noble represents nighttime benefactors and help',
-    fortuneZh: '夜间贵人，暗中相助',
-    fortuneEn: 'Nighttime benefactor, hidden assistance'
-  },
-  {
-    id: 21,
-    nameZh: '禄存',
-    nameEn: 'Salary Preservation',
-    category: 'auxiliary',
-    descriptionZh: '财禄之星，代表财富、收入与储蓄',
-    descriptionEn: 'The Salary Star represents wealth, income, and savings',
-    fortuneZh: '财禄丰厚，收入稳定',
-    fortuneEn: 'Abundant salary, stable income'
-  },
-  {
-    id: 22,
-    nameZh: '天马',
-    nameEn: 'Heavenly Horse',
-    category: 'auxiliary',
-    descriptionZh: '驿马之星，代表奔波、变动与远行',
-    descriptionEn: 'The Travel Star represents movement, change, and journeys',
-    fortuneZh: '奔波劳碌，远行有成',
-    fortuneEn: 'Busy travels, distant journeys succeed'
-  },
-  
-  // 煞星 (Malefic Stars) - 40 more cards
-  {
-    id: 23,
-    nameZh: '擎羊',
-    nameEn: 'Goat Blade',
+    id: 'qisha',
+    nameEn: 'Qi Sha (Seven Killings)',
+    nameZh: '七杀星',
     category: 'malefic',
-    descriptionZh: '刑星，代表刑罚、阻碍与挫折',
-    descriptionEn: 'The Punishment Star represents penalties, obstacles, and setbacks',
-    fortuneZh: '遇挫折时需坚韧，终能克服',
-    fortuneEn: 'Face setbacks with resilience, overcome eventually'
+    descriptionEn: 'The Seven Killings Star, representing challenges, destruction, and radical changes. Associated with intense pressure and breakthroughs.',
+    descriptionZh: '将星，代表挑战、破坏与激烈变动。与强大压力和突破相关。',
+    fortuneEn: 'Major transformation ahead. Courage needed to overcome challenges.',
+    fortuneZh: '前方有重大转变，需要勇气克服挑战。',
+    element: 'metal',
+    gradient: 'from-red-700 via-red-800 to-rose-900',
   },
   {
-    id: 24,
-    nameZh: '陀罗',
-    nameEn: 'Spinning Top',
+    id: 'pojun',
+    nameEn: 'Po Jun (Broken Army)',
+    nameZh: '破军星',
     category: 'malefic',
-    descriptionZh: '忌星，代表拖延、纠缠与迟滞',
-    descriptionEn: 'The Delay Star represents procrastination, entanglement, and stagnation',
-    fortuneZh: '切勿拖延，果断行动',
-    fortuneEn: "Don't delay, act decisively"
+    descriptionEn: 'The Broken Army Star, representing destruction, revolution, and renewal. Associated with endings and new beginnings.',
+    descriptionZh: '耗星，代表破坏、革新与更新。与结束和新的开始相关。',
+    fortuneEn: 'Old patterns break down. New ventures may succeed.',
+    fortuneZh: '旧有格局打破新冒险可能成功。',
+    element: 'water',
+    gradient: 'from-gray-700 via-slate-800 to-gray-900',
+  },
+  // 6 Auxiliary Stars (辅星)
+  {
+    id: 'wenchang',
+    nameEn: 'Wen Chang (Civil Glory)',
+    nameZh: '文昌星',
+    category: 'auxiliary',
+    descriptionEn: 'The Literary Glory Star, representing literature, education, and official recognition. Associated with academic achievement.',
+    descriptionZh: '文桂星，代表文学、教育与功名。与学业成就相关。',
+    fortuneEn: 'Academic pursuits favored. Recognition for intellectual work.',
+    fortuneZh: '学业有利，脑力工作获认可。',
+    element: 'wood',
+    gradient: 'from-green-400 via-emerald-500 to-green-600',
   },
   {
-    id: 25,
-    nameZh: '火星',
-    nameEn: 'Fire Star',
-    category: 'malefic',
-    descriptionZh: '急躁之星，代表冲动、急躁与争执',
-    descriptionEn: 'The Impulsive Star represents haste, impatience, and disputes',
-    fortuneZh: '冷静思考，避免冲动',
-    fortuneEn: 'Think calmly, avoid impulsiveness'
+    id: 'wenqu',
+    nameEn: 'Wen Qu (Literary Comet)',
+    nameZh: '文曲星',
+    category: 'auxiliary',
+    descriptionEn: 'The Literary Moon Star, representing artistic talent, eloquence, and creativity. Associated with artistic achievements.',
+    descriptionZh: '文魁星，代表艺术才华、口才与创造力。与艺术成就相关。',
+    fortuneEn: 'Artistic expression brings joy and recognition.',
+    fortuneZh: '艺术表现带来快乐与认可。',
+    element: 'water',
+    gradient: 'from-cyan-400 via-teal-500 to-cyan-600',
   },
   {
-    id: 26,
-    nameZh: '铃星',
-    nameEn: 'Bell Star',
-    category: 'malefic',
-    descriptionZh: '暗燃之星，代表暗中的困扰与压力',
-    descriptionEn: 'The Smolder Star represents hidden troubles and pressure',
-    fortuneZh: '暗藏压力，需要释放',
-    fortuneEn: 'Hidden pressure, needs release'
-  },
-  {
-    id: 27,
-    nameZh: '地空',
-    nameEn: 'Earth Void',
-    category: 'malefic',
-    descriptionZh: '空亡之星，代表虚幻、不稳与失落',
-    descriptionEn: 'The Void Star represents illusion, instability, and loss',
-    fortuneZh: '脚踏实地，务实为先',
-    fortuneEn: 'Stay grounded, practicality first'
-  },
-  {
-    id: 28,
-    nameZh: '地劫',
-    nameEn: 'Earth Robbery',
-    category: 'malefic',
-    descriptionZh: '劫杀之星，代表破财、损失与变故',
-    descriptionEn: 'The Robbery Star represents financial loss, damage, and accidents',
-    fortuneZh: '谨慎理财，防范损失',
-    fortuneEn: 'Manage finances carefully, prevent loss'
-  },
-  
-  // Additional supporting stars (29-108)
-  // For brevity, we'll add representative samples
-  {
-    id: 29,
-    nameZh: '天空',
-    nameEn: 'Heavenly Void',
+    id: 'zuofu',
+    nameEn: 'Zuo Fu (Left Assistant)',
+    nameZh: '左辅星',
     category: 'supporting',
-    descriptionZh: '代表创意、想象与超越',
-    descriptionEn: 'Represents creativity, imagination, and transcendence',
-    fortuneZh: '天马行空，创意无限',
-    fortuneEn: 'Boundless imagination, unlimited creativity'
+    descriptionEn: 'The Left Assistant Star, representing support, assistance, and collaboration. Associated with helpful companions.',
+    descriptionZh: '助星，代表协助、辅佐与合作。有贵人相助。',
+    fortuneEn: 'Helpful allies appear. Collaborative efforts succeed.',
+    fortuneZh: '有助力出现，合作之事易成。',
+    element: 'earth',
+    gradient: 'from-lime-400 via-green-500 to-lime-500',
   },
   {
-    id: 30,
-    nameZh: '天刑',
-    nameEn: 'Heavenly Punishment',
+    id: 'youbi',
+    nameEn: 'You Bi (Right Guard)',
+    nameZh: '右弼星',
     category: 'supporting',
-    descriptionZh: '代表法律、规则与约束',
-    descriptionEn: 'Represents law, rules, and constraints',
-    fortuneZh: '遵守规则，公正处事',
-    fortuneEn: 'Follow rules, act with justice'
+    descriptionEn: 'The Right Guard Star, representing guidance, protection, and cultural refinement. Associated with moral support.',
+    descriptionZh: '护星，代表引导、护卫与文雅。有精神支持。',
+    fortuneEn: 'Moral support strengthens resolve. Cultural pursuits enrich life.',
+    fortuneZh: '精神支持增强决心，文化追求丰富生活。',
+    element: 'water',
+    gradient: 'from-blue-400 via-sky-500 to-blue-500',
   },
   {
-    id: 31,
-    nameZh: '天姚',
-    nameEn: 'Heavenly Beauty',
+    id: 'tiankui',
+    nameEn: 'Tian Kui (Heavenly Crest)',
+    nameZh: '天魁星',
     category: 'supporting',
-    descriptionZh: '代表美貌、魅力与吸引力',
-    descriptionEn: 'Represents beauty, charm, and attraction',
-    fortuneZh: '魅力四射，吸引众人',
-    fortuneEn: 'Charismatic, attracts many'
+    descriptionEn: 'The Heaven Gate Star, representing noble help, opportunities, and social advancement. Associated with fortunate encounters.',
+    descriptionZh: '魁星，代表贵人相助、机遇与社会晋升。与幸运相遇相关。',
+    fortuneEn: 'Noble assistance available. Doors open for advancement.',
+    fortuneZh: '有贵人相助，晋升之门开启。',
+    element: 'fire',
+    gradient: 'from-amber-400 via-orange-500 to-amber-500',
   },
   {
-    id: 32,
-    nameZh: '天哭',
-    nameEn: 'Heavenly Cry',
+    id: 'tianyue',
+    nameEn: 'Tian Yue (Heavenly Bond)',
+    nameZh: '天钺星',
     category: 'supporting',
-    descriptionZh: '代表悲伤、哭泣与情感',
-    descriptionEn: 'Represents sorrow, tears, and emotions',
-    fortuneZh: '释放情感，疗愈心灵',
-    fortuneEn: 'Release emotions, heal the soul'
+    descriptionEn: 'The Heaven Halberd Star, representing spiritual protection, contracts, and binding agreements. Associated with reliable partnerships.',
+    descriptionZh: '钺星，代表精神保护、契约与约定。与可靠的伙伴关系相关。',
+    fortuneEn: 'Reliable partnerships form. Agreements honored.',
+    fortuneZh: '建立可靠伙伴关系，约定受尊重。',
+    element: 'metal',
+    gradient: 'from-sky-500 via-blue-600 to-sky-600',
   },
-  {
-    id: 33,
-    nameZh: '天虚',
-    nameEn: 'Heavenly Emptiness',
-    category: 'supporting',
-    descriptionZh: '代表虚无、空灵与超脱',
-    descriptionEn: 'Represents nothingness, ethereal, and detachment',
-    fortuneZh: '超脱世俗，精神升华',
-    fortuneEn: 'Transcend mundane, spiritual elevation'
-  },
-  {
-    id: 34,
-    nameZh: '龙池',
-    nameEn: 'Dragon Pool',
-    category: 'supporting',
-    descriptionZh: '代表艺术、美学与品味',
-    descriptionEn: 'Represents art, aesthetics, and taste',
-    fortuneZh: '艺术品味，美学修养',
-    fortuneEn: 'Artistic taste, aesthetic cultivation'
-  },
-  {
-    id: 35,
-    nameZh: '凤阁',
-    nameEn: 'Phoenix Pavilion',
-    category: 'supporting',
-    descriptionZh: '代表高雅、文化与修养',
-    descriptionEn: 'Represents elegance, culture, and refinement',
-    fortuneZh: '高雅文化，涵养深厚',
-    fortuneEn: 'Elegant culture, deep refinement'
-  },
-  {
-    id: 36,
-    nameZh: '红鸾',
-    nameEn: 'Red Phoenix',
-    category: 'supporting',
-    descriptionZh: '代表婚姻、喜庆与桃花',
-    descriptionEn: 'Represents marriage, celebration, and romance',
-    fortuneZh: '喜事临门，良缘将至',
-    fortuneEn: 'Joy approaches, good match coming'
-  },
-  {
-    id: 37,
-    nameZh: '天喜',
-    nameEn: 'Heavenly Joy',
-    category: 'supporting',
-    descriptionZh: '代表喜悦、庆典与好事',
-    descriptionEn: 'Represents joy, celebration, and good fortune',
-    fortuneZh: '喜事连连，笑口常开',
-    fortuneEn: 'Continuous joy, constant smiles'
-  },
-  {
-    id: 38,
-    nameZh: '孤辰',
-    nameEn: 'Lonely Star',
-    category: 'supporting',
-    descriptionZh: '代表孤独、独立与自省',
-    descriptionEn: 'Represents loneliness, independence, and self-reflection',
-    fortuneZh: '独立自主，自我成长',
-    fortuneEn: 'Independent, self-growth'
-  },
-  {
-    id: 39,
-    nameZh: '寡宿',
-    nameEn: 'Widowhood',
-    category: 'supporting',
-    descriptionZh: '代表孤寂、内敛与沉思',
-    descriptionEn: 'Represents solitude, reserve, and contemplation',
-    fortuneZh: '沉思内省，智慧累积',
-    fortuneEn: 'Contemplation, wisdom accumulates'
-  },
-  {
-    id: 40,
-    nameZh: '蜚廉',
-    nameEn: 'Flying Integrity',
-    category: 'supporting',
-    descriptionZh: '代表流言、传播与沟通',
-    descriptionEn: 'Represents rumors, communication, and dissemination',
-    fortuneZh: '谨言慎行，真诚沟通',
-    fortuneEn: 'Speak cautiously, communicate sincerely'
-  },
-  // Generate remaining cards (41-108) as placeholders with variations
-  ...Array.from({ length: 68 }, (_, i) => ({
-    id: 41 + i,
-    nameZh: `星宿${41 + i}`,
-    nameEn: `Star ${41 + i}`,
-    category: 'supporting',
-    descriptionZh: `神秘力量之星，带来不同的能量与指引`,
-    descriptionEn: `Mystical power star, bringing different energies and guidance`,
-    fortuneZh: `顺应天时，把握机遇`,
-    fortuneEn: `Follow the timing, seize opportunities`
-  }))
-];
+]
 
-export function getCard(id: number): Card | undefined {
-  return cardsData.find(card => card.id === id);
+export const getCardById = (id: string): Card | undefined => {
+  return cards.find(card => card.id === id)
 }
 
-export function getCards(ids: number[]): Card[] {
-  return ids.map(id => getCard(id)).filter(Boolean) as Card[];
+export const getRandomCards = (count: number = 3): Card[] => {
+  const shuffled = [...cards].sort(() => Math.random() - 0.5)
+  return shuffled.slice(0, count)
+}
+
+export const getCardsByCategory = (category: Card['category']): Card[] => {
+  return cards.filter(card => card.category === category)
+}
+
+export const getMajorStars = (): Card[] => {
+  return cards.filter(card => card.category === 'major' || card.category === 'malefic')
+}
+
+export const getElementColor = (element: Card['element']): string => {
+  const colors = {
+    fire: 'text-red-500',
+    earth: 'text-amber-600',
+    metal: 'text-gray-400',
+    water: 'text-blue-400',
+    wood: 'text-green-500',
+  }
+  return colors[element]
+}
+
+export const getElementEmoji = (element: Card['element']): string => {
+  const emojis = {
+    fire: '🔥',
+    earth: '🏔️',
+    metal: '⚔️',
+    water: '💧',
+    wood: '🌳',
+  }
+  return emojis[element]
 }

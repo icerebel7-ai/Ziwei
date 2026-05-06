@@ -1,73 +1,124 @@
-import { Card, CardContent } from './ui/card';
-import { useLanguage } from './LanguageContext';
-import { Sparkles } from 'lucide-react';
+import { motion } from 'framer-motion'
+import { useLanguage } from '@/contexts/LanguageContext'
+import type { Card as CardType } from '@/lib/cards-data'
+import { getElementEmoji } from '@/lib/cards-data'
+import { cn } from '@/lib/utils'
+import { Sparkles, Star } from 'lucide-react'
 
 interface DivinationCardProps {
-  card: {
-    id: string;
-    name: string;
-    description: string;
-    element?: string;
-    type?: string;
-    reversed?: boolean;
-  };
+  card: CardType
+  index?: number
+  isFlipped?: boolean
+  isRevealed?: boolean
+  onClick?: () => void
+  className?: string
 }
 
-export function DivinationCard({ card }: DivinationCardProps) {
-  const { t } = useLanguage();
+export default function DivinationCard({
+  card,
+  index = 0,
+  isFlipped = false,
+  isRevealed = false,
+  onClick,
+  className,
+}: DivinationCardProps) {
+  const { language } = useLanguage()
 
-  const getCardGradient = (id: string) => {
-    const gradients: Record<string, string> = {
-      emperor: 'from-purple-500 to-purple-700',
-      general: 'from-blue-500 to-blue-700',
-      treasury: 'from-yellow-500 to-orange-600',
-      scholar: 'from-green-500 to-emerald-700',
-      minister: 'from-pink-500 to-rose-700',
-      assistant: 'from-indigo-500 to-indigo-700',
-      messenger: 'from-cyan-500 to-cyan-700',
-      wealth: 'from-gray-400 to-gray-600',
-      blessing: 'from-red-500 to-red-700',
-      power: 'from-violet-500 to-violet-700',
-      fame: 'from-amber-500 to-amber-700',
-      longevity: 'from-teal-500 to-teal-700',
-      career: 'from-slate-600 to-slate-800',
-      relationship: 'from-fuchsia-500 to-fuchsia-700',
-    };
-    
-    return gradients[id] || 'from-purple-500 to-indigo-700';
-  };
+  const name = language === 'zh' ? card.nameZh : card.nameEn
+  const description = language === 'zh' ? card.descriptionZh : card.descriptionEn
+  const fortune = language === 'zh' ? card.fortuneZh : card.fortuneEn
+  const categoryLabel = language === 'zh'
+    ? { major: '主星', auxiliary: '辅星', malefic: '煞星', supporting: '助星' }[card.category]
+    : { major: 'Major', auxiliary: 'Auxiliary', malefic: 'Malefic', supporting: 'Supporting' }[card.category]
 
   return (
-    <Card className="overflow-hidden border-2 border-yellow-400/50 bg-gradient-to-br from-purple-900/50 to-indigo-900/50 backdrop-blur">
-      <div className={`h-48 bg-gradient-to-br ${getCardGradient(card.id)} flex items-center justify-center relative overflow-hidden`}>
-        <div className="absolute inset-0 opacity-20">
-          <div className="absolute top-4 left-4">
-            <Sparkles className="w-6 h-6 text-white" />
-          </div>
-          <div className="absolute bottom-4 right-4">
-            <Sparkles className="w-6 h-6 text-white" />
+    <motion.div
+      initial={{ opacity: 0, y: 50 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.5, delay: index * 0.2 }}
+      className={cn('perspective-1000', className)}
+      onClick={onClick}
+    >
+      <motion.div
+        className="relative w-full h-80 cursor-pointer"
+        initial={false}
+        animate={{ rotateY: isFlipped || isRevealed ? 180 : 0 }}
+        transition={{ duration: 0.8, ease: 'easeInOut' }}
+        style={{ transformStyle: 'preserve-3d' }}
+      >
+        {/* Card Front */}
+        <div
+          className="absolute inset-0 rounded-2xl border-2 border-yellow-400/50 shadow-xl overflow-hidden backface-hidden"
+          style={{ backfaceVisibility: 'hidden' }}
+        >
+          <div className={cn('h-full bg-gradient-to-br', card.gradient)}>
+            {/* Decorative Elements */}
+            <div className="absolute top-4 right-4">
+              <Sparkles className="h-6 w-6 text-white/50" />
+            </div>
+            <div className="absolute bottom-4 left-4">
+              <Star className="h-8 w-8 text-white/30" />
+            </div>
+
+            {/* Card Border Pattern */}
+            <div className="absolute inset-2 border border-white/20 rounded-xl" />
+            <div className="absolute inset-4 border border-dashed border-white/10 rounded-lg" />
+
+            {/* Center Content */}
+            <div className="absolute inset-0 flex flex-col items-center justify-center p-6">
+              <div className="text-4xl mb-4">
+                {getElementEmoji(card.element)}
+              </div>
+              <div className="w-16 h-16 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center mb-4">
+                <span className="text-2xl font-bold text-white">
+                  {index + 1}
+                </span>
+              </div>
+              <p className="text-white/70 text-sm">
+                {language === 'zh' ? '点击翻转' : 'Click to flip'}
+              </p>
+            </div>
           </div>
         </div>
-        <div className="text-center relative z-10">
-          <div className="mb-2">
-            {card.type && (
-              <div className="text-xs text-white/80 mb-1">{card.type}</div>
-            )}
-            <h3 className="text-white">{card.name}</h3>
-            {card.reversed && (
-              <div className="text-xs text-yellow-300 mt-1">逆位 (Reversed)</div>
-            )}
+
+        {/* Card Back */}
+        <div
+          className="absolute inset-0 rounded-2xl border-2 border-yellow-400/50 shadow-xl overflow-hidden backface-hidden"
+          style={{
+            backfaceVisibility: 'hidden',
+            transform: 'rotateY(180deg)',
+          }}
+        >
+          <div className="h-full bg-gradient-to-br from-gray-900 to-gray-800 p-6 flex flex-col">
+            {/* Header */}
+            <div className="flex items-center justify-between mb-4">
+              <span className="px-3 py-1 text-xs font-medium rounded-full bg-yellow-400/20 text-yellow-400">
+                {categoryLabel}
+              </span>
+              <span className="text-2xl">
+                {getElementEmoji(card.element)}
+              </span>
+            </div>
+
+            {/* Title */}
+            <h3 className="text-2xl font-bold text-white text-center mb-4">
+              {name}
+            </h3>
+
+            {/* Description */}
+            <p className="text-gray-300 text-sm text-center flex-1 overflow-y-auto">
+              {description}
+            </p>
+
+            {/* Fortune */}
+            <div className="mt-4 pt-4 border-t border-white/10">
+              <p className="text-yellow-400 text-sm text-center font-medium">
+                ✨ {fortune}
+              </p>
+            </div>
           </div>
-          {card.element && (
-            <span className="inline-block px-3 py-1 bg-white/20 backdrop-blur rounded-full text-white text-sm">
-              {card.element}
-            </span>
-          )}
         </div>
-      </div>
-      <CardContent className="p-4 bg-white/95">
-        <p className="text-muted-foreground text-sm">{card.description || `${card.name} - ${card.reversed ? '逆位' : '正位'}`}</p>
-      </CardContent>
-    </Card>
-  );
+      </motion.div>
+    </motion.div>
+  )
 }

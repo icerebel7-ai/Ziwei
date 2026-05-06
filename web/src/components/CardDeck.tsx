@@ -1,107 +1,136 @@
-import { useState, useEffect } from 'react';
-import { Language } from '../App';
-import { motion } from 'motion/react';
+import { useState, useEffect } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
+import { useLanguage } from '@/contexts/LanguageContext'
+import type { Card as CardType } from '@/lib/cards-data'
+import DivinationCard from './DivinationCard'
+import { Sparkles, Loader2 } from 'lucide-react'
 
 interface CardDeckProps {
-  language: Language;
-  isDrawing: boolean;
-  cards?: string[];
+  cards: CardType[]
+  isDrawing: boolean
+  onDrawComplete: () => void
 }
 
-// 紫微斗数主要星曜
-const CARD_NAMES = {
-  en: [
-    'Emperor Star', 'Empress Star', 'Treasury Star', 'Fortune Star',
-    'Power Star', 'Literary Star', 'Wealth Star', 'Longevity Star',
-    'Blessing Star', 'Authority Star', 'Intelligence Star', 'Charm Star',
-    'Travel Star', 'Career Star', 'Health Star', 'Love Star',
-    'Family Star', 'Friend Star', 'Mentor Star', 'Opportunity Star',
-  ],
-  zh: [
-    '紫微星', '天机星', '太阳星', '武曲星',
-    '天同星', '廉贞星', '天府星', '太阴星',
-    '贪狼星', '巨门星', '天相星', '天梁星',
-    '七杀星', '破军星', '文昌星', '文曲星',
-    '左辅星', '右弼星', '天魁星', '天钺星',
-  ],
-};
-
-export function CardDeck({ language, isDrawing, cards }: CardDeckProps) {
-  const [displayCards, setDisplayCards] = useState<string[]>([]);
+export default function CardDeck({ cards, isDrawing, onDrawComplete }: CardDeckProps) {
+  const { language } = useLanguage()
+  const [showCards, setShowCards] = useState(false)
+  const [flippedCards, setFlippedCards] = useState<boolean[]>([false, false, false])
 
   useEffect(() => {
-    if (cards && cards.length > 0) {
-      setDisplayCards(cards);
+    if (isDrawing) {
+      setShowCards(false)
+      setFlippedCards([false, false, false])
     }
-  }, [cards]);
+  }, [isDrawing])
 
-  const translations = {
-    en: {
-      drawing: 'Drawing your cards...',
-    },
-    zh: {
-      drawing: '正在为您抽取卡牌...',
-    },
-  };
+  useEffect(() => {
+    if (cards.length === 3 && !isDrawing) {
+      const timer = setTimeout(() => {
+        setShowCards(true)
+      }, 500)
+      return () => clearTimeout(timer)
+    }
+  }, [cards, isDrawing])
 
-  const t = translations[language];
+  useEffect(() => {
+    if (showCards && flippedCards.every((f) => !f)) {
+      // Auto flip cards one by one
+      const timers = [
+        setTimeout(() => setFlippedCards([true, false, false]), 800),
+        setTimeout(() => setFlippedCards([true, true, false]), 1400),
+        setTimeout(() => {
+          setFlippedCards([true, true, true])
+          setTimeout(onDrawComplete, 500)
+        }, 2000),
+      ]
+      return () => timers.forEach(clearTimeout)
+    }
+  }, [showCards])
 
-  if (isDrawing) {
+  const handleCardClick = (index: number) => {
+    if (!flippedCards[index]) {
+      const newFlipped = [...flippedCards]
+      newFlipped[index] = true
+      setFlippedCards(newFlipped)
+    }
+  }
+
+  if (!showCards || cards.length !== 3) {
     return (
-      <div className="flex flex-col items-center gap-6">
-        <div className="text-center opacity-70">{t.drawing}</div>
-        <div className="flex gap-4 justify-center">
-          {[0, 1, 2].map((i) => (
-            <motion.div
-              key={i}
-              className="w-32 h-48 bg-gradient-to-br from-purple-600 to-indigo-600 rounded-lg shadow-xl"
-              initial={{ rotateY: 0, scale: 0.8 }}
-              animate={{
-                rotateY: [0, 180, 360],
-                scale: [0.8, 1.1, 0.8],
-              }}
-              transition={{
-                duration: 2,
-                repeat: Infinity,
-                delay: i * 0.2,
-              }}
-            >
-              <div className="w-full h-full flex items-center justify-center text-white text-6xl">
-                ✨
-              </div>
-            </motion.div>
-          ))}
-        </div>
+      <div className="flex items-center justify-center h-80">
+        <motion.div
+          animate={{ rotateY: 360 }}
+          transition={{ duration: 2, repeat: Infinity, ease: 'linear' }}
+          className="relative"
+        >
+          <div className="w-32 h-44 rounded-2xl bg-gradient-to-br from-purple-600 to-indigo-600 border-2 border-yellow-400/50 shadow-xl flex items-center justify-center">
+            <Sparkles className="h-12 w-12 text-yellow-400" />
+          </div>
+          <motion.div
+            className="absolute -top-2 -right-2"
+            animate={{ scale: [1, 1.2, 1] }}
+            transition={{ duration: 1, repeat: Infinity }}
+          >
+            <Sparkles className="h-6 w-6 text-yellow-400" />
+          </motion.div>
+        </motion.div>
       </div>
-    );
+    )
   }
 
   return (
-    <div className="flex gap-4 justify-center flex-wrap">
-      {displayCards.map((card, i) => (
-        <motion.div
-          key={i}
-          className="w-40 h-56 bg-gradient-to-br from-purple-600 via-indigo-600 to-blue-600 rounded-lg shadow-2xl p-6 flex flex-col items-center justify-center text-white relative overflow-hidden"
-          initial={{ opacity: 0, y: 50, rotateY: 180 }}
-          animate={{ opacity: 1, y: 0, rotateY: 0 }}
-          transition={{ duration: 0.6, delay: i * 0.2 }}
-        >
-          {/* Decorative background pattern */}
-          <div className="absolute inset-0 opacity-10">
-            <div className="absolute top-4 left-4 text-4xl">✦</div>
-            <div className="absolute bottom-4 right-4 text-4xl">✦</div>
-            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-6xl">
-              ✨
-            </div>
-          </div>
+    <div className="relative h-96 flex items-center justify-center">
+      {/* Background Glow */}
+      <div className="absolute inset-0 bg-gradient-radial from-yellow-400/10 via-transparent to-transparent" />
 
-          {/* Card content */}
-          <div className="relative z-10 text-center">
-            <div className="text-5xl mb-4">⭐</div>
-            <div className="text-lg leading-tight break-words">{card}</div>
-          </div>
-        </motion.div>
-      ))}
+      {/* Cards */}
+      <div className="relative flex items-center justify-center gap-4 md:gap-8">
+        {cards.map((card, index) => (
+          <motion.div
+            key={card.id}
+            initial={{ opacity: 0, x: -100, rotate: -10 }}
+            animate={{ opacity: 1, x: 0, rotate: 0 }}
+            transition={{
+              duration: 0.6,
+              delay: index * 0.15,
+              type: 'spring',
+              stiffness: 100,
+            }}
+            className="relative"
+            style={{
+              zIndex: cards.length - index,
+              transform: `translateX(${index * 20}px) rotate(${(index - 1) * 5}deg)`,
+            }}
+          >
+            <DivinationCard
+              card={card}
+              index={index}
+              isFlipped={flippedCards[index]}
+              onClick={() => handleCardClick(index)}
+              className="w-40 md:w-52"
+            />
+          </motion.div>
+        ))}
+      </div>
+
+      {/* Drawing Animation Overlay */}
+      <AnimatePresence>
+        {isDrawing && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="absolute inset-0 flex items-center justify-center bg-black/50 backdrop-blur-sm rounded-2xl"
+          >
+            <div className="flex flex-col items-center gap-4">
+              <Loader2 className="h-12 w-12 text-yellow-400 animate-spin" />
+              <p className="text-white text-lg">
+                {language === 'zh' ? '抽取中...' : 'Drawing...'}
+              </p>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
-  );
+  )
 }

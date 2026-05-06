@@ -1,309 +1,368 @@
-import { useState } from 'react';
-import { Button } from './ui/button';
-import { Input } from './ui/input';
-import { Label } from './ui/label';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
-import { Checkbox } from './ui/checkbox';
-import { useLanguage } from './LanguageContext';
-import { supabase } from '../utils/supabase/client';
-import { projectId, publicAnonKey } from '../utils/supabase/info';
-import { Sparkles } from 'lucide-react';
-import { toast } from 'sonner@2.0.3';
-import { AuthHelpAlert } from './AuthHelpAlert';
+import { useState, useEffect } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { z } from 'zod'
+import { useAuth } from '@/contexts/AuthContext'
+import { useLanguage } from '@/contexts/LanguageContext'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Sparkles, Mail, Lock, User, Eye, EyeOff, Chrome, Facebook } from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { SOCIAL_PROVIDERS } from '@/lib/utils'
 
-interface AuthPageProps {
-  onLogin: (user: any) => void;
-}
+const loginSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(6),
+})
 
-export function AuthPage({ onLogin }: AuthPageProps) {
-  const [isLogin, setIsLogin] = useState(false); // Default to signup for new users
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [name, setName] = useState('');
-  const [rememberMe, setRememberMe] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const { t } = useLanguage();
+const registerSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(6),
+  confirmPassword: z.string().min(6),
+  fullName: z.string().optional(),
+}).refine((data) => data.password === data.confirmPassword, {
+  message: 'Passwords do not match',
+  path: ['confirmPassword'],
+})
 
-  const handleEmailAuth = async () => {
-    if (!email || !password) {
-      toast.error(t('error'), { description: 'Please fill in all fields' });
-      return;
+type LoginFormData = z.infer<typeof loginSchema>
+type RegisterFormData = z.infer<typeof registerSchema>
+
+export default function AuthPage() {
+  const [searchParams] = useSearchParams()
+  const mode = searchParams.get('mode') || 'login'
+  const navigate = useNavigate()
+  const { user, signIn, signUp, signInWithOAuth } = useAuth()
+  const { t, language } = useLanguage()
+  const [showPassword, setShowPassword] = useState(false)
+  const [isLoading, setIsLoading] = useState(false)
+
+  const isLogin = mode === 'login'
+
+  const loginForm = useForm<LoginFormData>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: {
+      email: '',
+      password: '',
+    },
+  })
+
+  const registerForm = useForm<RegisterFormData>({
+    resolver: zodResolver(registerSchema),
+    defaultValues: {
+      email: '',
+      password: '',
+      confirmPassword: '',
+      fullName: '',
+    },
+  })
+
+  useEffect(() => {
+    if (user) {
+      navigate('/')
     }
+  }, [user, navigate])
 
-    if (!isLogin && password !== confirmPassword) {
-      toast.error(t('error'), { description: 'Passwords do not match' });
-      return;
-    }
-
-    if (!isLogin && password.length < 6) {
-      toast.error(t('error'), { description: 'Password must be at least 6 characters' });
-      return;
-    }
-
-    setLoading(true);
-
+  const onLoginSubmit = async (data: LoginFormData) => {
+    setIsLoading(true)
     try {
-      if (isLogin) {
-        // Sign in
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email,
-          password,
-        });
-
-        if (error) {
-          console.error('Supabase sign in error:', error);
-          if (error.message.includes('Invalid login credentials') || error.message.includes('Invalid')) {
-            toast.error('Login Failed', { 
-              description: 'Invalid email or password. If you\'re a new user, please sign up first by clicking "Don\'t have an account? Sign up" below.',
-              duration: 7000,
-            });
-            setLoading(false);
-            return;
-          }
-          throw error;
-        }
-
-        if (data.session) {
-          onLogin({
-            id: data.user.id,
-            email: data.user.email,
-            accessToken: data.session.access_token,
-          });
-          toast.success(t('success'), { description: 'Logged in successfully' });
-        }
-      } else {
-        // Sign up
-        const response = await fetch(
-          `https://${projectId}.supabase.co/functions/v1/make-server-e7cf20d0/signup`,
-          {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer ${publicAnonKey}`,
-            },
-            body: JSON.stringify({ email, password, name }),
-          }
-        );
-
-        const result = await response.json();
-
-        if (!response.ok) {
-          throw new Error(result.error || 'Registration failed');
-        }
-
-        // After successful registration, sign in
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email,
-          password,
-        });
-
-        if (error) throw error;
-
-        if (data.session) {
-          onLogin({
-            id: data.user.id,
-            email: data.user.email,
-            accessToken: data.session.access_token,
-          });
-          toast.success(t('success'), { description: 'Registration successful! Welcome to Zi Wei Divination.' });
-        }
-      }
-    } catch (error: any) {
-      console.error('Auth error:', error);
-      toast.error(t('error'), { 
-        description: error.message,
-        duration: 5000,
-      });
+      await signIn(data.email, data.password)
+      navigate('/')
+    } catch (error) {
+      console.error('Login error:', error)
     } finally {
-      setLoading(false);
+      setIsLoading(false)
     }
-  };
+  }
 
-  const handleSocialLogin = async (provider: 'google' | 'facebook' | 'apple') => {
+  const onRegisterSubmit = async (data: RegisterFormData) => {
+    setIsLoading(true)
     try {
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: provider,
-        options: {
-          redirectTo: window.location.origin,
-        },
-      });
-
-      if (error) throw error;
-    } catch (error: any) {
-      console.error(`${provider} login error:`, error);
-      toast.error(t('error'), { description: error.message });
+      await signUp(data.email, data.password, data.fullName)
+      navigate('/')
+    } catch (error) {
+      console.error('Register error:', error)
+    } finally {
+      setIsLoading(false)
     }
-  };
+  }
+
+  const handleOAuthLogin = async (provider: 'google' | 'apple' | 'facebook') => {
+    setIsLoading(true)
+    try {
+      await signInWithOAuth(provider)
+    } catch (error) {
+      console.error('OAuth error:', error)
+      setIsLoading(false)
+    }
+  }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-purple-900 via-indigo-900 to-blue-900">
+    <div className="min-h-[calc(100vh-200px)] flex items-center justify-center py-12 px-4">
       <div className="w-full max-w-md">
+        {/* Header */}
         <div className="text-center mb-8">
-          <div className="flex items-center justify-center mb-4">
-            <Sparkles className="w-12 h-12 text-yellow-400" />
+          <div className="flex justify-center mb-4">
+            <div className="p-4 rounded-full bg-gradient-to-br from-purple-600/20 to-indigo-600/20">
+              <Sparkles className="h-12 w-12 text-yellow-400" />
+            </div>
           </div>
-          <h1 className="text-white mb-2">{t('ziWeiDivination')}</h1>
-          <p className="text-purple-200">Zi Wei Dou Shu Card Divination</p>
+          <h1 className="text-3xl font-bold text-white mb-2">
+            {isLogin ? t('auth.login') : t('auth.register')}
+          </h1>
+          <p className="text-gray-400">
+            {isLogin
+              ? language === 'zh'
+                ? '欢迎回来，开始探索命运'
+                : 'Welcome back, start exploring destiny'
+              : language === 'zh'
+              ? '创建账号，开启占卜之旅'
+              : 'Create account, start your divination journey'}
+          </p>
         </div>
 
-        <Card className="border-purple-500/20 bg-white/95 backdrop-blur">
-          <CardHeader>
-            <CardTitle>{isLogin ? t('login') : t('register')}</CardTitle>
-            <CardDescription>
-              {isLogin ? 'Welcome back to your divination journey' : 'Start your divination journey'}
-            </CardDescription>
-            <AuthHelpAlert isLogin={isLogin} />
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {!isLogin && (
-              <div className="space-y-2">
-                <Label htmlFor="name">{t('name')}</Label>
-                <Input
-                  id="name"
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Enter your name"
-                />
-              </div>
-            )}
-
-            <div className="space-y-2">
-              <Label htmlFor="email">{t('email')}</Label>
-              <Input
-                id="email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="Enter your email"
-              />
+        {/* Card */}
+        <Card className="bg-gray-900/80 border-purple-500/20">
+          <CardContent className="pt-6">
+            {/* Tab Switch */}
+            <div className="flex mb-6 bg-white/5 rounded-lg p-1">
+              <button
+                onClick={() => navigate('/auth?mode=login')}
+                className={cn(
+                  'flex-1 py-2 px-4 rounded-md text-sm font-medium transition-all',
+                  isLogin
+                    ? 'bg-white/10 text-white'
+                    : 'text-gray-400 hover:text-white'
+                )}
+              >
+                {t('auth.login')}
+              </button>
+              <button
+                onClick={() => navigate('/auth?mode=register')}
+                className={cn(
+                  'flex-1 py-2 px-4 rounded-md text-sm font-medium transition-all',
+                  !isLogin
+                    ? 'bg-white/10 text-white'
+                    : 'text-gray-400 hover:text-white'
+                )}
+              >
+                {t('auth.register')}
+              </button>
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="password">{t('password')}</Label>
-              <Input
-                id="password"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter your password"
-              />
-            </div>
-
-            {!isLogin && (
-              <div className="space-y-2">
-                <Label htmlFor="confirmPassword">{t('confirmPassword')}</Label>
-                <Input
-                  id="confirmPassword"
-                  type="password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Confirm your password"
-                />
-              </div>
-            )}
-
-            {isLogin && (
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    id="remember"
-                    checked={rememberMe}
-                    onCheckedChange={(checked) => setRememberMe(checked as boolean)}
-                  />
-                  <label htmlFor="remember" className="cursor-pointer">
-                    {t('rememberMe')}
-                  </label>
+            {/* Social Login */}
+            <div className="mb-6">
+              <div className="relative">
+                <div className="absolute inset-0 flex items-center">
+                  <span className="w-full border-t border-white/10" />
                 </div>
-                <Button variant="link" className="p-0 h-auto">
-                  {t('forgotPassword')}
+                <div className="relative flex justify-center text-xs uppercase">
+                  <span className="bg-gray-900 px-2 text-gray-500">
+                    {t('auth.orContinueWith')}
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 mt-4">
+                <Button
+                  variant="outline"
+                  onClick={() => handleOAuthLogin('google')}
+                  disabled={isLoading}
+                  className="border-white/20 hover:bg-white/10"
+                >
+                  <Chrome className="h-5 w-5 mr-2" />
+                  Google
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => handleOAuthLogin('facebook')}
+                  disabled={isLoading}
+                  className="border-white/20 hover:bg-white/10"
+                >
+                  <Facebook className="h-5 w-5 mr-2" />
+                  Facebook
                 </Button>
               </div>
+            </div>
+
+            {/* Forms */}
+            {isLogin ? (
+              <form onSubmit={loginForm.handleSubmit(onLoginSubmit)} className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="login-email">{t('auth.email')}</Label>
+                  <div className="relative">
+                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
+                    <Input
+                      id="login-email"
+                      type="email"
+                      placeholder="email@example.com"
+                      className="pl-10"
+                      {...loginForm.register('email')}
+                    />
+                  </div>
+                  {loginForm.formState.errors.email && (
+                    <p className="text-red-500 text-sm">
+                      {loginForm.formState.errors.email.message}
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="login-password">{t('auth.password')}</Label>
+                    <button
+                      type="button"
+                      onClick={() => {/* TODO: forgot password */}}
+                      className="text-xs text-primary-400 hover:text-primary-300"
+                    >
+                      {t('auth.forgotPassword')}
+                    </button>
+                  </div>
+                  <div className="relative">
+                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
+                    <Input
+                      id="login-password"
+                      type={showPassword ? 'text' : 'password'}
+                      className="pl-10 pr-10"
+                      {...loginForm.register('password')}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="h-5 w-5" />
+                      ) : (
+                        <Eye className="h-5 w-5" />
+                      )}
+                    </button>
+                  </div>
+                  {loginForm.formState.errors.password && (
+                    <p className="text-red-500 text-sm">
+                      {loginForm.formState.errors.password.message}
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    id="remember"
+                    className="rounded border-white/20 bg-white/5 text-primary-500 focus:ring-primary-500"
+                  />
+                  <Label htmlFor="remember" className="text-sm text-gray-400">
+                    {t('auth.rememberMe')}
+                  </Label>
+                </div>
+
+                <Button type="submit" className="w-full" disabled={isLoading}>
+                  {isLoading ? t('common.loading') : t('auth.login')}
+                </Button>
+              </form>
+            ) : (
+              <form onSubmit={registerForm.handleSubmit(onRegisterSubmit)} className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="register-name">{t('auth.fullName')}</Label>
+                  <div className="relative">
+                    <User className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
+                    <Input
+                      id="register-name"
+                      placeholder={language === 'zh' ? '您的姓名' : 'Your name'}
+                      className="pl-10"
+                      {...registerForm.register('fullName')}
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="register-email">{t('auth.email')}</Label>
+                  <div className="relative">
+                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
+                    <Input
+                      id="register-email"
+                      type="email"
+                      placeholder="email@example.com"
+                      className="pl-10"
+                      {...registerForm.register('email')}
+                    />
+                  </div>
+                  {registerForm.formState.errors.email && (
+                    <p className="text-red-500 text-sm">
+                      {registerForm.formState.errors.email.message}
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="register-password">{t('auth.password')}</Label>
+                  <div className="relative">
+                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
+                    <Input
+                      id="register-password"
+                      type={showPassword ? 'text' : 'password'}
+                      className="pl-10 pr-10"
+                      {...registerForm.register('password')}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="h-5 w-5" />
+                      ) : (
+                        <Eye className="h-5 w-5" />
+                      )}
+                    </button>
+                  </div>
+                  {registerForm.formState.errors.password && (
+                    <p className="text-red-500 text-sm">
+                      {registerForm.formState.errors.password.message}
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="register-confirm">{t('auth.confirmPassword')}</Label>
+                  <div className="relative">
+                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
+                    <Input
+                      id="register-confirm"
+                      type={showPassword ? 'text' : 'password'}
+                      className="pl-10"
+                      {...registerForm.register('confirmPassword')}
+                    />
+                  </div>
+                  {registerForm.formState.errors.confirmPassword && (
+                    <p className="text-red-500 text-sm">
+                      {registerForm.formState.errors.confirmPassword.message}
+                    </p>
+                  )}
+                </div>
+
+                <Button type="submit" className="w-full" disabled={isLoading}>
+                  {isLoading ? t('common.loading') : t('auth.register')}
+                </Button>
+              </form>
             )}
-
-            <Button
-              className="w-full bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700"
-              onClick={handleEmailAuth}
-              disabled={loading}
-            >
-              {loading ? t('loading') : (isLogin ? t('signIn') : t('signUp'))}
-            </Button>
-
-            <div className="relative">
-              <div className="absolute inset-0 flex items-center">
-                <span className="w-full border-t" />
-              </div>
-              <div className="relative flex justify-center">
-                <span className="bg-white px-2 text-muted-foreground">
-                  {t('orLoginWith')}
-                </span>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-3 gap-3">
-              <Button
-                variant="outline"
-                onClick={() => handleSocialLogin('google')}
-                className="w-full"
-              >
-                <svg className="w-5 h-5" viewBox="0 0 24 24">
-                  <path
-                    fill="currentColor"
-                    d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                  />
-                  <path
-                    fill="currentColor"
-                    d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                  />
-                  <path
-                    fill="currentColor"
-                    d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-                  />
-                  <path
-                    fill="currentColor"
-                    d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-                  />
-                </svg>
-              </Button>
-
-              <Button
-                variant="outline"
-                onClick={() => handleSocialLogin('facebook')}
-                className="w-full"
-              >
-                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
-                  <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
-                </svg>
-              </Button>
-
-              <Button
-                variant="outline"
-                onClick={() => handleSocialLogin('apple')}
-                className="w-full"
-              >
-                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
-                  <path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09l.01-.01zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z" />
-                </svg>
-              </Button>
-            </div>
-
-            <div className="text-center">
-              <Button
-                variant="link"
-                onClick={() => setIsLogin(!isLogin)}
-                className="text-purple-600"
-              >
-                {isLogin ? t('noAccount') : t('hasAccount')}
-              </Button>
-            </div>
           </CardContent>
         </Card>
 
-        <p className="text-center text-purple-200 mt-4">
-          {isLogin && 'Please complete social login setup in Supabase dashboard'}
+        {/* Switch Mode */}
+        <p className="text-center mt-6 text-gray-400 text-sm">
+          {isLogin ? t('auth.noAccount') : t('auth.hasAccount')}{' '}
+          <button
+            onClick={() => navigate(isLogin ? '/auth?mode=register' : '/auth?mode=login')}
+            className="text-primary-400 hover:text-primary-300 font-medium"
+          >
+            {isLogin ? t('auth.register') : t('auth.login')}
+          </button>
         </p>
       </div>
     </div>
-  );
+  )
 }

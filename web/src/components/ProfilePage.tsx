@@ -1,305 +1,251 @@
-import { useState, useEffect } from 'react';
-import { Button } from './ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
-import { useLanguage } from './LanguageContext';
-import { ArrowLeft, User, CreditCard, History, Globe, HelpCircle, Info, LogOut } from 'lucide-react';
-import { projectId } from '../utils/supabase/info';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
-import { toast } from 'sonner@2.0.3';
+import { useNavigate } from 'react-router-dom'
+import { useAuth } from '@/contexts/AuthContext'
+import { useLanguage } from '@/contexts/LanguageContext'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { User, CreditCard, History, Settings, LogOut, Globe, Mail } from 'lucide-react'
+import { formatDate } from '@/lib/utils'
 
-interface ProfilePageProps {
-  user: any;
-  onNavigate: (page: any) => void;
-  onLogout: () => void;
-  onBack: () => void;
-}
+export default function ProfilePage() {
+  const navigate = useNavigate()
+  const { user, profile, signOut, updateProfile } = useAuth()
+  const { language, setLanguage } = useLanguage()
 
-export function ProfilePage({ user, onNavigate, onLogout, onBack }: ProfilePageProps) {
-  const { t, language, setLanguage } = useLanguage();
-  const [profile, setProfile] = useState<any>(null);
-  const [history, setHistory] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const handleLogout = async () => {
+    await signOut()
+    navigate('/')
+  }
 
-  useEffect(() => {
-    loadProfile();
-    loadHistory();
-  }, []);
+  const handleLanguageChange = async (lang: 'zh' | 'en') => {
+    await setLanguage(lang)
+    await updateProfile({ language: lang })
+  }
 
-  const loadProfile = async () => {
-    try {
-      const response = await fetch(
-        `https://${projectId}.supabase.co/functions/v1/make-server-e7cf20d0/user/profile`,
-        {
-          headers: {
-            'Authorization': `Bearer ${user.accessToken}`,
-          },
-        }
-      );
-
-      const data = await response.json();
-      
-      if (response.ok) {
-        setProfile(data);
-      }
-    } catch (error) {
-      console.error('Error loading profile:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const loadHistory = async () => {
-    try {
-      const response = await fetch(
-        `https://${projectId}.supabase.co/functions/v1/make-server-e7cf20d0/divination/history`,
-        {
-          headers: {
-            'Authorization': `Bearer ${user.accessToken}`,
-          },
-        }
-      );
-
-      const data = await response.json();
-      
-      if (response.ok) {
-        setHistory(data.history || []);
-      }
-    } catch (error) {
-      console.error('Error loading history:', error);
-    }
-  };
-
-  const formatDate = (timestamp: string) => {
-    const date = new Date(timestamp);
-    return date.toLocaleString(language === 'zh' ? 'zh-CN' : 'en-US');
-  };
-
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-white">{t('loading')}</div>
-      </div>
-    );
+  if (!user || !profile) {
+    return null
   }
 
   return (
-    <div className="min-h-screen">
-      {/* Header */}
-      <header className="border-b border-white/10 bg-black/20 backdrop-blur">
-        <div className="container mx-auto px-4 py-4">
-          <div className="flex items-center justify-between">
-            <Button
-              variant="ghost"
-              onClick={onBack}
-              className="text-white hover:bg-white/10"
-            >
-              <ArrowLeft className="w-4 h-4 mr-2" />
-              {t('back')}
-            </Button>
-
-            <h1 className="text-white">{t('myProfile')}</h1>
-
-            <Button
-              variant="ghost"
-              onClick={onLogout}
-              className="text-white hover:bg-white/10"
-            >
-              <LogOut className="w-4 h-4 mr-2" />
-              {t('logout')}
-            </Button>
-          </div>
+    <div className="min-h-screen py-8 px-4">
+      <div className="container mx-auto max-w-4xl">
+        {/* Header */}
+        <div className="flex items-center gap-4 mb-8">
+          <h1 className="text-2xl font-bold text-white">{t('profile.title')}</h1>
         </div>
-      </header>
 
-      {/* Main Content */}
-      <main className="container mx-auto px-4 py-8">
-        <div className="max-w-4xl mx-auto">
-          <Tabs defaultValue="info" className="w-full">
-            <TabsList className="grid w-full grid-cols-4 bg-white/10 backdrop-blur">
-              <TabsTrigger value="info" className="text-white data-[state=active]:bg-white/20">
-                <User className="w-4 h-4 mr-2" />
-                {t('accountInfo')}
-              </TabsTrigger>
-              <TabsTrigger value="history" className="text-white data-[state=active]:bg-white/20">
-                <History className="w-4 h-4 mr-2" />
-                {t('divinationHistory')}
-              </TabsTrigger>
-              <TabsTrigger value="settings" className="text-white data-[state=active]:bg-white/20">
-                <Globe className="w-4 h-4 mr-2" />
-                {t('languageSwitch')}
-              </TabsTrigger>
-              <TabsTrigger value="help" className="text-white data-[state=active]:bg-white/20">
-                <HelpCircle className="w-4 h-4 mr-2" />
-                {t('help')}
-              </TabsTrigger>
-            </TabsList>
+        {/* Profile Card */}
+        <Card className="bg-gray-900/80 border-purple-500/20 mb-6">
+          <CardContent className="p-6">
+            <div className="flex items-center gap-6">
+              <div className="w-20 h-20 rounded-full bg-gradient-to-br from-purple-600 to-indigo-600 flex items-center justify-center text-3xl font-bold text-white">
+                {profile.full_name?.[0]?.toUpperCase() || user.email?.[0]?.toUpperCase() || 'U'}
+              </div>
+              <div className="flex-1">
+                <h2 className="text-xl font-bold text-white">
+                  {profile.full_name || user.email?.split('@')[0]}
+                </h2>
+                <p className="text-gray-400 flex items-center gap-2">
+                  <Mail className="h-4 w-4" />
+                  {user.email}
+                </p>
+                <p className="text-gray-500 text-sm mt-1">
+                  {language === 'zh' ? '注册于' : 'Member since'} {formatDate(profile.created_at, language)}
+                </p>
+              </div>
+              <div className="text-right">
+                <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-gradient-to-r from-yellow-400/20 to-orange-500/20 border border-yellow-400/30">
+                  <CreditCard className="h-5 w-5 text-yellow-400" />
+                  <span className="text-xl font-bold text-yellow-400">
+                    {profile.credits}
+                  </span>
+                </div>
+                <p className="text-gray-500 text-sm mt-2">
+                  {t('profile.credits')}
+                </p>
+              </div>
+            </div>
+            <div className="mt-6 flex gap-3">
+              <Button
+                variant="accent"
+                onClick={() => navigate('/recharge')}
+                className="flex-1"
+              >
+                <CreditCard className="h-4 w-4 mr-2" />
+                {t('profile.recharge')}
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={handleLogout}
+              >
+                <LogOut className="h-4 w-4 mr-2" />
+                {t('profile.logout')}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
 
-            <TabsContent value="info" className="mt-6 space-y-4">
-              <Card className="border-purple-500/20 bg-white/95 backdrop-blur">
-                <CardHeader>
-                  <CardTitle>{t('accountInfo')}</CardTitle>
-                  <CardDescription>{t('loginInfo')}</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="flex justify-between items-center py-3 border-b">
-                    <span className="text-muted-foreground">{t('email')}</span>
-                    <span>{user.email}</span>
-                  </div>
-                  <div className="flex justify-between items-center py-3 border-b">
-                    <span className="text-muted-foreground">{t('name')}</span>
-                    <span>{profile?.name || '-'}</span>
-                  </div>
-                  <div className="flex justify-between items-center py-3">
-                    <span className="text-muted-foreground">User ID</span>
-                    <span className="text-xs text-muted-foreground">{user.id.slice(0, 8)}...</span>
-                  </div>
-                </CardContent>
-              </Card>
+        {/* Tabs */}
+        <Tabs defaultValue="personal" className="w-full">
+          <TabsList className="w-full justify-start mb-6">
+            <TabsTrigger value="personal" className="flex items-center gap-2">
+              <User className="h-4 w-4" />
+              {t('profile.personalInfo')}
+            </TabsTrigger>
+            <TabsTrigger value="history" className="flex items-center gap-2">
+              <History className="h-4 w-4" />
+              {t('profile.divinationHistory')}
+            </TabsTrigger>
+            <TabsTrigger value="settings" className="flex items-center gap-2">
+              <Settings className="h-4 w-4" />
+              {t('profile.settings')}
+            </TabsTrigger>
+          </TabsList>
 
-              <Card className="border-yellow-500/20 bg-gradient-to-br from-yellow-50 to-orange-50">
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2 text-yellow-900">
-                    <CreditCard className="w-5 h-5" />
-                    {t('pointsBalance')}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="flex items-end justify-between">
-                    <div>
-                      <p className="text-yellow-900 mb-2">{profile?.points || 0}</p>
-                      <p className="text-yellow-700">{t('currentPoints')}</p>
-                    </div>
+          <TabsContent value="personal">
+            <Card className="bg-gray-900/80 border-purple-500/20">
+              <CardHeader>
+                <CardTitle className="text-white">{t('profile.personalInfo')}</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="flex justify-between items-center py-3 border-b border-white/10">
+                  <span className="text-gray-400">{t('profile.email')}</span>
+                  <span className="text-white">{user.email}</span>
+                </div>
+                <div className="flex justify-between items-center py-3 border-b border-white/10">
+                  <span className="text-gray-400">{t('profile.name')}</span>
+                  <span className="text-white">
+                    {profile.full_name || '-'}
+                  </span>
+                </div>
+                <div className="flex justify-between items-center py-3 border-b border-white/10">
+                  <span className="text-gray-400">{t('profile.credits')}</span>
+                  <span className="text-yellow-400 font-medium">
+                    {profile.credits} {t('recharge.credits')}
+                  </span>
+                </div>
+                <div className="flex justify-between items-center py-3">
+                  <span className="text-gray-400">{t('profile.memberSince')}</span>
+                  <span className="text-white">
+                    {formatDate(profile.created_at, language)}
+                  </span>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="history">
+            <Card className="bg-gray-900/80 border-purple-500/20">
+              <CardHeader>
+                <CardTitle className="text-white">{t('profile.divinationHistory')}</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <Button
+                  variant="secondary"
+                  onClick={() => navigate('/history')}
+                  className="w-full"
+                >
+                  <History className="h-4 w-4 mr-2" />
+                  {language === 'zh' ? '查看全部记录' : 'View all records'}
+                </Button>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="settings">
+            <Card className="bg-gray-900/80 border-purple-500/20">
+              <CardHeader>
+                <CardTitle className="text-white">{t('profile.settings')}</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                {/* Language */}
+                <div>
+                  <label className="text-gray-400 mb-3 block flex items-center gap-2">
+                    <Globe className="h-4 w-4" />
+                    {t('profile.language')}
+                  </label>
+                  <div className="flex gap-3">
                     <Button
-                      onClick={() => onNavigate('recharge')}
-                      className="bg-gradient-to-r from-yellow-500 to-orange-500 hover:from-yellow-600 hover:to-orange-600"
+                      variant={language === 'zh' ? 'default' : 'secondary'}
+                      onClick={() => handleLanguageChange('zh')}
+                      className="flex-1"
                     >
-                      {t('accountRecharge')}
+                      中文
+                    </Button>
+                    <Button
+                      variant={language === 'en' ? 'default' : 'secondary'}
+                      onClick={() => handleLanguageChange('en')}
+                      className="flex-1"
+                    >
+                      English
                     </Button>
                   </div>
-                </CardContent>
-              </Card>
-            </TabsContent>
+                </div>
 
-            <TabsContent value="history" className="mt-6">
-              <Card className="border-purple-500/20 bg-white/95 backdrop-blur">
-                <CardHeader>
-                  <CardTitle>{t('divinationHistory')}</CardTitle>
-                  <CardDescription>
-                    {language === 'zh' ? '您的占卜记录' : 'Your divination records'}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  {history.length > 0 ? (
-                    <div className="space-y-4">
-                      {history.map((record, index) => (
-                        <div key={index} className="border rounded-lg p-4 hover:bg-muted/50 transition-colors">
-                          <div className="flex justify-between items-start mb-2">
-                            <p className="line-clamp-2">{record.question}</p>
-                            <span className="text-xs text-muted-foreground whitespace-nowrap ml-2">
-                              {formatDate(record.timestamp)}
-                            </span>
-                          </div>
-                          <div className="flex gap-2 mb-2">
-                            {record.cards && [
-                              record.cards.mainStar,
-                              record.cards.auxiliaryStar,
-                              record.cards.twelveStage
-                            ].filter(Boolean).map((card: any, i: number) => (
-                              <span key={i} className="text-xs bg-purple-100 text-purple-700 px-2 py-1 rounded">
-                                {card.name} {card.reversed ? '⤵' : '⤴'}
-                              </span>
-                            ))}
-                          </div>
-                          <p className="text-muted-foreground line-clamp-2">{record.result}</p>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="text-center py-8 text-muted-foreground">
-                      <History className="w-12 h-12 mx-auto mb-4 opacity-50" />
-                      <p>{t('noHistory')}</p>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            </TabsContent>
+                {/* About */}
+                <div className="pt-4 border-t border-white/10">
+                  <h3 className="text-white font-medium mb-3">{t('profile.about')}</h3>
+                  <p className="text-gray-400 text-sm">
+                    {language === 'zh'
+                      ? '紫微斗数卡牌占卜是一款结合传统命理与现代AI技术的占卜应用。'
+                      : 'Ziwei Card Divination is an app combining traditional fortune-telling with modern AI technology.'}
+                  </p>
+                </div>
 
-            <TabsContent value="settings" className="mt-6">
-              <Card className="border-purple-500/20 bg-white/95 backdrop-blur">
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Globe className="w-5 h-5" />
-                    {t('languageSwitch')}
-                  </CardTitle>
-                  <CardDescription>
-                    {language === 'zh' ? '选择您的首选语言' : 'Choose your preferred language'}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  <Button
-                    variant={language === 'zh' ? 'default' : 'outline'}
-                    className="w-full justify-start"
-                    onClick={() => {
-                      setLanguage('zh');
-                      toast.success(t('success'), { description: '已切换至中文' });
-                    }}
-                  >
-                    🇨🇳 中文 (Chinese)
-                  </Button>
-                  <Button
-                    variant={language === 'en' ? 'default' : 'outline'}
-                    className="w-full justify-start"
-                    onClick={() => {
-                      setLanguage('en');
-                      toast.success(t('success'), { description: 'Switched to English' });
-                    }}
-                  >
-                    🇺🇸 English
-                  </Button>
-                </CardContent>
-              </Card>
-            </TabsContent>
-
-            <TabsContent value="help" className="mt-6">
-              <Card className="border-purple-500/20 bg-white/95 backdrop-blur">
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Info className="w-5 h-5" />
-                    {t('aboutUs')}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div>
-                    <h4 className="mb-2">{language === 'zh' ? '关于紫微斗数' : 'About Zi Wei Dou Shu'}</h4>
-                    <p className="text-muted-foreground">
-                      {language === 'zh' 
-                        ? '紫微斗数是中国古老的命理学系统，通过排列星宿来预测和解读人生运势。本平台结合现代AI技术，为您提供专业的占卜服务。'
-                        : 'Zi Wei Dou Shu is an ancient Chinese astrological system that predicts and interprets life destiny through star arrangements. Our platform combines modern AI technology to provide professional divination services.'}
-                    </p>
-                  </div>
-
-                  <div>
-                    <h4 className="mb-2">{language === 'zh' ? '如何使用' : 'How to Use'}</h4>
-                    <ol className="list-decimal list-inside space-y-2 text-muted-foreground">
-                      <li>{language === 'zh' ? '充值获取积分' : 'Recharge to get points'}</li>
-                      <li>{language === 'zh' ? '输入您想占卜的问题' : 'Enter your question'}</li>
-                      <li>{language === 'zh' ? '抽取三张卡牌' : 'Draw three cards'}</li>
-                      <li>{language === 'zh' ? '获得AI解读结果' : 'Get AI interpretation'}</li>
-                    </ol>
-                  </div>
-
-                  <div>
-                    <h4 className="mb-2">{language === 'zh' ? '联系我们' : 'Contact Us'}</h4>
-                    <p className="text-muted-foreground">
-                      Email: support@ziwei-divination.com
-                    </p>
-                  </div>
-                </CardContent>
-              </Card>
-            </TabsContent>
-          </Tabs>
-        </div>
-      </main>
+                {/* Help */}
+                <div className="pt-4 border-t border-white/10">
+                  <h3 className="text-white font-medium mb-3">{t('profile.help')}</h3>
+                  <p className="text-gray-400 text-sm">
+                    {language === 'zh'
+                      ? '如有问题，请联系 support@ziwei-divination.com'
+                      : 'For questions, please contact support@ziwei-divination.com'}
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
+      </div>
     </div>
-  );
+  )
+}
+
+// Helper function
+function t(key: string): string {
+  // This would normally come from context, but for simplicity using a simple switch
+  const translations: Record<string, Record<string, string>> = {
+    'zh': {
+      'profile.title': '个人中心',
+      'profile.credits': '积分余额',
+      'profile.personalInfo': '个人信息',
+      'profile.divinationHistory': '占卜记录',
+      'profile.settings': '设置',
+      'profile.email': '邮箱',
+      'profile.name': '姓名',
+      'profile.memberSince': '注册时间',
+      'profile.language': '语言',
+      'profile.about': '关于我们',
+      'profile.help': '帮助支持',
+      'profile.logout': '退出登录',
+      'profile.recharge': '充值',
+      'recharge.credits': '积分',
+    },
+    'en': {
+      'profile.title': 'Profile',
+      'profile.credits': 'Credits Balance',
+      'profile.personalInfo': 'Personal Info',
+      'profile.divinationHistory': 'Divination History',
+      'profile.settings': 'Settings',
+      'profile.email': 'Email',
+      'profile.name': 'Name',
+      'profile.memberSince': 'Member Since',
+      'profile.language': 'Language',
+      'profile.about': 'About Us',
+      'profile.help': 'Help & Support',
+      'profile.logout': 'Logout',
+      'profile.recharge': 'Recharge',
+      'recharge.credits': 'credits',
+    }
+  }
+  return translations['zh'][key] || translations['en'][key] || key
 }

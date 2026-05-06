@@ -1,417 +1,333 @@
-import { useState, useEffect } from 'react';
-import { Button } from './ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
-import { useLanguage } from './LanguageContext';
-import { Sparkles, User, CreditCard, Sun, TrendingUp, Globe } from 'lucide-react';
-import { projectId, publicAnonKey } from '../utils/supabase/info';
-import { toast } from 'sonner@2.0.3';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from './ui/dialog';
+import { Link } from 'react-router-dom'
+import { motion } from 'framer-motion'
+import { useLanguage } from '@/contexts/LanguageContext'
+import { useAuth } from '@/contexts/AuthContext'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { Sparkles, Compass, Shield, Sun, Star, Heart, ArrowRight } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { supabase } from '@/lib/supabase'
 
-interface HomePageProps {
-  user: any;
-  onNavigate: (page: any) => void;
-  onLogout: () => void;
+interface Example {
+  id: string
+  question: string
+  interpretation_summary: string
+  stars: string[]
+  likes: number
 }
 
-export function HomePage({ user, onNavigate, onLogout }: HomePageProps) {
-  const { t, language, setLanguage } = useLanguage();
-  const [userProfile, setUserProfile] = useState<any>(null);
-  const [dailyFortune, setDailyFortune] = useState<any>(null);
-  const [examples, setExamples] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [selectedExample, setSelectedExample] = useState<any>(null);
-  const [dailyMessage, setDailyMessage] = useState<{zh: string, en: string} | null>(null);
+export default function HomePage() {
+  const { t, language } = useLanguage()
+  const { user, profile } = useAuth()
+  const [examples, setExamples] = useState<Example[]>([])
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    loadUserProfile();
-    loadDailyFortune();
-    loadExamples();
-  }, [language]); // Add language dependency to reload when language changes
+    fetchExamples()
+  }, [])
 
-  const loadUserProfile = async () => {
+  const fetchExamples = async () => {
     try {
-      const response = await fetch(
-        `https://${projectId}.supabase.co/functions/v1/make-server-e7cf20d0/user/profile`,
-        {
-          headers: {
-            'Authorization': `Bearer ${user.accessToken}`,
-          },
-        }
-      );
+      const { data, error } = await supabase
+        .from('examples')
+        .select('*')
+        .order('likes', { ascending: false })
+        .limit(6)
 
-      const data = await response.json();
-      
-      if (response.ok) {
-        setUserProfile(data);
-      }
+      if (error) throw error
+      setExamples(data || [])
     } catch (error) {
-      console.error('Error loading profile:', error);
+      console.error('Error fetching examples:', error)
     } finally {
-      setLoading(false);
+      setLoading(false)
     }
-  };
+  }
 
-  const loadDailyFortune = async () => {
-    try {
-      const response = await fetch(
-        `https://${projectId}.supabase.co/functions/v1/make-server-e7cf20d0/daily/fortune`,
-        {
-          headers: {
-            'Authorization': `Bearer ${publicAnonKey}`,
-          },
-        }
-      );
+  const containerVariants = {
+    hidden: { opacity: 0 },
+    visible: {
+      opacity: 1,
+      transition: {
+        staggerChildren: 0.1,
+      },
+    },
+  }
 
-      const data = await response.json();
-      
-      if (response.ok) {
-        setDailyFortune(data);
-      }
-    } catch (error) {
-      console.error('Error loading daily fortune:', error);
-    }
-  };
-
-  const loadExamples = async () => {
-    try {
-      const response = await fetch(
-        `https://${projectId}.supabase.co/functions/v1/make-server-e7cf20d0/examples`,
-        {
-          headers: {
-            'Authorization': `Bearer ${publicAnonKey}`,
-          },
-        }
-      );
-
-      const data = await response.json();
-      
-      if (response.ok) {
-        setExamples(data.examples || []);
-      }
-    } catch (error) {
-      console.error('Error loading examples:', error);
-    }
-  };
-
-  const handleDrawDaily = async () => {
-    try {
-      const response = await fetch(
-        `https://${projectId}.supabase.co/functions/v1/make-server-e7cf20d0/daily/draw`,
-        {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${user.accessToken}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({ language }),
-        }
-      );
-
-      const data = await response.json();
-      
-      if (response.ok) {
-        // Store both zh and en versions
-        setDailyMessage({
-          zh: data.messageZh,
-          en: data.messageEn,
-        });
-        toast.success(
-          language === 'zh' ? '抽取成功' : 'Success', 
-          { 
-            description: language === 'zh' ? '今日寄语已送达' : 'Daily blessing received',
-            duration: 3000,
-          }
-        );
-      } else {
-        // If already drawn, still show the message
-        if (data.messageZh && data.messageEn) {
-          setDailyMessage({
-            zh: data.messageZh,
-            en: data.messageEn,
-          });
-        }
-        toast.info(
-          language === 'zh' ? '提示' : 'Notice', 
-          { 
-            description: language === 'zh' ? '您今天已经抽取过寄语了' : 'You have already drawn today\'s blessing',
-            duration: 3000,
-          }
-        );
-      }
-    } catch (error: any) {
-      console.error('Error drawing daily card:', error);
-      toast.error(t('error'), { description: error.message });
-    }
-  };
+  const itemVariants = {
+    hidden: { opacity: 0, y: 20 },
+    visible: { opacity: 1, y: 0 },
+  }
 
   return (
     <div className="min-h-screen">
-      {/* Header */}
-      <header className="border-b border-white/10 bg-black/20 backdrop-blur">
-        <div className="container mx-auto px-4 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <Sparkles className="w-8 h-8 text-yellow-400" />
-              <div>
-                <h1 className="text-white">{t('ziWeiDivination')}</h1>
-                <p className="text-purple-200">Zi Wei Dou Shu</p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-4">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setLanguage(language === 'zh' ? 'en' : 'zh')}
-                className="text-white hover:bg-white/10"
-              >
-                <Globe className="w-4 h-4 mr-2" />
-                {language === 'zh' ? 'EN' : '中文'}
-              </Button>
-
-              {!loading && userProfile && (
-                <div className="flex items-center gap-2 text-white bg-white/10 px-3 py-2 rounded-lg">
-                  <CreditCard className="w-4 h-4" />
-                  <span>{userProfile.points || 0} {t('points')}</span>
-                </div>
-              )}
-
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => onNavigate('profile')}
-                className="text-white hover:bg-white/10"
-              >
-                <User className="w-4 h-4 mr-2" />
-                {t('profile')}
-              </Button>
-
-              {(user?.email?.includes('admin')) && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => onNavigate('admin')}
-                  className="text-yellow-300 hover:bg-white/10"
-                >
-                  ⚙️ Admin
-                </Button>
-              )}
-            </div>
-          </div>
+      {/* Hero Section */}
+      <section className="relative py-20 px-4 overflow-hidden">
+        {/* Background Stars */}
+        <div className="absolute inset-0 overflow-hidden">
+          {[...Array(20)].map((_, i) => (
+            <motion.div
+              key={i}
+              className="absolute text-yellow-400/20"
+              initial={{
+                x: Math.random() * 100 + '%',
+                y: Math.random() * 100 + '%',
+              }}
+              animate={{
+                opacity: [0.2, 0.5, 0.2],
+                scale: [1, 1.2, 1],
+              }}
+              transition={{
+                duration: 3 + Math.random() * 2,
+                repeat: Infinity,
+                delay: Math.random() * 2,
+              }}
+            >
+              <Star className="h-4 w-4" />
+            </motion.div>
+          ))}
         </div>
-      </header>
 
-      {/* Main Content */}
-      <main className="container mx-auto px-4 py-8">
-        {/* Hero Section */}
-        <div className="text-center mb-12">
-          <div className="max-w-3xl mx-auto">
-            <h2 className="text-white mb-4">
-              {language === 'zh' ? '探索命运，洞察未来' : 'Explore Destiny, Insight Future'}
-            </h2>
-            <p className="text-purple-200 mb-8">
-              {language === 'zh' 
-                ? '紫微斗数，中国古老的命理学系统，通过星宿排布解读人生运势'
-                : 'Zi Wei Dou Shu, an ancient Chinese astrological system for life destiny reading'}
+        <div className="container mx-auto text-center relative z-10">
+          <motion.div
+            initial={{ opacity: 0, y: 30 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.8 }}
+          >
+            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-yellow-400/10 border border-yellow-400/20 mb-6">
+              <Sparkles className="h-4 w-4 text-yellow-400" />
+              <span className="text-sm text-yellow-400">
+                {language === 'zh' ? '✨ AI智能解读' : '✨ AI-Powered Interpretation'}
+              </span>
+            </div>
+
+            <h1 className="text-4xl md:text-6xl font-bold text-white mb-6">
+              {t('home.hero.title')}
+            </h1>
+            <p className="text-xl text-gray-300 mb-8 max-w-2xl mx-auto">
+              {t('home.hero.subtitle')}
             </p>
-            <Button
-              size="lg"
-              onClick={() => onNavigate('divination')}
-              className="bg-gradient-to-r from-yellow-400 to-orange-500 hover:from-yellow-500 hover:to-orange-600 text-black"
-            >
-              <Sparkles className="w-5 h-5 mr-2" />
-              {t('startDivination')}
-            </Button>
-          </div>
-        </div>
 
-        {/* Daily Fortune Section */}
-        <Card className="mb-8 border-yellow-500/20 bg-gradient-to-br from-yellow-50 to-orange-50">
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="flex items-center gap-2 mb-1">
-                  <Sun className="w-6 h-6 text-yellow-600" />
-                  <CardTitle className="text-yellow-900">{t('todayFortune')}</CardTitle>
-                </div>
-                <CardDescription className="text-yellow-700">
-                  {dailyFortune?.date || new Date().toISOString().split('T')[0]}
-                </CardDescription>
-              </div>
-              <Button
-                onClick={handleDrawDaily}
-                variant="outline"
-                size="sm"
-                className="border-purple-600 text-purple-700 hover:bg-purple-100"
-              >
-                <Sparkles className="w-4 h-4 mr-2" />
-                {language === 'zh' ? '抽取寄语' : 'Draw Blessing'}
+            <Link to={user ? '/divination' : '/auth?mode=register'}>
+              <Button variant="accent" size="xl" className="text-lg group">
+                {t('home.hero.cta')}
+                <ArrowRight className="ml-2 h-5 w-5 group-hover:translate-x-1 transition-transform" />
               </Button>
-            </div>
-          </CardHeader>
-          <CardContent>
-            {dailyFortune ? (
-              <div className="space-y-4">
-                <p className="text-yellow-800 leading-relaxed whitespace-pre-wrap">
-                  {language === 'zh' ? dailyFortune.message : (dailyFortune.messageEn || dailyFortune.message)}
-                </p>
-                
-                {/* Daily Message - Only shows if user has drawn it */}
-                {dailyMessage && (
-                  <div className="pt-4 border-t border-yellow-300/50">
-                    <div className="text-xs text-purple-600 mb-2 flex items-center gap-1">
-                      <Sparkles className="w-3 h-3" />
-                      {language === 'zh' ? '今日寄语' : 'Daily Blessing'}
-                    </div>
-                    <div className="text-purple-800 leading-relaxed p-4 bg-gradient-to-br from-purple-50 to-pink-50 rounded-lg border border-purple-200">
-                      <p className="italic text-center">{language === 'zh' ? dailyMessage.zh : dailyMessage.en}</p>
-                    </div>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <p className="text-yellow-700">
-                {language === 'zh' 
-                  ? '正在加载今日运势...'
-                  : 'Loading today\'s fortune...'}
-              </p>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Example Cases Section */}
-        <div className="mb-8">
-          <div className="flex items-center justify-between mb-6">
-            <div className="flex items-center gap-2">
-              <TrendingUp className="w-6 h-6 text-purple-300" />
-              <h3 className="text-white">{t('exampleCases')}</h3>
-            </div>
-            <Button 
-              variant="link" 
-              className="text-purple-300"
-              onClick={() => onNavigate('cases')}
-            >
-              {t('viewMore')} →
-            </Button>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {examples.length > 0 ? (
-              examples.map((example, index) => (
-                <Card 
-                  key={index} 
-                  className="border-purple-500/20 bg-white/10 backdrop-blur hover:bg-white/15 transition-all hover:scale-105 cursor-pointer"
-                  onClick={() => setSelectedExample(example)}
-                >
-                  <CardHeader>
-                    <CardTitle className="text-white">
-                      {language === 'zh' ? example.question : (example.questionEn || example.question)}
-                    </CardTitle>
-                    <CardDescription className="text-purple-200">
-                      {example.feedback}
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <p className="text-purple-100 line-clamp-3">
-                      {language === 'zh' ? example.result : (example.resultEn || example.result)}
-                    </p>
-                  </CardContent>
-                </Card>
-              ))
-            ) : (
-              <>
-                <Card className="border-purple-500/20 bg-white/10 backdrop-blur">
-                  <CardHeader>
-                    <CardTitle className="text-white">
-                      {language === 'zh' ? '事业发展' : 'Career Development'}
-                    </CardTitle>
-                    <CardDescription className="text-purple-200">
-                      ⭐⭐⭐⭐⭐
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <p className="text-purple-100">
-                      {language === 'zh' 
-                        ? '今年是否适合跳槽？抽到紫微、天府、武曲三星，预示事业运势强劲...'
-                        : 'Is this year suitable for job change? Drew Emperor, Treasury, and Scholar stars...'}
-                    </p>
-                  </CardContent>
-                </Card>
-
-                <Card className="border-purple-500/20 bg-white/10 backdrop-blur">
-                  <CardHeader>
-                    <CardTitle className="text-white">
-                      {language === 'zh' ? '感情姻缘' : 'Love & Marriage'}
-                    </CardTitle>
-                    <CardDescription className="text-purple-200">
-                      ⭐⭐⭐⭐⭐
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <p className="text-purple-100">
-                      {language === 'zh' 
-                        ? '何时能遇到真命天子？太阴、贪狼、天相显示桃花运旺盛...'
-                        : 'When will I meet my soulmate? Moon, Blessing, and Fame stars indicate strong romance...'}
-                    </p>
-                  </CardContent>
-                </Card>
-
-                <Card className="border-purple-500/20 bg-white/10 backdrop-blur">
-                  <CardHeader>
-                    <CardTitle className="text-white">
-                      {language === 'zh' ? '财运投资' : 'Wealth & Investment'}
-                    </CardTitle>
-                    <CardDescription className="text-purple-200">
-                      ⭐⭐⭐⭐
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <p className="text-purple-100">
-                      {language === 'zh' 
-                        ? '是否应该投资房产？天府、武曲、天相三星汇聚，财运稳健...'
-                        : 'Should I invest in real estate? Treasury, Scholar, and Fame stars converge...'}
-                    </p>
-                  </CardContent>
-                </Card>
-              </>
-            )}
-          </div>
+            </Link>
+          </motion.div>
         </div>
-      </main>
+      </section>
 
-      {/* Example Detail Dialog */}
-      <Dialog open={!!selectedExample} onOpenChange={(open) => !open && setSelectedExample(null)}>
-        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>
-              {language === 'zh' ? '案例详情' : 'Case Details'}
-            </DialogTitle>
-            <DialogDescription className="text-base mt-4">
-              <span className="opacity-60">
-                {language === 'zh' ? '问题' : 'Question'}:
-              </span>{' '}
-              {language === 'zh' 
-                ? selectedExample?.question 
-                : (selectedExample?.questionEn || selectedExample?.question)}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 mt-4">
-            <div>
-              <div className="text-sm opacity-60 mb-2">
-                {language === 'zh' ? '占卜解读' : 'Divination Result'}
+      {/* Daily Fortune Card */}
+      <section className="py-12 px-4">
+        <div className="container mx-auto max-w-4xl">
+          <Card className="bg-gradient-to-br from-yellow-50 to-orange-50 border-yellow-400/30 overflow-hidden relative">
+            <div className="absolute inset-0 bg-gradient-to-br from-yellow-100/50 to-orange-100/50" />
+            <CardContent className="relative p-8">
+              <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+                <div className="flex items-center gap-4">
+                  <div className="p-4 rounded-full bg-gradient-to-br from-yellow-400 to-orange-500">
+                    <Sun className="h-8 w-8 text-white" />
+                  </div>
+                  <div>
+                    <h2 className="text-2xl font-bold text-gray-900">
+                      {t('home.dailyFortune.title')}
+                    </h2>
+                    <p className="text-gray-600">{t('home.dailyFortune.subtitle')}</p>
+                  </div>
+                </div>
+                <div className="flex flex-col items-center gap-3">
+                  <div className="text-6xl">🌟</div>
+                  <Link to={user ? '/daily-fortune' : '/auth?mode=register'}>
+                    <Button variant="accent" size="lg">
+                      {profile?.daily_fortune_claimed_at
+                        ? t('home.dailyFortune.claimed')
+                        : t('home.dailyFortune.freeDraw')}
+                    </Button>
+                  </Link>
+                </div>
               </div>
-              <p className="leading-relaxed whitespace-pre-wrap">
-                {language === 'zh' 
-                  ? selectedExample?.result 
-                  : (selectedExample?.resultEn || selectedExample?.result)}
+            </CardContent>
+          </Card>
+        </div>
+      </section>
+
+      {/* Features */}
+      <section className="py-16 px-4">
+        <div className="container mx-auto">
+          <h2 className="text-3xl font-bold text-white text-center mb-12">
+            {t('home.features.title')}
+          </h2>
+          <motion.div
+            variants={containerVariants}
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true }}
+            className="grid grid-cols-1 md:grid-cols-3 gap-8"
+          >
+            <motion.div variants={itemVariants}>
+              <Card className="h-full bg-white/95 border-purple-500/20 hover:border-purple-500/40 transition-colors">
+                <CardContent className="p-6 text-center">
+                  <div className="inline-flex p-4 rounded-full bg-gradient-to-br from-purple-100 to-indigo-100 mb-4">
+                    <Compass className="h-8 w-8 text-purple-600" />
+                  </div>
+                  <h3 className="text-xl font-semibold text-gray-900 mb-2">
+                    {t('home.features.aiInterpretation')}
+                  </h3>
+                  <p className="text-gray-600">
+                    {t('home.features.aiInterpretationDesc')}
+                  </p>
+                </CardContent>
+              </Card>
+            </motion.div>
+
+            <motion.div variants={itemVariants}>
+              <Card className="h-full bg-white/95 border-purple-500/20 hover:border-purple-500/40 transition-colors">
+                <CardContent className="p-6 text-center">
+                  <div className="inline-flex p-4 rounded-full bg-gradient-to-br from-yellow-100 to-orange-100 mb-4">
+                    <Sun className="h-8 w-8 text-orange-600" />
+                  </div>
+                  <h3 className="text-xl font-semibold text-gray-900 mb-2">
+                    {t('home.features.dailyLuck')}
+                  </h3>
+                  <p className="text-gray-600">
+                    {t('home.features.dailyLuckDesc')}
+                  </p>
+                </CardContent>
+              </Card>
+            </motion.div>
+
+            <motion.div variants={itemVariants}>
+              <Card className="h-full bg-white/95 border-purple-500/20 hover:border-purple-500/40 transition-colors">
+                <CardContent className="p-6 text-center">
+                  <div className="inline-flex p-4 rounded-full bg-gradient-to-br from-green-100 to-emerald-100 mb-4">
+                    <Shield className="h-8 w-8 text-emerald-600" />
+                  </div>
+                  <h3 className="text-xl font-semibold text-gray-900 mb-2">
+                    {t('home.features.privacyFirst')}
+                  </h3>
+                  <p className="text-gray-600">
+                    {t('home.features.privacyFirstDesc')}
+                  </p>
+                </CardContent>
+              </Card>
+            </motion.div>
+          </motion.div>
+        </div>
+      </section>
+
+      {/* Examples Showcase */}
+      <section className="py-16 px-4">
+        <div className="container mx-auto">
+          <div className="flex items-center justify-between mb-8">
+            <h2 className="text-3xl font-bold text-white">
+              {t('home.examples.title')}
+            </h2>
+            <Link
+              to="/history"
+              className="text-primary-400 hover:text-primary-300 flex items-center gap-1"
+            >
+              {t('home.examples.viewMore')}
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+
+          {loading ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {[...Array(6)].map((_, i) => (
+                <Card key={i} className="animate-pulse">
+                  <CardContent className="p-6">
+                    <div className="h-4 bg-gray-200 rounded w-1/4 mb-4" />
+                    <div className="h-8 bg-gray-200 rounded mb-4" />
+                    <div className="h-20 bg-gray-200 rounded" />
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          ) : (
+            <motion.div
+              variants={containerVariants}
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true }}
+              className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
+            >
+              {examples.map((example) => (
+                <motion.div key={example.id} variants={itemVariants}>
+                  <Card className="h-full bg-white/95 border-purple-500/20 hover:border-purple-500/40 transition-all hover:shadow-xl hover:-translate-y-1">
+                    <CardContent className="p-6">
+                      <div className="flex items-center gap-2 text-sm text-gray-500 mb-3">
+                        <Sparkles className="h-4 w-4 text-yellow-500" />
+                        {t('home.examples.question')}
+                      </div>
+                      <h3 className="text-lg font-semibold text-gray-900 mb-3 line-clamp-2">
+                        {example.question}
+                      </h3>
+                      <p className="text-gray-600 text-sm line-clamp-3 mb-4">
+                        {example.interpretation_summary}
+                      </p>
+                      <div className="flex items-center justify-between">
+                        <div className="flex gap-1">
+                          {example.stars.slice(0, 3).map((star, i) => (
+                            <span key={i} className="text-lg">
+                              ⭐
+                            </span>
+                          ))}
+                        </div>
+                        <div className="flex items-center gap-1 text-gray-500 text-sm">
+                          <Heart className="h-4 w-4" />
+                          {example.likes}
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </motion.div>
+              ))}
+            </motion.div>
+          )}
+
+          {examples.length === 0 && !loading && (
+            <div className="text-center py-12">
+              <p className="text-gray-400">
+                {language === 'zh'
+                  ? '暂无案例展示，敬请期待'
+                  : 'No examples yet, stay tuned'}
               </p>
             </div>
-            <div className="flex items-center gap-2 pt-4 border-t">
-              <span className="text-yellow-500">{selectedExample?.feedback}</span>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
+          )}
+        </div>
+      </section>
+
+      {/* CTA Section */}
+      <section className="py-20 px-4">
+        <div className="container mx-auto max-w-3xl text-center">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.9 }}
+            whileInView={{ opacity: 1, scale: 1 }}
+            viewport={{ once: true }}
+          >
+            <Card className="bg-gradient-to-br from-purple-900/80 to-indigo-900/80 border-purple-500/30">
+              <CardContent className="p-12">
+                <div className="text-6xl mb-6">🔮</div>
+                <h2 className="text-3xl font-bold text-white mb-4">
+                  {language === 'zh'
+                    ? '准备好探索你的命运了吗？'
+                    : 'Ready to explore your destiny?'}
+                </h2>
+                <p className="text-gray-300 mb-8">
+                  {language === 'zh'
+                    ? '每一次占卜都是一次与命运对话的机会'
+                    : 'Each divination is an opportunity to converse with destiny'}
+                </p>
+                <Link to={user ? '/divination' : '/auth?mode=register'}>
+                  <Button variant="accent" size="xl">
+                    {t('home.hero.cta')}
+                  </Button>
+                </Link>
+              </CardContent>
+            </Card>
+          </motion.div>
+        </div>
+      </section>
     </div>
-  );
+  )
 }

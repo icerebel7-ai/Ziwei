@@ -1,0 +1,35 @@
+[project]
+project_id = "your-project-id"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "storage", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+shadow_port = 54320
+major_version = 15
+
+[studio]
+enabled = true
+port = 54323
+api_url = "http://127.0.0.1"
+
+[inbucket]
+enabled = true
+port = 54324
+smtp_port = 54325
+pop3_port = 54326
+
+[functions]
+verify_jwt = false
+
+[secrets]
+DEEPSEEK_API_KEY = "your-deepseek-api-key"
+ADMIN_PASSWORD = "your-admin-password"
+PADDLE_VENDOR_ID = "your-paddle-vendor-id"
+PADDLE_VENDOR_AUTH_CODE = "your-paddle-auth-code"
+PADDLE_WEBHOOK_SECRET = "your-paddle-webhook-secret"

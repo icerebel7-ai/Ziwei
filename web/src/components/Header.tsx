@@ -1,127 +1,231 @@
-import React from 'react';
-import { Sparkles, User, LogOut, Globe } from 'lucide-react';
-import { useApp } from '../contexts/AppContext';
-import { getTranslation } from '../lib/i18n';
-import { Button } from './ui/button';
+import { Link, useLocation } from 'react-router-dom'
+import { useAuth } from '@/contexts/AuthContext'
+import { useLanguage } from '@/contexts/LanguageContext'
+import { Button } from '@/components/ui/button'
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from './ui/dropdown-menu';
+  Sparkles,
+  Home,
+  Compass,
+  Sun,
+  User,
+  CreditCard,
+  History,
+  Settings,
+  LogOut,
+  Globe,
+  Menu,
+  X,
+} from 'lucide-react'
+import { useState } from 'react'
+import { cn } from '@/lib/utils'
 
-interface HeaderProps {
-  currentPage: 'home' | 'divination' | 'profile' | 'recharge';
-  onNavigate: (page: 'home' | 'divination' | 'profile' | 'recharge' | 'login' | 'register') => void;
-}
+export default function Header() {
+  const { user, profile, signOut } = useAuth()
+  const { language, setLanguage, t } = useLanguage()
+  const location = useLocation()
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
-export function Header({ currentPage, onNavigate }: HeaderProps) {
-  const { language, setLanguage, user, setUser, setAccessToken } = useApp();
+  const isActive = (path: string) => location.pathname === path
 
-  const handleLogout = () => {
-    setUser(null);
-    setAccessToken(null);
-    localStorage.removeItem('accessToken');
-    onNavigate('home');
-  };
+  const navItems = [
+    { path: '/', label: t('nav.home'), icon: Home },
+    { path: '/divination', label: t('nav.divination'), icon: Compass },
+    { path: '/daily-fortune', label: t('nav.dailyFortune'), icon: Sun },
+    ...(user
+      ? [
+          { path: '/history', label: t('nav.history'), icon: History },
+          { path: '/profile', label: t('nav.profile'), icon: User },
+        ]
+      : []),
+  ]
 
   const toggleLanguage = () => {
-    setLanguage(language === 'zh' ? 'en' : 'zh');
-  };
+    setLanguage(language === 'zh' ? 'en' : 'zh')
+  }
 
   return (
-    <header className="border-b border-border bg-card/50 backdrop-blur-sm sticky top-0 z-50">
-      <div className="container mx-auto px-4 py-4">
-        <div className="flex items-center justify-between">
+    <header className="sticky top-0 z-50 border-b border-white/10 bg-black/30 backdrop-blur-md">
+      <div className="container mx-auto px-4">
+        <div className="flex h-16 items-center justify-between">
           {/* Logo */}
-          <div 
-            className="flex items-center gap-2 cursor-pointer"
-            onClick={() => onNavigate('home')}
-          >
-            <Sparkles className="w-8 h-8 text-primary" />
-            <div>
-              <h1 className="text-xl font-bold">{getTranslation('appTitle', language)}</h1>
-              <p className="text-xs text-muted-foreground">{getTranslation('appSubtitle', language)}</p>
+          <Link to="/" className="flex items-center gap-2">
+            <div className="relative">
+              <Sparkles className="h-8 w-8 text-yellow-400" />
+              <span className="absolute -top-1 -right-1 text-xs">✨</span>
             </div>
-          </div>
+            <div className="flex flex-col">
+              <span className="text-lg font-bold text-white">
+                {t('brandName')}
+              </span>
+              <span className="text-xs text-gray-400">{t('brandSubtitle')}</span>
+            </div>
+          </Link>
 
-          {/* Navigation */}
-          <nav className="hidden md:flex items-center gap-6">
-            <button
-              onClick={() => onNavigate('home')}
-              className={`hover:text-primary transition-colors ${
-                currentPage === 'home' ? 'text-primary' : ''
-              }`}
-            >
-              {getTranslation('home', language)}
-            </button>
-            <button
-              onClick={() => onNavigate('divination')}
-              className={`hover:text-primary transition-colors ${
-                currentPage === 'divination' ? 'text-primary' : ''
-              }`}
-            >
-              {getTranslation('divination', language)}
-            </button>
+          {/* Desktop Navigation */}
+          <nav className="hidden md:flex items-center gap-1">
+            {navItems.map((item) => (
+              <Link
+                key={item.path}
+                to={item.path}
+                className={cn(
+                  'flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors',
+                  isActive(item.path)
+                    ? 'bg-white/10 text-white'
+                    : 'text-gray-300 hover:text-white hover:bg-white/5'
+                )}
+              >
+                <item.icon className="h-4 w-4" />
+                {item.label}
+              </Link>
+            ))}
           </nav>
 
-          {/* User Menu */}
-          <div className="flex items-center gap-4">
+          {/* Right Section */}
+          <div className="flex items-center gap-3">
+            {/* Credits Display */}
+            {user && profile && (
+              <Link
+                to="/recharge"
+                className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-gradient-to-r from-yellow-400/20 to-orange-500/20 border border-yellow-400/30"
+              >
+                <CreditCard className="h-4 w-4 text-yellow-400" />
+                <span className="text-sm font-medium text-yellow-400">
+                  {profile.credits}
+                </span>
+              </Link>
+            )}
+
             {/* Language Toggle */}
             <Button
               variant="ghost"
-              size="sm"
+              size="icon"
               onClick={toggleLanguage}
-              className="gap-2"
+              className="text-gray-300 hover:text-white"
             >
-              <Globe className="w-4 h-4" />
-              {language === 'zh' ? '中文' : 'EN'}
+              <Globe className="h-5 w-5" />
             </Button>
 
+            {/* Auth Buttons */}
             {user ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="outline" className="gap-2">
-                    <User className="w-4 h-4" />
-                    <span className="hidden sm:inline">{user.email}</span>
-                    <span className="ml-2 text-primary">{user.credits} {getTranslation('credits', language)}</span>
+              <div className="hidden md:flex items-center gap-2">
+                <Link to="/profile">
+                  <Button variant="secondary" size="sm">
+                    <User className="h-4 w-4 mr-2" />
+                    {profile?.full_name || user.email?.split('@')[0]}
                   </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-48">
-                  <DropdownMenuItem onClick={() => onNavigate('profile')}>
-                    <User className="w-4 h-4 mr-2" />
-                    {getTranslation('profile', language)}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => onNavigate('recharge')}>
-                    <Sparkles className="w-4 h-4 mr-2" />
-                    {getTranslation('recharge', language)}
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={handleLogout}>
-                    <LogOut className="w-4 h-4 mr-2" />
-                    {getTranslation('logout', language)}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            ) : (
-              <div className="flex gap-2">
+                </Link>
                 <Button
                   variant="ghost"
-                  onClick={() => onNavigate('login')}
+                  size="sm"
+                  onClick={() => signOut()}
                 >
-                  {getTranslation('login', language)}
-                </Button>
-                <Button
-                  onClick={() => onNavigate('register')}
-                >
-                  {getTranslation('register', language)}
+                  <LogOut className="h-4 w-4" />
                 </Button>
               </div>
+            ) : (
+              <div className="hidden md:flex items-center gap-2">
+                <Link to="/auth?mode=login">
+                  <Button variant="ghost" size="sm">
+                    {t('nav.login')}
+                  </Button>
+                </Link>
+                <Link to="/auth?mode=register">
+                  <Button variant="accent" size="sm">
+                    {t('nav.register')}
+                  </Button>
+                </Link>
+              </div>
             )}
+
+            {/* Mobile Menu Button */}
+            <Button
+              variant="ghost"
+              size="icon"
+              className="md:hidden"
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            >
+              {mobileMenuOpen ? (
+                <X className="h-5 w-5" />
+              ) : (
+                <Menu className="h-5 w-5" />
+              )}
+            </Button>
           </div>
         </div>
+
+        {/* Mobile Menu */}
+        {mobileMenuOpen && (
+          <div className="md:hidden py-4 border-t border-white/10">
+            <nav className="flex flex-col gap-1">
+              {navItems.map((item) => (
+                <Link
+                  key={item.path}
+                  to={item.path}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={cn(
+                    'flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-colors',
+                    isActive(item.path)
+                      ? 'bg-white/10 text-white'
+                      : 'text-gray-300 hover:text-white hover:bg-white/5'
+                  )}
+                >
+                  <item.icon className="h-5 w-5" />
+                  {item.label}
+                </Link>
+              ))}
+
+              <div className="my-2 border-t border-white/10" />
+
+              {user ? (
+                <>
+                  {profile && (
+                    <div className="px-4 py-2 text-sm text-gray-400">
+                      {t('profile.credits')}: {profile.credits}
+                    </div>
+                  )}
+                  <Link
+                    to="/profile"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium text-gray-300 hover:text-white hover:bg-white/5"
+                  >
+                    <Settings className="h-5 w-5" />
+                    {t('nav.settings')}
+                  </Link>
+                  <button
+                    onClick={() => {
+                      signOut()
+                      setMobileMenuOpen(false)
+                    }}
+                    className="flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium text-gray-300 hover:text-white hover:bg-white/5 w-full"
+                  >
+                    <LogOut className="h-5 w-5" />
+                    {t('nav.logout')}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <Link
+                    to="/auth?mode=login"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium text-gray-300 hover:text-white hover:bg-white/5"
+                  >
+                    {t('nav.login')}
+                  </Link>
+                  <Link
+                    to="/auth?mode=register"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="mx-4 mt-2"
+                  >
+                    <Button variant="accent" className="w-full">
+                      {t('nav.register')}
+                    </Button>
+                  </Link>
+                </>
+              )}
+            </nav>
+          </div>
+        )}
       </div>
     </header>
-  );
+  )
 }
