@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react'
+import { createContext, useContext, useState, useEffect, ReactNode } from 'react'
 import { User, Session } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
 import { toast } from 'sonner'
@@ -146,6 +146,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const signUp = async (email: string, password: string, fullName?: string) => {
+
     try {
       const { data, error } = await supabase.auth.signUp({
         email,
@@ -166,7 +167,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await createProfile(data.user)
         toast.success('Registration successful!')
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('Sign up error:', error)
       throw error
     }
@@ -185,7 +186,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       toast.success('Login successful!')
-    } catch (error) {
+    } catch (error: any) {
+      if (error?.message?.includes('Failed to fetch') || error?.message?.includes('fetch')) {
+        toast.error('网络连接失败，请检查 Supabase 配置或网络连接')
+      }
       console.error('Sign in error:', error)
       throw error
     }
@@ -204,7 +208,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         toast.error(error.message)
         throw error
       }
-    } catch (error) {
+    } catch (error: any) {
+      if (error?.message?.includes('Failed to fetch') || error?.message?.includes('fetch')) {
+        toast.error('网络连接失败，请检查 Supabase 配置或网络连接')
+      }
       console.error('OAuth sign in error:', error)
       throw error
     }
