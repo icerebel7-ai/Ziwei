@@ -45,6 +45,15 @@ export interface Translations {
     resetPasswordSent: string
     resetPassword: string
     updatePassword: string
+    verifyEmail: string
+    verifyCode: string
+    verifyCodePlaceholder: string
+    verifyCodeSent: string
+    verify: string
+    resendCode: string
+    resendCodeIn: string
+    backToRegister: string
+    verifySuccess: string
   }
   
   // Home
@@ -271,6 +280,15 @@ const zh: Translations = {
     resetPasswordSent: '重置密码链接已发送到邮箱',
     resetPassword: '重置密码',
     updatePassword: '更新密码',
+    verifyEmail: '验证邮箱',
+    verifyCode: '验证码',
+    verifyCodePlaceholder: '请输入6位验证码',
+    verifyCodeSent: '验证码已发送至您的邮箱',
+    verify: '验证',
+    resendCode: '重新发送验证码',
+    resendCodeIn: '秒后可重新发送',
+    backToRegister: '返回注册',
+    verifySuccess: '邮箱验证成功！',
   },
   
   home: {
@@ -486,6 +504,15 @@ const en: Translations = {
     resetPasswordSent: 'Password reset link sent to your email',
     resetPassword: 'Reset Password',
     updatePassword: 'Update Password',
+    verifyEmail: 'Verify Email',
+    verifyCode: 'Verification Code',
+    verifyCodePlaceholder: 'Enter 6-digit code',
+    verifyCodeSent: 'Verification code sent to your email',
+    verify: 'Verify',
+    resendCode: 'Resend Code',
+    resendCodeIn: 's to resend',
+    backToRegister: 'Back to Register',
+    verifySuccess: 'Email verified successfully!',
   },
   
   home: {

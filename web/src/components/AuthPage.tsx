@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -8,10 +8,9 @@ import { useLanguage } from '@/contexts/LanguageContext'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Sparkles, Mail, Lock, User, Eye, EyeOff, Chrome, Facebook } from 'lucide-react'
+import { Card, CardContent } from '@/components/ui/card'
+import { Sparkles, Mail, Lock, User, Eye, EyeOff, Chrome, Facebook, ShieldCheck, Globe } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { SOCIAL_PROVIDERS } from '@/lib/utils'
 
 const loginSchema = z.object({
   email: z.string().email(),
@@ -35,10 +34,13 @@ export default function AuthPage() {
   const [searchParams] = useSearchParams()
   const mode = searchParams.get('mode') || 'login'
   const navigate = useNavigate()
-  const { user, signIn, signUp, signInWithOAuth } = useAuth()
-  const { t, language } = useLanguage()
+  const { user, signIn, signUp, signInWithOAuth, verifyOtp, resendOtp } = useAuth()
+  const { t, language, setLanguage } = useLanguage()
   const [showPassword, setShowPassword] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
+  const [pendingVerificationEmail, setPendingVerificationEmail] = useState<string | null>(null)
+  const [otpCode, setOtpCode] = useState('')
+  const [resendCooldown, setResendCooldown] = useState(0)
 
   const isLogin = mode === 'login'
 
@@ -66,6 +68,13 @@ export default function AuthPage() {
     }
   }, [user, navigate])
 
+  // Resend cooldown timer
+  useEffect(() => {
+    if (resendCooldown <= 0) return
+    const timer = setTimeout(() => setResendCooldown(resendCooldown - 1), 1000)
+    return () => clearTimeout(timer)
+  }, [resendCooldown])
+
   const onLoginSubmit = async (data: LoginFormData) => {
     setIsLoading(true)
     try {
@@ -81,14 +90,40 @@ export default function AuthPage() {
   const onRegisterSubmit = async (data: RegisterFormData) => {
     setIsLoading(true)
     try {
-      await signUp(data.email, data.password, data.fullName)
-      navigate('/')
+      const result = await signUp(data.email, data.password, data.fullName)
+      if (result.needsVerification) {
+        setPendingVerificationEmail(data.email)
+        setResendCooldown(60)
+      }
     } catch (error) {
       console.error('Register error:', error)
     } finally {
       setIsLoading(false)
     }
   }
+
+  const handleVerifyOtp = useCallback(async () => {
+    if (!pendingVerificationEmail || !otpCode) return
+    setIsLoading(true)
+    try {
+      await verifyOtp(pendingVerificationEmail, otpCode)
+      navigate('/')
+    } catch (error) {
+      console.error('Verify error:', error)
+    } finally {
+      setIsLoading(false)
+    }
+  }, [pendingVerificationEmail, otpCode, verifyOtp, navigate])
+
+  const handleResendOtp = useCallback(async () => {
+    if (!pendingVerificationEmail || resendCooldown > 0) return
+    try {
+      await resendOtp(pendingVerificationEmail)
+      setResendCooldown(60)
+    } catch (error) {
+      console.error('Resend error:', error)
+    }
+  }, [pendingVerificationEmail, resendCooldown, resendOtp])
 
   const handleOAuthLogin = async (provider: 'google' | 'apple' | 'facebook') => {
     setIsLoading(true)
@@ -103,6 +138,17 @@ export default function AuthPage() {
   return (
     <div className="min-h-[calc(100vh-200px)] flex items-center justify-center py-12 px-4">
       <div className="w-full max-w-md">
+        {/* Language Toggle */}
+        <div className="flex justify-end mb-4">
+          <button
+            onClick={() => setLanguage(language === 'zh' ? 'en' : 'zh')}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm text-gray-300 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 transition-colors"
+          >
+            <Globe className="h-4 w-4" />
+            {language === 'zh' ? 'English' : '中文'}
+          </button>
+        </div>
+
         {/* Header */}
         <div className="text-center mb-8">
           <div className="flex justify-center mb-4">
@@ -127,6 +173,74 @@ export default function AuthPage() {
         {/* Card */}
         <Card className="bg-gray-900/80 border-purple-500/20">
           <CardContent className="pt-6">
+            {/* Verification Code Step */}
+            {pendingVerificationEmail ? (
+              <div className="space-y-6">
+                <div className="text-center">
+                  <div className="flex justify-center mb-3">
+                    <ShieldCheck className="h-10 w-10 text-green-400" />
+                  </div>
+                  <h2 className="text-lg font-semibold text-white mb-1">
+                    {t('auth.verifyEmail')}
+                  </h2>
+                  <p className="text-sm text-gray-400">
+                    {t('auth.verifyCodeSent')}
+                  </p>
+                  <p className="text-sm text-purple-300 mt-1">
+                    {pendingVerificationEmail}
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="otp-code">{t('auth.verifyCode')}</Label>
+                  <Input
+                    id="otp-code"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    placeholder={t('auth.verifyCodePlaceholder')}
+                    value={otpCode}
+                    onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ''))}
+                    className="text-center text-lg tracking-widest"
+                  />
+                </div>
+
+                <Button
+                  onClick={handleVerifyOtp}
+                  className="w-full"
+                  disabled={isLoading || otpCode.length !== 6}
+                >
+                  {isLoading ? t('common.loading') : t('auth.verify')}
+                </Button>
+
+                <div className="flex items-center justify-between text-sm">
+                  <button
+                    type="button"
+                    onClick={handleResendOtp}
+                    disabled={resendCooldown > 0}
+                    className={cn(
+                      'text-primary-400 hover:text-primary-300',
+                      resendCooldown > 0 && 'text-gray-500 cursor-not-allowed hover:text-gray-500'
+                    )}
+                  >
+                    {resendCooldown > 0
+                      ? `${resendCooldown}${t('auth.resendCodeIn')}`
+                      : t('auth.resendCode')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPendingVerificationEmail(null)
+                      setOtpCode('')
+                    }}
+                    className="text-gray-400 hover:text-white"
+                  >
+                    {t('auth.backToRegister')}
+                  </button>
+                </div>
+              </div>
+            ) : (
+            <>
             {/* Tab Switch */}
             <div className="flex mb-6 bg-white/5 rounded-lg p-1">
               <button
@@ -348,6 +462,8 @@ export default function AuthPage() {
                   {isLoading ? t('common.loading') : t('auth.register')}
                 </Button>
               </form>
+            )}
+            </>
             )}
           </CardContent>
         </Card>

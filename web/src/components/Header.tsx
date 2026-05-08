@@ -1,4 +1,4 @@
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/contexts/AuthContext'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { Button } from '@/components/ui/button'
@@ -23,6 +23,7 @@ export default function Header() {
   const { user, profile, signOut } = useAuth()
   const { language, setLanguage, t } = useLanguage()
   const location = useLocation()
+  const navigate = useNavigate()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
   const isActive = (path: string) => location.pathname === path
@@ -117,7 +118,7 @@ export default function Header() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => signOut()}
+                  onClick={() => { signOut(); navigate('/') }}
                 >
                   <LogOut className="h-4 w-4" />
                 </Button>
@@ -195,6 +196,7 @@ export default function Header() {
                     onClick={() => {
                       signOut()
                       setMobileMenuOpen(false)
+                      navigate('/')
                     }}
                     className="flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium text-gray-300 hover:text-white hover:bg-white/5 w-full"
                   >

@@ -18,11 +18,13 @@ interface AuthContextType {
   session: Session | null
   profile: Profile | null
   loading: boolean
-  signUp: (email: string, password: string, fullName?: string) => Promise<void>
+  signUp: (email: string, password: string, fullName?: string) => Promise<{ needsVerification: boolean }>
   signIn: (email: string, password: string) => Promise<void>
   signInWithOAuth: (provider: 'google' | 'apple' | 'facebook') => Promise<void>
   signOut: () => Promise<void>
   resetPassword: (email: string) => Promise<void>
+  verifyOtp: (email: string, token: string) => Promise<void>
+  resendOtp: (email: string) => Promise<void>
   updateProfile: (updates: Partial<Profile>) => Promise<void>
   refreshProfile: () => Promise<void>
   deductCredits: (amount: number) => Promise<boolean>
@@ -96,25 +98,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const initAuth = async () => {
       try {
         const { data: { session: currentSession } } = await supabase.auth.getSession()
-        
+
         if (currentSession?.user) {
           setSession(currentSession)
           setUser(currentSession.user)
-          
+          // Unblock rendering immediately after session is known
+          setLoading(false)
+
+          // Load profile in the background
           let userProfile = await fetchProfile(currentSession.user.id)
-          
+
           // Create profile if doesn't exist (for OAuth users)
           if (!userProfile) {
             userProfile = await createProfile(currentSession.user)
           }
-          
+
           if (userProfile) {
             setProfile(userProfile)
           }
+        } else {
+          setLoading(false)
         }
       } catch (error) {
         console.error('Error initializing auth:', error)
-      } finally {
         setLoading(false)
       }
     }
@@ -124,20 +130,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
       setSession(session)
       setUser(session?.user || null)
+      setLoading(false)
 
       if (session?.user) {
         let userProfile = await fetchProfile(session.user.id)
-        
+
         if (!userProfile) {
           userProfile = await createProfile(session.user)
         }
-        
+
         setProfile(userProfile)
       } else {
         setProfile(null)
       }
-
-      setLoading(false)
     })
 
     return () => {
@@ -145,7 +150,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const signUp = async (email: string, password: string, fullName?: string) => {
+  const signUp = async (email: string, password: string, fullName?: string): Promise<{ needsVerification: boolean }> => {
 
     try {
       const { data, error } = await supabase.auth.signUp({
@@ -155,6 +160,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           data: {
             full_name: fullName,
           },
+          emailRedirectTo: `${window.location.origin}/auth/callback`,
         },
       })
 
@@ -163,12 +169,62 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         throw error
       }
 
-      if (data.user) {
+      if (data.user && !data.session) {
+        // Email confirmation is enabled - user needs to verify OTP
+        toast.success('验证码已发送至您的邮箱，请查收。')
+        return { needsVerification: true }
+      }
+
+      if (data.user && data.session) {
+        // Email confirmation is disabled - user is auto-logged in
         await createProfile(data.user)
         toast.success('Registration successful!')
       }
+      return { needsVerification: false }
     } catch (error: any) {
       console.error('Sign up error:', error)
+      throw error
+    }
+  }
+
+  const verifyOtp = async (email: string, token: string) => {
+    try {
+      const { data, error } = await supabase.auth.verifyOtp({
+        email,
+        token,
+        type: 'signup',
+      })
+
+      if (error) {
+        toast.error(error.message)
+        throw error
+      }
+
+      if (data.user && data.session) {
+        await createProfile(data.user)
+        toast.success('邮箱验证成功！')
+      }
+    } catch (error: any) {
+      console.error('Verify OTP error:', error)
+      throw error
+    }
+  }
+
+  const resendOtp = async (email: string) => {
+    try {
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email,
+      })
+
+      if (error) {
+        toast.error(error.message)
+        throw error
+      }
+
+      toast.success('验证码已重新发送，请查收邮箱。')
+    } catch (error: any) {
+      console.error('Resend OTP error:', error)
       throw error
     }
   }
@@ -218,21 +274,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   const signOut = async () => {
-    try {
-      const { error } = await supabase.auth.signOut()
-      
-      if (error) {
-        toast.error(error.message)
-        throw error
-      }
+    // Clear local state immediately for instant UI feedback
+    setUser(null)
+    setSession(null)
+    setProfile(null)
 
-      setUser(null)
-      setSession(null)
-      setProfile(null)
-      toast.success('Logged out successfully')
+    // Clear persisted session from localStorage to prevent restore on refresh
+    Object.keys(localStorage).forEach(key => {
+      if (key.startsWith('sb-') && key.endsWith('-auth-token')) {
+        localStorage.removeItem(key)
+      }
+    })
+    localStorage.removeItem('language')
+
+    toast.success('Logged out successfully')
+
+    try {
+      await supabase.auth.signOut()
     } catch (error) {
       console.error('Sign out error:', error)
-      throw error
     }
   }
 
@@ -335,6 +395,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signInWithOAuth,
         signOut,
         resetPassword,
+        verifyOtp,
+        resendOtp,
         updateProfile,
         refreshProfile,
         deductCredits,

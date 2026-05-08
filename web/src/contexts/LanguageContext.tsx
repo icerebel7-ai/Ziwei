@@ -35,14 +35,12 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
         return
       }
 
-      // Then check browser language
+      // Then check browser language (don't persist - let profile override on next load)
       const browserLang = navigator.language.toLowerCase()
-      if (browserLang.startsWith('en')) {
-        setLanguageState('en')
-        localStorage.setItem('language', 'en')
-      }
+      const detectedLang: Language = browserLang.startsWith('zh') ? 'zh' : 'en'
+      setLanguageState(detectedLang)
 
-      // Finally try to get from user profile
+      // Finally try to get from user profile (overrides browser detection)
       try {
         const { data: { user } } = await supabase.auth.getUser()
         if (user) {
@@ -51,7 +49,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
             .select('language')
             .eq('id', user.id)
             .single()
-          
+
           if (profile?.language) {
             setLanguageState(profile.language)
             localStorage.setItem('language', profile.language)
