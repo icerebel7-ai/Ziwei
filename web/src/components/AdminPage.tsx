@@ -5,6 +5,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { supabase } from '@/lib/supabase'
+import { useAuth } from '@/contexts/AuthContext'
+import { useLanguage } from '@/contexts/LanguageContext'
 import { toast } from 'sonner'
 import {
   BookOpen,
@@ -15,9 +17,7 @@ import {
   Trash2,
   Save,
   X,
-  Loader2,
-  Key,
-  LogIn,
+  ShieldX,
 } from 'lucide-react'
 
 interface KnowledgeItem {
@@ -43,10 +43,8 @@ interface AIConfig {
 
 export default function AdminPage() {
   const navigate = useNavigate()
-
-  const [isAuthenticated, setIsAuthenticated] = useState(false)
-  const [password, setPassword] = useState('')
-  const [loading, setLoading] = useState(false)
+  const { isAdmin, loading: authLoading } = useAuth()
+  const { t } = useLanguage()
 
   const [knowledgeItems, setKnowledgeItems] = useState<KnowledgeItem[]>([])
   const [prompts, setPrompts] = useState<PromptItem[]>([])
@@ -62,36 +60,10 @@ export default function AdminPage() {
   const [newPrompt, setNewPrompt] = useState({ name: '', content: '' })
 
   useEffect(() => {
-    // Check for stored password in session
-    const storedAuth = sessionStorage.getItem('admin_auth')
-    if (storedAuth === 'true') {
-      setIsAuthenticated(true)
+    if (!authLoading && isAdmin) {
       loadData()
     }
-  }, [])
-
-  const handleLogin = async () => {
-    setLoading(true)
-    try {
-      const { data, error } = await supabase.functions.invoke('admin-auth', {
-        body: { password },
-      })
-
-      if (error || !data?.success) {
-        toast.error('Invalid password')
-        return
-      }
-
-      setIsAuthenticated(true)
-      sessionStorage.setItem('admin_auth', 'true')
-      toast.success('Logged in')
-      loadData()
-    } catch (error) {
-      toast.error('Authentication failed')
-    } finally {
-      setLoading(false)
-    }
-  }
+  }, [authLoading, isAdmin])
 
   const loadData = async () => {
     try {
@@ -266,41 +238,22 @@ export default function AdminPage() {
     }
   }
 
-  // Login Screen
-  if (!isAuthenticated) {
+  // Access denied screen
+  if (!isAdmin) {
     return (
       <div className="min-h-screen flex items-center justify-center py-12 px-4">
         <Card className="w-full max-w-md bg-gray-900/80 border-purple-500/20">
           <CardHeader>
             <CardTitle className="text-white flex items-center gap-2">
-              <Key className="h-5 w-5" />
-              Admin Login
+              <ShieldX className="h-5 w-5" />
+              {t('admin.accessDenied')}
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="space-y-4">
-              <Input
-                type="password"
-                placeholder="Enter admin password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && handleLogin()}
-              />
-              <Button
-                className="w-full"
-                onClick={handleLogin}
-                disabled={loading}
-              >
-                {loading ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <>
-                    <LogIn className="h-4 w-4 mr-2" />
-                    Login
-                  </>
-                )}
-              </Button>
-            </div>
+            <p className="text-gray-400 mb-4">{t('admin.noPermission')}</p>
+            <Button className="w-full" onClick={() => navigate('/')}>
+              {t('admin.backToHome')}
+            </Button>
           </CardContent>
         </Card>
       </div>
@@ -311,9 +264,9 @@ export default function AdminPage() {
     <div className="min-h-screen py-8 px-4">
       <div className="container mx-auto max-w-6xl">
         <div className="flex items-center justify-between mb-8">
-          <h1 className="text-2xl font-bold text-white">Admin Dashboard</h1>
+          <h1 className="text-2xl font-bold text-white">{t('admin.title')}</h1>
           <Button variant="secondary" onClick={() => navigate('/')}>
-            Back to Site
+            {t('admin.backToSite')}
           </Button>
         </div>
 
@@ -321,15 +274,15 @@ export default function AdminPage() {
           <TabsList className="mb-6">
             <TabsTrigger value="knowledge" className="flex items-center gap-2">
               <BookOpen className="h-4 w-4" />
-              Knowledge Base
+              {t('admin.knowledgeBase')}
             </TabsTrigger>
             <TabsTrigger value="prompts" className="flex items-center gap-2">
               <FileText className="h-4 w-4" />
-              Prompts
+              {t('admin.prompts')}
             </TabsTrigger>
             <TabsTrigger value="config" className="flex items-center gap-2">
               <Settings className="h-4 w-4" />
-              Model Config
+              {t('admin.config')}
             </TabsTrigger>
           </TabsList>
 
@@ -337,20 +290,20 @@ export default function AdminPage() {
           <TabsContent value="knowledge">
             <Card className="bg-gray-900/80 border-purple-500/20">
               <CardHeader>
-                <CardTitle className="text-white">Knowledge Base</CardTitle>
+                <CardTitle className="text-white">{t('admin.knowledgeBase')}</CardTitle>
               </CardHeader>
               <CardContent>
                 {/* Add New */}
                 <div className="space-y-3 mb-6 p-4 rounded-lg bg-white/5">
                   <Input
-                    placeholder="Title"
+                    placeholder={t('admin.titlePlaceholder')}
                     value={newKnowledge.title}
                     onChange={(e) =>
                       setNewKnowledge({ ...newKnowledge, title: e.target.value })
                     }
                   />
                   <textarea
-                    placeholder="Content"
+                    placeholder={t('admin.contentPlaceholder')}
                     className="w-full h-24 px-3 py-2 bg-white/5 border border-white/20 rounded-lg text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500"
                     value={newKnowledge.content}
                     onChange={(e) =>
@@ -359,7 +312,7 @@ export default function AdminPage() {
                   />
                   <Button onClick={handleAddKnowledge}>
                     <Plus className="h-4 w-4 mr-2" />
-                    Add
+                    {t('admin.add')}
                   </Button>
                 </div>
 
@@ -394,7 +347,7 @@ export default function AdminPage() {
                           <div className="flex gap-2">
                             <Button size="sm" onClick={handleUpdateKnowledge}>
                               <Save className="h-4 w-4 mr-1" />
-                              Save
+                              {t('admin.save')}
                             </Button>
                             <Button
                               size="sm"
@@ -444,20 +397,20 @@ export default function AdminPage() {
           <TabsContent value="prompts">
             <Card className="bg-gray-900/80 border-purple-500/20">
               <CardHeader>
-                <CardTitle className="text-white">Prompt Templates</CardTitle>
+                <CardTitle className="text-white">{t('admin.prompts')}</CardTitle>
               </CardHeader>
               <CardContent>
                 {/* Add New */}
                 <div className="space-y-3 mb-6 p-4 rounded-lg bg-white/5">
                   <Input
-                    placeholder="Prompt name"
+                    placeholder={t('admin.promptNamePlaceholder')}
                     value={newPrompt.name}
                     onChange={(e) =>
                       setNewPrompt({ ...newPrompt, name: e.target.value })
                     }
                   />
                   <textarea
-                    placeholder="Prompt content..."
+                    placeholder={t('admin.promptContentPlaceholder')}
                     className="w-full h-32 px-3 py-2 bg-white/5 border border-white/20 rounded-lg text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500"
                     value={newPrompt.content}
                     onChange={(e) =>
@@ -466,7 +419,7 @@ export default function AdminPage() {
                   />
                   <Button onClick={handleAddPrompt}>
                     <Plus className="h-4 w-4 mr-2" />
-                    Add Prompt
+                    {t('admin.addPrompt')}
                   </Button>
                 </div>
 
@@ -509,12 +462,12 @@ export default function AdminPage() {
                                 })
                               }
                             />
-                            Active
+                            {t('admin.active')}
                           </label>
                           <div className="flex gap-2">
                             <Button size="sm" onClick={handleUpdatePrompt}>
                               <Save className="h-4 w-4 mr-1" />
-                              Save
+                              {t('admin.save')}
                             </Button>
                             <Button
                               size="sm"
@@ -534,7 +487,7 @@ export default function AdminPage() {
                               </h4>
                               {prompt.is_active && (
                                 <span className="px-2 py-0.5 text-xs rounded-full bg-green-500/20 text-green-400">
-                                  Active
+                                  {t('admin.active')}
                                 </span>
                               )}
                               <span className="text-xs text-gray-500">
@@ -574,11 +527,11 @@ export default function AdminPage() {
           <TabsContent value="config">
             <Card className="bg-gray-900/80 border-purple-500/20">
               <CardHeader>
-                <CardTitle className="text-white">AI Model Configuration</CardTitle>
+                <CardTitle className="text-white">{t('admin.config')}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-6">
                 <div>
-                  <label className="block text-gray-300 mb-2">Temperature</label>
+                  <label className="block text-gray-300 mb-2">{t('admin.temperature')}</label>
                   <Input
                     type="number"
                     step="0.1"
@@ -590,11 +543,11 @@ export default function AdminPage() {
                     }
                   />
                   <p className="text-gray-500 text-sm mt-1">
-                    Controls randomness (0-2). Higher = more creative.
+                    {t('admin.temperatureDesc')}
                   </p>
                 </div>
                 <div>
-                  <label className="block text-gray-300 mb-2">Max Tokens</label>
+                  <label className="block text-gray-300 mb-2">{t('admin.maxTokens')}</label>
                   <Input
                     type="number"
                     min="100"
@@ -605,11 +558,11 @@ export default function AdminPage() {
                     }
                   />
                   <p className="text-gray-500 text-sm mt-1">
-                    Maximum response length.
+                    {t('admin.maxTokensDesc')}
                   </p>
                 </div>
                 <div>
-                  <label className="block text-gray-300 mb-2">Top P</label>
+                  <label className="block text-gray-300 mb-2">{t('admin.topP')}</label>
                   <Input
                     type="number"
                     step="0.05"
@@ -621,12 +574,12 @@ export default function AdminPage() {
                     }
                   />
                   <p className="text-gray-500 text-sm mt-1">
-                    Nucleus sampling threshold (0-1).
+                    {t('admin.topPDesc')}
                   </p>
                 </div>
                 <Button onClick={handleSaveConfig}>
                   <Save className="h-4 w-4 mr-2" />
-                  Save Configuration
+                  {t('admin.saveConfig')}
                 </Button>
               </CardContent>
             </Card>

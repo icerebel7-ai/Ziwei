@@ -9,6 +9,7 @@ interface Profile {
   full_name: string | null
   credits: number
   language: 'zh' | 'en'
+  role: 'user' | 'admin'
   daily_fortune_claimed_at: string | null
   created_at: string
 }
@@ -18,6 +19,7 @@ interface AuthContextType {
   session: Session | null
   profile: Profile | null
   loading: boolean
+  isAdmin: boolean
   signUp: (email: string, password: string, fullName?: string) => Promise<{ needsVerification: boolean }>
   signIn: (email: string, password: string) => Promise<void>
   signInWithOAuth: (provider: 'google' | 'apple' | 'facebook') => Promise<void>
@@ -390,6 +392,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         session,
         profile,
         loading,
+        isAdmin: profile?.role === 'admin',
         signUp,
         signIn,
         signInWithOAuth,

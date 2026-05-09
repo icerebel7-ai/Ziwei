@@ -8,7 +8,7 @@ export const supabase = createClient(
   supabaseAnonKey,
   {
     auth: {
-      persistSession: true,
+      persistSession: false,
       autoRefreshToken: true,
       detectSessionInUrl: true,
     },
@@ -25,6 +25,7 @@ export type Database = {
           full_name: string | null
           credits: number
           language: 'zh' | 'en'
+          role: 'user' | 'admin'
           daily_fortune_claimed_at: string | null
           created_at: string
           updated_at: string
@@ -35,6 +36,7 @@ export type Database = {
           full_name?: string | null
           credits?: number
           language?: 'zh' | 'en'
+          role?: 'user' | 'admin'
           daily_fortune_claimed_at?: string | null
           created_at?: string
           updated_at?: string
@@ -44,6 +46,7 @@ export type Database = {
           full_name?: string | null
           credits?: number
           language?: 'zh' | 'en'
+          role?: 'user' | 'admin'
           daily_fortune_claimed_at?: string | null
           updated_at?: string
         }

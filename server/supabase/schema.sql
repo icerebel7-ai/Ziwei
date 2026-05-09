@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS public.profiles (
   full_name TEXT,
   credits INTEGER DEFAULT 100,
   language TEXT DEFAULT 'zh' CHECK (language IN ('zh', 'en')),
+  role TEXT DEFAULT 'user' CHECK (role IN ('user', 'admin')),
   daily_fortune_claimed_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
@@ -102,9 +103,23 @@ ALTER TABLE public.ai_configs ENABLE ROW LEVEL SECURITY;
 
 -- RLS Policies
 
+-- Helper function to check if current user is admin
+CREATE OR REPLACE FUNCTION public.is_admin()
+RETURNS BOOLEAN AS $$
+BEGIN
+  RETURN EXISTS (
+    SELECT 1 FROM public.profiles
+    WHERE id = auth.uid() AND role = 'admin'
+  );
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
 -- Profiles: Users can read/update their own profile
 CREATE POLICY "Users can view own profile" ON public.profiles
   FOR SELECT USING (auth.uid() = id);
+
+CREATE POLICY "Users can insert own profile" ON public.profiles
+  FOR INSERT WITH CHECK (auth.uid() = id);
 
 CREATE POLICY "Users can update own profile" ON public.profiles
   FOR UPDATE USING (auth.uid() = id);
@@ -140,17 +155,26 @@ CREATE POLICY "Service can insert payments" ON public.payment_logs
 CREATE POLICY "Service can update payments" ON public.payment_logs
   FOR UPDATE USING (true);
 
--- Knowledge base: Admin only (handled in edge function)
-CREATE POLICY "Service can manage knowledge base" ON public.knowledge_base
-  FOR ALL USING (true);
+-- Knowledge base: Admin only
+CREATE POLICY "Admin can manage knowledge base" ON public.knowledge_base
+  FOR ALL USING (public.is_admin());
 
--- Prompts: Admin only (handled in edge function)
-CREATE POLICY "Service can manage prompts" ON public.prompts
-  FOR ALL USING (true);
+CREATE POLICY "Authenticated users can read knowledge base" ON public.knowledge_base
+  FOR SELECT USING (auth.role() = 'authenticated');
 
--- AI configs: Admin only (handled in edge function)
-CREATE POLICY "Service can manage configs" ON public.ai_configs
-  FOR ALL USING (true);
+-- Prompts: Admin only
+CREATE POLICY "Admin can manage prompts" ON public.prompts
+  FOR ALL USING (public.is_admin());
+
+CREATE POLICY "Authenticated users can read prompts" ON public.prompts
+  FOR SELECT USING (auth.role() = 'authenticated');
+
+-- AI configs: Admin only
+CREATE POLICY "Admin can manage configs" ON public.ai_configs
+  FOR ALL USING (public.is_admin());
+
+CREATE POLICY "Authenticated users can read configs" ON public.ai_configs
+  FOR SELECT USING (auth.role() = 'authenticated');
 
 -- Function to handle new user signup
 CREATE OR REPLACE FUNCTION public.handle_new_user()

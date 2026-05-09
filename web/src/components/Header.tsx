@@ -38,6 +38,9 @@ export default function Header() {
           { path: '/profile', label: t('nav.profile'), icon: User },
         ]
       : []),
+    ...(profile?.role === 'admin'
+      ? [{ path: '/admin', label: t('nav.admin'), icon: Settings }]
+      : []),
   ]
 
   const toggleLanguage = () => {

@@ -185,6 +185,19 @@ export interface Translations {
     temperature: string
     maxTokens: string
     topP: string
+    accessDenied: string
+    noPermission: string
+    backToHome: string
+    backToSite: string
+    addPrompt: string
+    saveConfig: string
+    temperatureDesc: string
+    maxTokensDesc: string
+    topPDesc: string
+    titlePlaceholder: string
+    contentPlaceholder: string
+    promptNamePlaceholder: string
+    promptContentPlaceholder: string
   }
   
   // Common
@@ -413,6 +426,19 @@ const zh: Translations = {
     temperature: '温度',
     maxTokens: '最大Token',
     topP: 'Top P',
+    accessDenied: '无权访问',
+    noPermission: '您没有管理员权限。',
+    backToHome: '返回首页',
+    backToSite: '返回网站',
+    addPrompt: '添加Prompt',
+    saveConfig: '保存配置',
+    temperatureDesc: '控制随机性 (0-2)，值越高越有创意。',
+    maxTokensDesc: '最大回复长度。',
+    topPDesc: '核采样阈值 (0-1)。',
+    titlePlaceholder: '标题',
+    contentPlaceholder: '内容',
+    promptNamePlaceholder: 'Prompt名称',
+    promptContentPlaceholder: 'Prompt内容...',
   },
   
   common: {
@@ -637,6 +663,19 @@ const en: Translations = {
     temperature: 'Temperature',
     maxTokens: 'Max Tokens',
     topP: 'Top P',
+    accessDenied: 'Access Denied',
+    noPermission: 'You do not have admin privileges.',
+    backToHome: 'Back to Home',
+    backToSite: 'Back to Site',
+    addPrompt: 'Add Prompt',
+    saveConfig: 'Save Configuration',
+    temperatureDesc: 'Controls randomness (0-2). Higher = more creative.',
+    maxTokensDesc: 'Maximum response length.',
+    topPDesc: 'Nucleus sampling threshold (0-1).',
+    titlePlaceholder: 'Title',
+    contentPlaceholder: 'Content',
+    promptNamePlaceholder: 'Prompt name',
+    promptContentPlaceholder: 'Prompt content...',
   },
   
   common: {
