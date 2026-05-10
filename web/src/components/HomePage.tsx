@@ -4,7 +4,7 @@ import { useLanguage } from '@/contexts/LanguageContext'
 import { useAuth } from '@/contexts/AuthContext'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { Sparkles, Compass, Shield, Sun, Star, Heart, ArrowRight } from 'lucide-react'
+import { Sparkles, Compass, Shield, Sun, Star, ArrowRight } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 
@@ -13,7 +13,6 @@ interface Example {
   question: string
   interpretation_summary: string
   stars: string[]
-  likes: number
 }
 
 export default function HomePage() {
@@ -31,10 +30,19 @@ export default function HomePage() {
       const { data, error } = await supabase
         .from('examples')
         .select('*')
-        .order('likes', { ascending: false })
+        .order('display_order', { ascending: true })
         .limit(6)
 
-      if (error) throw error
+      if (error) {
+        // fallback if display_order column doesn't exist yet
+        const { data: fallbackData } = await supabase
+          .from('examples')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .limit(6)
+        setExamples(fallbackData || [])
+        return
+      }
       setExamples(data || [])
     } catch (error) {
       console.error('Error fetching examples:', error)
@@ -61,7 +69,7 @@ export default function HomePage() {
   return (
     <div className="min-h-screen">
       {/* Hero Section */}
-      <section className="relative py-20 px-4 overflow-hidden">
+      <section className="relative py-24 md:py-32 px-4 overflow-hidden">
         {/* Background Stars */}
         <div className="absolute inset-0 overflow-hidden">
           {[...Array(20)].map((_, i) => (
@@ -93,17 +101,17 @@ export default function HomePage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.8 }}
           >
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-yellow-400/10 border border-yellow-400/20 mb-6">
+            <div className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-yellow-400/10 border border-yellow-400/20 mb-8">
               <Sparkles className="h-4 w-4 text-yellow-400" />
-              <span className="text-sm text-yellow-400">
-                {language === 'zh' ? '✨ AI智能解读' : '✨ AI-Powered Interpretation'}
+              <span className="text-sm text-yellow-300/90 tracking-wide">
+                {language === 'zh' ? 'AI智能解读' : 'AI-Powered Interpretation'}
               </span>
             </div>
 
-            <h1 className="text-4xl md:text-6xl font-bold text-white mb-6">
+            <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-yellow-200 via-yellow-100 to-white mb-4 tracking-wide leading-tight">
               {t('home.hero.title')}
             </h1>
-            <p className="text-xl text-gray-300 mb-8 max-w-2xl mx-auto">
+            <p className="text-base md:text-lg text-purple-200/80 mb-10 max-w-xl mx-auto font-light tracking-wider leading-relaxed">
               {t('home.hero.subtitle')}
             </p>
 
@@ -148,6 +156,77 @@ export default function HomePage() {
               </div>
             </CardContent>
           </Card>
+        </div>
+      </section>
+
+      {/* Examples Showcase */}
+      <section className="py-16 px-4">
+        <div className="container mx-auto">
+          <div className="text-center mb-8">
+            <h2 className="text-3xl font-bold text-white">
+              {t('home.examples.title')}
+            </h2>
+          </div>
+
+          {loading ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {[...Array(6)].map((_, i) => (
+                <Card key={i} className="animate-pulse">
+                  <CardContent className="p-6">
+                    <div className="h-4 bg-gray-200 rounded w-1/4 mb-4" />
+                    <div className="h-8 bg-gray-200 rounded mb-4" />
+                    <div className="h-20 bg-gray-200 rounded" />
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          ) : (
+            <motion.div
+              variants={containerVariants}
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true }}
+              className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
+            >
+              {examples.map((example) => (
+                <motion.div key={example.id} variants={itemVariants}>
+                  <Card className="h-full bg-white/95 border-purple-500/20 hover:border-purple-500/40 transition-all hover:shadow-xl hover:-translate-y-1">
+                    <CardContent className="p-6">
+                      <div className="flex items-center gap-2 text-sm text-gray-500 mb-3">
+                        <Sparkles className="h-4 w-4 text-yellow-500" />
+                        {t('home.examples.question')}
+                      </div>
+                      <h3 className="text-lg font-semibold text-gray-900 mb-3 line-clamp-2">
+                        {example.question}
+                      </h3>
+                      <p className="text-gray-600 text-sm line-clamp-3 mb-4">
+                        {example.interpretation_summary}
+                      </p>
+                      <div className="flex items-center justify-between">
+                        <div className="flex gap-1">
+                          {example.stars.slice(0, 3).map((_star, i) => (
+                            <span key={i} className="text-lg">
+                              ⭐
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </motion.div>
+              ))}
+            </motion.div>
+          )}
+
+          {examples.length === 0 && !loading && (
+            <div className="text-center py-12">
+              <p className="text-gray-400">
+                {language === 'zh'
+                  ? '暂无案例展示，敬请期待'
+                  : 'No examples yet, stay tuned'}
+              </p>
+            </div>
+          )}
         </div>
       </section>
 
@@ -215,88 +294,6 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Examples Showcase */}
-      <section className="py-16 px-4">
-        <div className="container mx-auto">
-          <div className="flex items-center justify-between mb-8">
-            <h2 className="text-3xl font-bold text-white">
-              {t('home.examples.title')}
-            </h2>
-            <Link
-              to="/history"
-              className="text-primary-400 hover:text-primary-300 flex items-center gap-1"
-            >
-              {t('home.examples.viewMore')}
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          </div>
-
-          {loading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {[...Array(6)].map((_, i) => (
-                <Card key={i} className="animate-pulse">
-                  <CardContent className="p-6">
-                    <div className="h-4 bg-gray-200 rounded w-1/4 mb-4" />
-                    <div className="h-8 bg-gray-200 rounded mb-4" />
-                    <div className="h-20 bg-gray-200 rounded" />
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          ) : (
-            <motion.div
-              variants={containerVariants}
-              initial="hidden"
-              whileInView="visible"
-              viewport={{ once: true }}
-              className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
-            >
-              {examples.map((example) => (
-                <motion.div key={example.id} variants={itemVariants}>
-                  <Card className="h-full bg-white/95 border-purple-500/20 hover:border-purple-500/40 transition-all hover:shadow-xl hover:-translate-y-1">
-                    <CardContent className="p-6">
-                      <div className="flex items-center gap-2 text-sm text-gray-500 mb-3">
-                        <Sparkles className="h-4 w-4 text-yellow-500" />
-                        {t('home.examples.question')}
-                      </div>
-                      <h3 className="text-lg font-semibold text-gray-900 mb-3 line-clamp-2">
-                        {example.question}
-                      </h3>
-                      <p className="text-gray-600 text-sm line-clamp-3 mb-4">
-                        {example.interpretation_summary}
-                      </p>
-                      <div className="flex items-center justify-between">
-                        <div className="flex gap-1">
-                          {example.stars.slice(0, 3).map((_star, i) => (
-                            <span key={i} className="text-lg">
-                              ⭐
-                            </span>
-                          ))}
-                        </div>
-                        <div className="flex items-center gap-1 text-gray-500 text-sm">
-                          <Heart className="h-4 w-4" />
-                          {example.likes}
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                </motion.div>
-              ))}
-            </motion.div>
-          )}
-
-          {examples.length === 0 && !loading && (
-            <div className="text-center py-12">
-              <p className="text-gray-400">
-                {language === 'zh'
-                  ? '暂无案例展示，敬请期待'
-                  : 'No examples yet, stay tuned'}
-              </p>
-            </div>
-          )}
-        </div>
-      </section>
-
       {/* CTA Section */}
       <section className="py-20 px-4">
         <div className="container mx-auto max-w-3xl text-center">
@@ -328,6 +325,19 @@ export default function HomePage() {
           </motion.div>
         </div>
       </section>
+
+      {/* Bottom Bar */}
+      <div className="border-t border-white/10 py-8 px-4">
+        <div className="container mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-2 text-gray-400 text-sm">
+            <Star className="h-4 w-4 text-purple-400" />
+            <span>{language === 'zh' ? '紫微斗数 · 卡牌占卜' : 'Ziwei Doushu · Card Divination'}</span>
+          </div>
+          <p className="text-gray-500 text-sm">
+            © {new Date().getFullYear()} WhatsFate.net
+          </p>
+        </div>
+      </div>
     </div>
   )
 }

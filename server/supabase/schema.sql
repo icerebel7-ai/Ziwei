@@ -43,6 +43,7 @@ CREATE TABLE IF NOT EXISTS public.examples (
   interpretation_summary TEXT NOT NULL,
   stars TEXT[] NOT NULL,
   likes INTEGER DEFAULT 0,
+  display_order INTEGER DEFAULT 0,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
@@ -124,6 +125,12 @@ CREATE POLICY "Users can insert own profile" ON public.profiles
 CREATE POLICY "Users can update own profile" ON public.profiles
   FOR UPDATE USING (auth.uid() = id);
 
+CREATE POLICY "Admin can view all profiles" ON public.profiles
+  FOR SELECT TO authenticated USING (public.is_admin());
+
+CREATE POLICY "Admin can update all profiles" ON public.profiles
+  FOR UPDATE TO authenticated USING (public.is_admin());
+
 -- Divinations: Users can only access their own
 CREATE POLICY "Users can view own divinations" ON public.divinations
   FOR SELECT USING (auth.uid() = user_id);
@@ -144,6 +151,12 @@ CREATE POLICY "Anyone can view examples" ON public.examples
 
 CREATE POLICY "Anyone can like examples" ON public.examples
   FOR UPDATE USING (true);
+
+CREATE POLICY "Admin can insert examples" ON public.examples
+  FOR INSERT TO authenticated WITH CHECK (public.is_admin());
+
+CREATE POLICY "Admin can delete examples" ON public.examples
+  FOR DELETE TO authenticated USING (public.is_admin());
 
 -- Payment logs: Users can view their own
 CREATE POLICY "Users can view own payments" ON public.payment_logs
@@ -209,8 +222,13 @@ INSERT INTO public.prompts (name, content, version, is_active) VALUES
 ON CONFLICT DO NOTHING;
 
 -- Insert some example cases
-INSERT INTO public.examples (question, interpretation_summary, stars, likes) VALUES
-  ('我的事业运势如何？', '紫微星与天机星组合显示近期有贵人相助，适合开展新项目。武曲星入命，财务上有好消息。', ARRAY['zixuan', 'tianji', 'wuqu'], 42),
-  ('今日感情运势如何？', '太阴星照耀，感情运势平稳。贪狼星与天相星相会，单身者有机会遇到心仪对象，已有伴侣者需多沟通。', ARRAY['taiyin', 'tanlang', 'tianxiang'], 38),
-  ('考试运程怎么样？', '文昌文曲双星高照，考试运势极佳。天梁星带来稳定发挥，但需注意细节，避免粗心失分。', ARRAY['wenchang', 'wenqu', 'tianliang'], 56)
+INSERT INTO public.examples (question, interpretation_summary, stars, likes, display_order) VALUES
+  ('我的事业运势如何？', '紫微星与天机星组合显示近期有贵人相助，适合开展新项目。武曲星入命，财务上有好消息。', ARRAY['zixuan', 'tianji', 'wuqu'], 42, 1),
+  ('今日感情运势如何？', '太阴星照耀，感情运势平稳。贪狼星与天相星相会，单身者有机会遇到心仪对象，已有伴侣者需多沟通。', ARRAY['taiyin', 'tanlang', 'tianxiang'], 38, 2),
+  ('考试运程怎么样？', '文昌文曲双星高照，考试运势极佳。天梁星带来稳定发挥，但需注意细节，避免粗心失分。', ARRAY['wenchang', 'wenqu', 'tianliang'], 56, 3),
+  ('我想知道当前持仓的股票明天的涨跌情况？', '代表结果的十二长生位结果为沐浴，股票趋势处在成长阶段，未来两个交易日应该会小幅度上涨。武曲星主财帛，天府星守库，整体财运向好。', ARRAY['wuqu', 'tianfu', 'taiyang'], 67, 4),
+  ('最近适合跳槽吗？', '七杀星与破军星动荡之象明显，近期变动能量强。天机星化禄入迁移宫，显示外部机会确实存在，但天梁星提醒需谨慎评估风险，建议先拿到新offer再行动。', ARRAY['qisha', 'pojun', 'tianji'], 45, 5),
+  ('我和男朋友最近总吵架，感情还能继续吗？', '太阴星化忌入夫妻宫，短期内情绪波动较大。但贪狼星化禄显示双方仍有感情基础，天相星主和合，建议主动沟通、换位思考，下月运势回暖后关系会明显改善。', ARRAY['taiyin', 'tanlang', 'tianxiang'], 89, 6),
+  ('下周有个重要面试，能成功吗？', '文昌星入命宫主思维敏捷，表达能力强。左辅右弼双星护驾，显示会有贵人暗中相助。紫微星坐官禄宫，面试成功概率很高，注意着装得体、提前准备即可。', ARRAY['wenchang', 'zuofu', 'youbi'], 73, 7),
+  ('今年健康运势怎么样？', '廉贞星入疾厄宫需注意肝火旺盛，天同星提示精神压力较大。建议规律作息，适当运动。天梁星化科有逢凶化吉之象，整体无大碍，注意劳逸结合。', ARRAY['lianzhen', 'tiantong', 'tianliang'], 34, 8)
 ON CONFLICT DO NOTHING;

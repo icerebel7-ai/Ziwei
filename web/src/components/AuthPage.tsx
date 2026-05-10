@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent } from '@/components/ui/card'
-import { Sparkles, Mail, Lock, User, Eye, EyeOff, Chrome, Facebook, ShieldCheck, Globe } from 'lucide-react'
+import { Sparkles, Mail, Lock, User, Eye, EyeOff, Chrome, Facebook, ShieldCheck } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 const loginSchema = z.object({
@@ -35,7 +35,7 @@ export default function AuthPage() {
   const mode = searchParams.get('mode') || 'login'
   const navigate = useNavigate()
   const { user, signIn, signUp, signInWithOAuth, verifyOtp, resendOtp } = useAuth()
-  const { t, language, setLanguage } = useLanguage()
+  const { t, language } = useLanguage()
   const [showPassword, setShowPassword] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [pendingVerificationEmail, setPendingVerificationEmail] = useState<string | null>(null)
@@ -138,17 +138,6 @@ export default function AuthPage() {
   return (
     <div className="min-h-[calc(100vh-200px)] flex items-center justify-center py-12 px-4">
       <div className="w-full max-w-md">
-        {/* Language Toggle */}
-        <div className="flex justify-end mb-4">
-          <button
-            onClick={() => setLanguage(language === 'zh' ? 'en' : 'zh')}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm text-gray-300 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 transition-colors"
-          >
-            <Globe className="h-4 w-4" />
-            {language === 'zh' ? 'English' : '中文'}
-          </button>
-        </div>
-
         {/* Header */}
         <div className="text-center mb-8">
           <div className="flex justify-center mb-4">

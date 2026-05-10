@@ -198,6 +198,53 @@ export interface Translations {
     contentPlaceholder: string
     promptNamePlaceholder: string
     promptContentPlaceholder: string
+    // New keys
+    overview: string
+    cases: string
+    fortune: string
+    users: string
+    casesDesc: string
+    fortuneDesc: string
+    usersDesc: string
+    knowledgeDesc: string
+    promptsDesc: string
+    systemStatus: string
+    systemStatusDesc: string
+    statusNormal: string
+    dbConnected: string
+    aiAvailable: string
+    quickGuide: string
+    manageCases: string
+    manageFortune: string
+    manageUsers: string
+    manageKnowledge: string
+    managePrompts: string
+    addCase: string
+    editCase: string
+    question: string
+    interpretationSummary: string
+    stars: string
+    starsPlaceholder: string
+    likes: string
+    displayOrder: string
+    moveUp: string
+    moveDown: string
+    confirmDeleteCase: string
+    noCases: string
+    fortuneEnabled: string
+    fortunePrompt: string
+    fortuneStarsCount: string
+    fortuneStats: string
+    fortuneClaimedToday: string
+    fortuneTotal: string
+    userList: string
+    searchUsers: string
+    adjustCredits: string
+    currentCredits: string
+    creditAdjustment: string
+    role: string
+    email: string
+    noUsers: string
   }
   
   // Common
@@ -306,8 +353,8 @@ const zh: Translations = {
   
   home: {
     hero: {
-      title: '探索你的命运轨迹',
-      subtitle: '紫微斗数卡牌占卜 - 结合千年智慧与现代AI',
+      title: '探索命运，洞察未来',
+      subtitle: '紫微斗数，中国古老的命理学系统，通过星宿排布解读人生运势',
       cta: '开始占卜',
     },
     dailyFortune: {
@@ -439,6 +486,52 @@ const zh: Translations = {
     contentPlaceholder: '内容',
     promptNamePlaceholder: 'Prompt名称',
     promptContentPlaceholder: 'Prompt内容...',
+    overview: '总览',
+    cases: '案例展示',
+    fortune: '运势配置',
+    users: '用户管理',
+    casesDesc: '管理网站首页展示的占卜案例，包括问题、结果和用户评价',
+    fortuneDesc: '配置每日运势信息，为用户提供当天的运势提示和建议',
+    usersDesc: '查看用户列表，调整用户积分余额，处理积分相关问题',
+    knowledgeDesc: '管理每张卡牌的详细解读，包括事业、感情、财运、健康等方面',
+    promptsDesc: '配置AI占卜解读的提示词模板，优化占卜结果质量',
+    systemStatus: '系统状态',
+    systemStatusDesc: '查看系统运行状态',
+    statusNormal: '正常运行',
+    dbConnected: '已连接',
+    aiAvailable: '可用',
+    quickGuide: '快速指南 / Quick Guide',
+    manageCases: '管理案例',
+    manageFortune: '配置运势',
+    manageUsers: '管理用户',
+    manageKnowledge: '管理知识库',
+    managePrompts: '管理提示词',
+    addCase: '添加案例',
+    editCase: '编辑案例',
+    question: '问题',
+    interpretationSummary: '解读摘要',
+    stars: '星宿',
+    starsPlaceholder: '星宿ID，用逗号分隔（如 zixuan,tianji,wuqu）',
+    likes: '点赞',
+    displayOrder: '展示顺序',
+    moveUp: '上移',
+    moveDown: '下移',
+    confirmDeleteCase: '确定要删除此案例吗？',
+    noCases: '暂无案例，点击上方按钮添加',
+    fortuneEnabled: '启用每日运势',
+    fortunePrompt: '运势提示词',
+    fortuneStarsCount: '抽取星宿数量',
+    fortuneStats: '运势统计',
+    fortuneClaimedToday: '今日领取人数',
+    fortuneTotal: '累计领取次数',
+    userList: '用户列表',
+    searchUsers: '搜索用户（邮箱）',
+    adjustCredits: '调整积分',
+    currentCredits: '当前积分',
+    creditAdjustment: '调整数额',
+    role: '角色',
+    email: '邮箱',
+    noUsers: '暂无用户数据',
   },
   
   common: {
@@ -466,7 +559,7 @@ const zh: Translations = {
   },
   
   footer: {
-    copyright: '© 2024 紫微斗数占卜. 保留所有权利.',
+    copyright: '© 紫微斗数占卜. 保留所有权利.',
     terms: '服务条款',
     privacy: '隐私政策',
     contact: '联系我们',
@@ -543,8 +636,8 @@ const en: Translations = {
   
   home: {
     hero: {
-      title: 'Explore Your Destiny',
-      subtitle: 'Ziwei Card Divination - Ancient Wisdom Meets Modern AI',
+      title: 'Explore Destiny, Unveil the Future',
+      subtitle: 'Zi Wei Dou Shu — an ancient Chinese astrology system that interprets life through star placements',
       cta: 'Start Divination',
     },
     dailyFortune: {
@@ -676,6 +769,52 @@ const en: Translations = {
     contentPlaceholder: 'Content',
     promptNamePlaceholder: 'Prompt name',
     promptContentPlaceholder: 'Prompt content...',
+    overview: 'Overview',
+    cases: 'Cases',
+    fortune: 'Fortune',
+    users: 'Users',
+    casesDesc: 'Manage divination cases shown on the homepage, including questions, results and ratings',
+    fortuneDesc: 'Configure daily fortune info and provide daily guidance for users',
+    usersDesc: 'View user list, adjust credit balances, handle credit issues',
+    knowledgeDesc: 'Manage card interpretations including career, love, wealth and health aspects',
+    promptsDesc: 'Configure AI divination prompt templates to optimize result quality',
+    systemStatus: 'System Status',
+    systemStatusDesc: 'View system running status',
+    statusNormal: 'Running',
+    dbConnected: 'Connected',
+    aiAvailable: 'Available',
+    quickGuide: 'Quick Guide',
+    manageCases: 'Manage Cases',
+    manageFortune: 'Manage Fortune',
+    manageUsers: 'Manage Users',
+    manageKnowledge: 'Manage Knowledge',
+    managePrompts: 'Manage Prompts',
+    addCase: 'Add Case',
+    editCase: 'Edit Case',
+    question: 'Question',
+    interpretationSummary: 'Interpretation Summary',
+    stars: 'Stars',
+    starsPlaceholder: 'Star IDs, comma separated (e.g. zixuan,tianji,wuqu)',
+    likes: 'Likes',
+    displayOrder: 'Display Order',
+    moveUp: 'Move Up',
+    moveDown: 'Move Down',
+    confirmDeleteCase: 'Are you sure you want to delete this case?',
+    noCases: 'No cases yet. Click the button above to add one.',
+    fortuneEnabled: 'Enable Daily Fortune',
+    fortunePrompt: 'Fortune Prompt',
+    fortuneStarsCount: 'Stars Per Draw',
+    fortuneStats: 'Fortune Statistics',
+    fortuneClaimedToday: 'Claimed Today',
+    fortuneTotal: 'Total Claims',
+    userList: 'User List',
+    searchUsers: 'Search users (email)',
+    adjustCredits: 'Adjust Credits',
+    currentCredits: 'Current Credits',
+    creditAdjustment: 'Adjustment Amount',
+    role: 'Role',
+    email: 'Email',
+    noUsers: 'No user data',
   },
   
   common: {

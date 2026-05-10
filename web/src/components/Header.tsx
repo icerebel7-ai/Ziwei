@@ -1,47 +1,24 @@
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/contexts/AuthContext'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { Button } from '@/components/ui/button'
 import {
   Sparkles,
-  Home,
-  Compass,
-  Sun,
   User,
   CreditCard,
-  History,
   Settings,
-  LogOut,
   Globe,
   Menu,
   X,
+  LogOut,
 } from 'lucide-react'
 import { useState } from 'react'
-import { cn } from '@/lib/utils'
 
 export default function Header() {
   const { user, profile, signOut } = useAuth()
   const { language, setLanguage, t } = useLanguage()
-  const location = useLocation()
   const navigate = useNavigate()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-
-  const isActive = (path: string) => location.pathname === path
-
-  const navItems = [
-    { path: '/', label: t('nav.home'), icon: Home },
-    { path: '/divination', label: t('nav.divination'), icon: Compass },
-    { path: '/daily-fortune', label: t('nav.dailyFortune'), icon: Sun },
-    ...(user
-      ? [
-          { path: '/history', label: t('nav.history'), icon: History },
-          { path: '/profile', label: t('nav.profile'), icon: User },
-        ]
-      : []),
-    ...(profile?.role === 'admin'
-      ? [{ path: '/admin', label: t('nav.admin'), icon: Settings }]
-      : []),
-  ]
 
   const toggleLanguage = () => {
     setLanguage(language === 'zh' ? 'en' : 'zh')
@@ -65,71 +42,44 @@ export default function Header() {
             </div>
           </Link>
 
-          {/* Desktop Navigation */}
-          <nav className="hidden md:flex items-center gap-1">
-            {navItems.map((item) => (
-              <Link
-                key={item.path}
-                to={item.path}
-                className={cn(
-                  'flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors',
-                  isActive(item.path)
-                    ? 'bg-white/10 text-white'
-                    : 'text-gray-300 hover:text-white hover:bg-white/5'
-                )}
-              >
-                <item.icon className="h-4 w-4" />
-                {item.label}
-              </Link>
-            ))}
-          </nav>
-
           {/* Right Section */}
-          <div className="flex items-center gap-3">
+          <div className="hidden md:flex items-center gap-3">
+            {/* Language Toggle */}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={toggleLanguage}
+              className="text-gray-300 hover:text-white gap-1"
+            >
+              <Globe className="h-4 w-4" />
+              <span className="text-sm">{language === 'zh' ? 'EN' : '中'}</span>
+            </Button>
+
             {/* Credits Display */}
             {user && profile && (
               <Link
                 to="/recharge"
-                className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-gradient-to-r from-yellow-400/20 to-orange-500/20 border border-yellow-400/30"
+                className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-gradient-to-r from-yellow-400/20 to-orange-500/20 border border-yellow-400/30"
               >
                 <CreditCard className="h-4 w-4 text-yellow-400" />
                 <span className="text-sm font-medium text-yellow-400">
-                  {profile.credits}
+                  {profile.credits} {language === 'zh' ? '积分' : 'Credits'}
                 </span>
               </Link>
             )}
 
-            {/* Language Toggle */}
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={toggleLanguage}
-              className="text-gray-300 hover:text-white"
-            >
-              <Globe className="h-5 w-5" />
-            </Button>
-
-            {/* Auth Buttons */}
+            {/* Profile */}
             {user ? (
-              <div className="hidden md:flex items-center gap-2">
-                <Link to="/profile">
-                  <Button variant="secondary" size="sm">
-                    <User className="h-4 w-4 mr-2" />
-                    {profile?.full_name || user.email?.split('@')[0]}
-                  </Button>
-                </Link>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => { signOut(); navigate('/') }}
-                >
-                  <LogOut className="h-4 w-4" />
+              <Link to="/profile">
+                <Button variant="ghost" size="sm" className="text-gray-300 hover:text-white gap-2">
+                  <User className="h-4 w-4" />
+                  {language === 'zh' ? '个人中心' : 'Profile'}
                 </Button>
-              </div>
+              </Link>
             ) : (
-              <div className="hidden md:flex items-center gap-2">
+              <div className="flex items-center gap-2">
                 <Link to="/auth?mode=login">
-                  <Button variant="ghost" size="sm">
+                  <Button variant="ghost" size="sm" className="text-gray-300 hover:text-white">
                     {t('nav.login')}
                   </Button>
                 </Link>
@@ -141,73 +91,88 @@ export default function Header() {
               </div>
             )}
 
-            {/* Mobile Menu Button */}
-            <Button
-              variant="ghost"
-              size="icon"
-              className="md:hidden"
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            >
-              {mobileMenuOpen ? (
-                <X className="h-5 w-5" />
-              ) : (
-                <Menu className="h-5 w-5" />
-              )}
-            </Button>
+            {/* Admin */}
+            {profile?.role === 'admin' && (
+              <Link to="/admin">
+                <Button variant="ghost" size="sm" className="text-gray-300 hover:text-white gap-2">
+                  <Settings className="h-4 w-4" />
+                  Admin
+                </Button>
+              </Link>
+            )}
           </div>
+
+          {/* Mobile Menu Button */}
+          <Button
+            variant="ghost"
+            size="icon"
+            className="md:hidden text-gray-300"
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+          >
+            {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </Button>
         </div>
 
         {/* Mobile Menu */}
         {mobileMenuOpen && (
           <div className="md:hidden py-4 border-t border-white/10">
             <nav className="flex flex-col gap-1">
-              {navItems.map((item) => (
-                <Link
-                  key={item.path}
-                  to={item.path}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={cn(
-                    'flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-colors',
-                    isActive(item.path)
-                      ? 'bg-white/10 text-white'
-                      : 'text-gray-300 hover:text-white hover:bg-white/5'
-                  )}
-                >
-                  <item.icon className="h-5 w-5" />
-                  {item.label}
-                </Link>
-              ))}
+              {/* Language */}
+              <button
+                onClick={() => { toggleLanguage(); setMobileMenuOpen(false) }}
+                className="flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium text-gray-300 hover:text-white hover:bg-white/5 w-full"
+              >
+                <Globe className="h-5 w-5" />
+                {language === 'zh' ? 'Switch to English' : '切换为中文'}
+              </button>
 
-              <div className="my-2 border-t border-white/10" />
-
-              {user ? (
+              {user && profile && (
                 <>
-                  {profile && (
-                    <div className="px-4 py-2 text-sm text-gray-400">
-                      {t('profile.credits')}: {profile.credits}
-                    </div>
-                  )}
+                  {/* Credits */}
+                  <Link
+                    to="/recharge"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium text-yellow-400 hover:bg-white/5"
+                  >
+                    <CreditCard className="h-5 w-5" />
+                    {profile.credits} {language === 'zh' ? '积分' : 'Credits'}
+                  </Link>
+
+                  {/* Profile */}
                   <Link
                     to="/profile"
                     onClick={() => setMobileMenuOpen(false)}
                     className="flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium text-gray-300 hover:text-white hover:bg-white/5"
                   >
-                    <Settings className="h-5 w-5" />
-                    {t('nav.settings')}
+                    <User className="h-5 w-5" />
+                    {language === 'zh' ? '个人中心' : 'Profile'}
                   </Link>
+
+                  {/* Admin */}
+                  {profile.role === 'admin' && (
+                    <Link
+                      to="/admin"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium text-gray-300 hover:text-white hover:bg-white/5"
+                    >
+                      <Settings className="h-5 w-5" />
+                      Admin
+                    </Link>
+                  )}
+
+                  <div className="my-2 border-t border-white/10" />
+
                   <button
-                    onClick={() => {
-                      signOut()
-                      setMobileMenuOpen(false)
-                      navigate('/')
-                    }}
+                    onClick={() => { signOut(); setMobileMenuOpen(false); navigate('/') }}
                     className="flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium text-gray-300 hover:text-white hover:bg-white/5 w-full"
                   >
                     <LogOut className="h-5 w-5" />
                     {t('nav.logout')}
                   </button>
                 </>
-              ) : (
+              )}
+
+              {!user && (
                 <>
                   <Link
                     to="/auth?mode=login"

@@ -102,6 +102,7 @@ export type Database = {
           interpretation_summary: string
           stars: string[]
           likes: number
+          display_order: number
           created_at: string
         }
         Insert: {
@@ -109,6 +110,7 @@ export type Database = {
           interpretation_summary: string
           stars: string[]
           likes?: number
+          display_order?: number
           created_at?: string
         }
         Update: {
@@ -116,6 +118,7 @@ export type Database = {
           interpretation_summary?: string
           stars?: string[]
           likes?: number
+          display_order?: number
         }
       }
       payment_logs: {

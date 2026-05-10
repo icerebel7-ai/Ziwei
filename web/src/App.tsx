@@ -1,7 +1,6 @@
 import { Routes, Route } from 'react-router-dom'
 import { useAuth } from './contexts/AuthContext'
 import Header from './components/Header'
-import Footer from './components/Footer'
 import HomePage from './components/HomePage'
 import AuthPage from './components/AuthPage'
 import DivinationPage from './components/DivinationPage'
@@ -9,7 +8,7 @@ import DailyFortune from './components/DailyFortune'
 import ProfilePage from './components/ProfilePage'
 import RechargePage from './components/RechargePage'
 import DivinationHistory from './components/DivinationHistory'
-import AdminPage from './components/AdminPage'
+import AdminPage from './components/admin/AdminPage'
 
 function App() {
   const { loading } = useAuth()
@@ -38,7 +37,6 @@ function App() {
           <Route path="/admin" element={<AdminPage />} />
         </Routes>
       </main>
-      <Footer />
     </div>
   )
 }
