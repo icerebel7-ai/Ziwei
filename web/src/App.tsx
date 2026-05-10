@@ -4,7 +4,6 @@ import Header from './components/Header'
 import HomePage from './components/HomePage'
 import AuthPage from './components/AuthPage'
 import DivinationPage from './components/DivinationPage'
-import DailyFortune from './components/DailyFortune'
 import ProfilePage from './components/ProfilePage'
 import RechargePage from './components/RechargePage'
 import DivinationHistory from './components/DivinationHistory'
@@ -29,7 +28,6 @@ function App() {
           <Route path="/" element={<HomePage />} />
           <Route path="/auth" element={<AuthPage />} />
           <Route path="/divination" element={<DivinationPage />} />
-          <Route path="/daily-fortune" element={<DailyFortune />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/recharge" element={<RechargePage />} />
           <Route path="/recharge/success" element={<RechargePage />} />

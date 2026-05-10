@@ -89,6 +89,15 @@ CREATE TABLE IF NOT EXISTS public.ai_configs (
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- Almanac cache table (daily AI-generated fortune)
+CREATE TABLE IF NOT EXISTS public.almanac_cache (
+  id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
+  fortune_date DATE UNIQUE NOT NULL,
+  almanac_data JSONB NOT NULL,
+  fortune_text TEXT NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
 -- Create index for vector similarity search
 CREATE INDEX IF NOT EXISTS knowledge_base_embedding_idx ON public.knowledge_base USING ivfflat (embedding vector_cosine_ops);
 
@@ -101,8 +110,16 @@ ALTER TABLE public.payment_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.knowledge_base ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.prompts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.ai_configs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.almanac_cache ENABLE ROW LEVEL SECURITY;
 
 -- RLS Policies
+
+-- Almanac cache: public read, service insert
+CREATE POLICY "Anyone can read almanac" ON public.almanac_cache
+  FOR SELECT USING (true);
+
+CREATE POLICY "Service can insert almanac" ON public.almanac_cache
+  FOR INSERT WITH CHECK (true);
 
 -- Helper function to check if current user is admin
 CREATE OR REPLACE FUNCTION public.is_admin()

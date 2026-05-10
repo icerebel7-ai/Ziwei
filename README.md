@@ -1,228 +1,182 @@
-# 紫微斗数卡牌占卜网站 (Ziwei Divination Website)
+# WhatsFate - Ziwei Doushu Divination Platform
 
-一个面向海外用户的中英双语占卜网站，结合千年紫微斗数智慧与现代AI技术。
+A bilingual (Chinese/English) AI-powered divination platform built on Purple Star Astrology (Zi Wei Dou Shu), serving overseas users at [whatsfate.net](https://whatsfate.net).
 
-![License](https://img.shields.io/badge/license-MIT-blue.svg)
-![Node](https://img.shields.io/badge/node-%3E%3D18.0.0-green.svg)
 ![TypeScript](https://img.shields.io/badge/typescript-5.3-blue.svg)
+![React](https://img.shields.io/badge/react-18-61dafb.svg)
+![Supabase](https://img.shields.io/badge/supabase-edge_functions-3ecf8e.svg)
+![License](https://img.shields.io/badge/license-MIT-blue.svg)
 
-## 🎯 项目介绍
-
-紫微斗数卡牌占卜是一个创新的在线占卜平台，用户可以通过抽取星曜卡牌获得AI智能解读。平台融合了：
-
-- **传统紫微斗数**：14颗主星 + 6颗辅星的专业星曜体系
-- **现代AI技术**：基于DeepSeek V4大模型的智能解读
-- **RAG检索增强**：结合知识库的精准解读
-- **国际化支持**：中英双语界面
-
-## 🛠️ 技术栈
-
-### 前端
-- **框架**: React 18 + Vite + TypeScript
-- **样式**: Tailwind CSS + Radix UI
-- **动画**: Framer Motion
-- **状态管理**: React Context
-- **表单**: React Hook Form + Zod
-- **路由**: React Router v6
-- **后端通信**: Supabase JS
-
-### 后端
-- **运行时**: Supabase Edge Functions (Deno)
-- **数据库**: PostgreSQL + pgvector
-- **AI**: DeepSeek V4 API (OpenAI兼容格式)
-- **支付**: Paddle.js
-
-### 其他服务
-- **认证**: Supabase Auth (邮箱 + OAuth)
-- **数据库**: Supabase (PostgreSQL)
-- **向量搜索**: Supabase pgvector
-
-## 📁 项目结构
+## Architecture
 
 ```
-紫微占卜网站代码/
-├── web/                    # 前端项目
-│   ├── package.json
-│   ├── index.html
-│   ├── vite.config.ts
-│   ├── tailwind.config.js
+Browser (whatsfate.net)
+  ├── Vercel CDN ─────→ React SPA (web/dist)
+  └── Supabase Cloud ─→ Edge Functions (Deno) + PostgreSQL + Auth
+```
+
+| Layer | Tech | Hosting |
+|-------|------|---------|
+| Frontend | React 18 + Vite + TypeScript | Vercel |
+| Backend API | Supabase Edge Functions (Deno) | Supabase Cloud |
+| Database | PostgreSQL + pgvector | Supabase Cloud |
+| Auth | Supabase Auth (Email + OAuth) | Supabase Cloud |
+| AI | DeepSeek API (OpenAI-compatible) | - |
+| Payment | Paddle.js | - |
+| Domain | whatsfate.net (Namecheap) | DNS → Vercel |
+
+## Tech Stack
+
+**Frontend:** React 18, Vite 5, TypeScript, Tailwind CSS, Radix UI, Framer Motion, React Router v6, React Hook Form + Zod, Supabase JS SDK
+
+**Backend:** Supabase Edge Functions (Deno runtime), PostgreSQL with pgvector extension, DeepSeek V4 API for AI interpretations, RAG-based knowledge retrieval
+
+**Testing:** Vitest, Testing Library
+
+## Project Structure
+
+```
+├── web/                          # Frontend SPA
 │   ├── src/
-│   │   ├── main.tsx
-│   │   ├── App.tsx
-│   │   ├── index.css
-│   │   ├── lib/
-│   │   │   ├── supabase.ts
-│   │   │   ├── cards-data.ts
-│   │   │   ├── i18n.ts
-│   │   │   └── utils.ts
+│   │   ├── App.tsx               # Router setup
+│   │   ├── components/
+│   │   │   ├── HomePage.tsx      # Landing page with hero + daily fortune + cases
+│   │   │   ├── DailyFortune.tsx  # Daily almanac + AI fortune reading
+│   │   │   ├── DivinationPage.tsx # Core divination flow
+│   │   │   ├── CardDeck.tsx      # Star card drawing animation
+│   │   │   ├── DivinationCard.tsx # Individual card display
+│   │   │   ├── DivinationHistory.tsx
+│   │   │   ├── AuthPage.tsx      # Login / Register
+│   │   │   ├── ProfilePage.tsx
+│   │   │   ├── RechargePage.tsx  # Paddle payment integration
+│   │   │   ├── Header.tsx
+│   │   │   ├── Footer.tsx
+│   │   │   ├── admin/            # Admin dashboard
+│   │   │   │   ├── AdminPage.tsx
+│   │   │   │   ├── OverviewTab.tsx
+│   │   │   │   ├── FortuneTab.tsx    # Daily fortune management
+│   │   │   │   ├── KnowledgeTab.tsx  # RAG knowledge base CRUD
+│   │   │   │   ├── PromptsTab.tsx    # Prompt template management
+│   │   │   │   ├── CasesTab.tsx      # Example cases management
+│   │   │   │   └── UsersTab.tsx      # User management
+│   │   │   └── ui/              # Radix-based design system
 │   │   ├── contexts/
-│   │   │   ├── LanguageContext.tsx
-│   │   │   └── AuthContext.tsx
-│   │   └── components/
-│   │       ├── ui/
-│   │       ├── Header.tsx
-│   │       ├── AuthPage.tsx
-│   │       ├── HomePage.tsx
-│   │       ├── DivinationPage.tsx
-│   │       ├── DailyFortune.tsx
-│   │       ├── ProfilePage.tsx
-│   │       ├── RechargePage.tsx
-│   │       ├── DivinationHistory.tsx
-│   │       ├── AdminPage.tsx
-│   │       └── Footer.tsx
-│   └── public/
-├── server/                     # 后端 Edge Functions
+│   │   │   ├── AuthContext.tsx   # Auth state + Supabase session
+│   │   │   └── LanguageContext.tsx # i18n (zh/en)
+│   │   └── lib/
+│   │       ├── supabase.ts      # Supabase client init
+│   │       ├── cards-data.ts    # 14 major + 6 auxiliary stars
+│   │       ├── i18n.ts          # Translation strings
+│   │       └── utils.ts         # cn() helper etc.
 │   ├── package.json
-│   ├── supabase/
-│   │   ├── config.toml
-│   │   ├── schema.sql
-│   │   └── functions/
-│   │       ├── divination-draw/
-│   │       ├── divination-history/
-│   │       ├── payment-checkout/
-│   │       ├── payment-webhook/
-│   │       ├── examples/
-│   │       └── admin-auth/
-└── README.md
+│   ├── vite.config.ts
+│   └── tailwind.config.js
+├── server/
+│   └── supabase/
+│       ├── config.toml           # Local dev config
+│       ├── schema.sql            # Full DB schema + RLS policies
+│       ├── migrations/           # Incremental migrations
+│       └── functions/
+│           ├── daily-almanac/    # Gan-Zhi calendar + AI fortune (bilingual)
+│           ├── divination-draw/  # Core: draw stars → RAG → AI interpretation
+│           ├── divination-history/ # Query user's past readings
+│           ├── admin-auth/       # Admin login verification
+│           ├── payment-checkout/ # Paddle checkout session
+│           ├── payment-webhook/  # Paddle webhook → credit topup
+│           └── examples/         # Public example cases API
+├── deploy.sh                     # One-click deploy script
+└── DEPLOY.md                     # Deployment documentation
 ```
 
-## 🚀 快速开始
+## Database Schema
 
-### 前置要求
+| Table | Purpose |
+|-------|---------|
+| `profiles` | User profile, credits balance, language preference, role |
+| `divinations` | Stored readings (question, cards, AI interpretation) |
+| `daily_fortunes` | Per-user daily fortune claim records |
+| `almanac_cache` | Cached bilingual daily almanac + AI fortune |
+| `knowledge_base` | RAG corpus with pgvector embeddings (1536-dim) |
+| `prompts` | Versioned prompt templates for AI |
+| `ai_configs` | Runtime AI parameters (temperature, max_tokens, etc.) |
+| `examples` | Showcase cases for homepage |
+| `payment_logs` | Paddle transaction records |
 
-- Node.js >= 18.0.0
-- npm 或 yarn
-- Supabase 账号
+All tables enforce Row Level Security (RLS). Admin access is gated by `is_admin()` function.
+
+## Getting Started
+
+### Prerequisites
+
+- Node.js >= 18
+- Supabase account
 - DeepSeek API Key
-- Paddle 商家账号 (可选，用于支付功能)
+- Paddle merchant account (optional, for payments)
 
-### 1. 克隆项目
-
-```bash
-git clone <repository-url>
-cd 紫微占卜网站代码
-```
-
-### 2. 安装前端依赖
+### Local Development
 
 ```bash
+# Frontend
 cd web
+cp .env.example .env   # Configure VITE_SUPABASE_URL + VITE_SUPABASE_ANON_KEY
 npm install
+npm run dev            # http://localhost:5173
+
+# Database
+# Run server/supabase/schema.sql in your Supabase SQL Editor
+
+# Edge Functions (local)
+cd server/supabase
+supabase start
+supabase functions serve
 ```
 
-### 3. 配置环境变量
+### Environment Variables
 
-创建 `.env` 文件：
-
-```bash
-cp .env.example .env
+**Frontend (.env):**
 ```
-
-编辑 `.env`：
-
-```env
 VITE_SUPABASE_URL=https://your-project.supabase.co
 VITE_SUPABASE_ANON_KEY=your-anon-key
 ```
 
-### 4. 配置后端
-
-在 Supabase Dashboard 中：
-
-1. 创建新项目
-2. 运行 `server/supabase/schema.sql` 创建数据表
-3. 配置 Edge Functions 环境变量：
-   - `DEEPSEEK_API_KEY`: DeepSeek API密钥
-   - `ADMIN_PASSWORD`: 管理后台密码
-   - `PADDLE_VENDOR_ID`: Paddle商家ID (可选)
-   - `PADDLE_WEBHOOK_SECRET`: Paddle Webhook密钥 (可选)
-
-### 5. 启动开发服务器
-
-```bash
-cd web
-npm run dev
+**Supabase Secrets (Edge Functions):**
+```
+DEEPSEEK_API_KEY=your-deepseek-key
+ADMIN_PASSWORD=your-admin-password
+PADDLE_CLIENT_TOKEN=your-paddle-token
+PADDLE_WEBHOOK_SECRET=your-webhook-secret
 ```
 
-访问 http://localhost:3000
+## Deployment
 
-## 📝 功能列表
-
-### 已实现
-- ✅ 用户注册/登录 (邮箱 + 社交登录)
-- ✅ 首页展示 (Hero + 每日运势 + 案例展示)
-- ✅ 占卜流程 (输入问题 → 抽卡动画 → AI解读)
-- ✅ 每日运势 (每日免费抽取)
-- ✅ 个人中心 (信息管理 + 充值 + 历史记录)
-- ✅ 充值系统 (Paddle支付集成)
-- ✅ 中英双语切换
-- ✅ 管理后台 (知识库 + Prompt管理 + 模型配置)
-
-### 计划中
-- 🔜 更多社交登录 (Apple, Facebook)
-- 🔜 分享功能
-- 🔜 收藏功能
-- 🔜 推送通知
-
-## 🎨 UI 风格
-
-设计遵循以下规范：
-
-- **背景**: 紫色渐变 (`from-purple-900 via-indigo-900 to-blue-900`)
-- **卡片**: 毛玻璃效果 (`bg-white/95 backdrop-blur-md`)
-- **主按钮**: 紫蓝渐变 (`from-purple-600 to-indigo-600`)
-- **强调按钮**: 金橙渐变 (`from-yellow-400 to-orange-500`)
-- **星曜卡牌**: 各星曜对应独特渐变色
-
-## 🔐 安全说明
-
-- 所有敏感配置通过环境变量管理
-- 用户密码由 Supabase Auth 安全处理
-- RLS (Row Level Security) 保护数据访问
-- Webhook 签名验证确保支付安全
-
-## 📦 部署
-
-### 前端部署 (Vercel为例)
+One-click deploy to production:
 
 ```bash
-cd web
-npm run build
-# 将 dist 目录部署到 Vercel
+./deploy.sh          # Frontend only (Vercel)
+./deploy.sh --all    # Frontend + Edge Functions
 ```
 
-### 后端部署 (Supabase Edge Functions)
+See [DEPLOY.md](DEPLOY.md) for detailed deployment documentation.
 
-```bash
-cd server
-supabase login
-supabase functions deploy
-```
+## Features
 
-## 🐛 常见问题
+- User registration / login (Email + Google OAuth)
+- Core divination flow: ask question → animated card draw → AI interpretation
+- Daily fortune: almanac (Gan-Zhi calendar) + AI-generated bilingual advice
+- Credit system with Paddle payment integration
+- Divination history
+- Chinese / English bilingual UI
+- Admin dashboard: knowledge base, prompt management, AI config, user management, example cases, daily fortune config
+- RAG-enhanced AI readings via pgvector similarity search
 
-### Q: 支付功能无法使用？
-A: 确保已在 Supabase Secrets 中配置 Paddle 相关环境变量，并在 Paddle Dashboard 中正确配置 Webhook。
+## Security
 
-### Q: AI解读返回错误？
-A: 检查 `DEEPSEEK_API_KEY` 是否正确配置，以及 API 配额是否充足。
+- All sensitive config via environment variables / Supabase Secrets
+- Row Level Security on every table
+- Supabase Auth handles password hashing and session management
+- Paddle webhook signature verification
+- Admin routes protected by role check (`is_admin()`)
 
-### Q: 数据库连接失败？
-A: 确认 `SUPABASE_URL` 和 `SUPABASE_ANON_KEY` 配置正确，且项目ID与 Supabase Dashboard 一致。
+## License
 
-## 📄 许可证
-
-本项目基于 MIT 许可证开源。
-
-## 🤝 贡献
-
-欢迎提交 Issue 和 Pull Request！
-
-## 📧 联系方式
-
-- 邮箱: support@ziwei-divination.com
-- 网站: https://ziwei-divination.com
-
----
-
-Made with ❤️ and ☯️
+MIT
