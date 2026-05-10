@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react'
+import { createContext, useContext, useState, useEffect, ReactNode } from 'react'
 import type { Language } from '@/lib/i18n'
 import { translations } from '@/lib/i18n'
 import { supabase } from '@/lib/supabase'

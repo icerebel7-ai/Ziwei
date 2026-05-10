@@ -4,11 +4,11 @@ import { motion } from 'framer-motion'
 import { useAuth } from '@/contexts/AuthContext'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { getCardById, type Card as CardType } from '@/lib/cards-data'
 import { supabase } from '@/lib/supabase'
-import { formatDateTime, truncateText } from '@/lib/utils'
-import { ArrowLeft, Sparkles, Heart, Eye, Loader2 } from 'lucide-react'
+import { formatDateTime } from '@/lib/utils'
+import { ArrowLeft, Sparkles, Eye, Loader2 } from 'lucide-react'
 
 interface DivinationRecord {
   id: string
@@ -134,7 +134,7 @@ export default function DivinationHistory() {
                             {record.question}
                           </p>
                           <div className="flex items-center gap-2 mt-3">
-                            {cards.slice(0, 3).map((card, i) => (
+                            {cards.slice(0, 3).map((card) => (
                               <span
                                 key={card.id}
                                 className="px-2 py-1 text-xs rounded-full bg-white/5 text-gray-300"
@@ -207,7 +207,7 @@ export default function DivinationHistory() {
                     {language === 'zh' ? '抽取的卡牌' : 'Drawn Cards'}
                   </h3>
                   <div className="grid grid-cols-3 gap-3">
-                    {selectedRecord.cards.map((cardId, i) => {
+                    {selectedRecord.cards.map((cardId) => {
                       const card = getCardById(cardId)
                       if (!card) return null
                       return (

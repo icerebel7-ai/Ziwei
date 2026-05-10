@@ -32,7 +32,7 @@ export default function DivinationPage() {
   const [result, setResult] = useState<DivinationResult | null>(null)
   const [question, setQuestion] = useState('')
 
-  const { register, handleSubmit, formState: { errors }, watch } = useForm()
+  const { register, handleSubmit, formState: { errors }, watch } = useForm<{ question: string }>()
   const questionValue = watch('question', '')
 
   // Redirect if not logged in
@@ -293,7 +293,7 @@ export default function DivinationPage() {
                   </CardHeader>
                   <CardContent>
                     <div className="flex gap-2">
-                      {result.cards.map((card, i) => (
+                      {result.cards.map((card) => (
                         <div
                           key={card.id}
                           className="flex-1 text-center p-2 rounded-lg bg-white/50"

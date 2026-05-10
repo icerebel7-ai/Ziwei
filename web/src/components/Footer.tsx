@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useLanguage } from '@/contexts/LanguageContext'
-import { Sparkles, Mail, Github, Heart } from 'lucide-react'
+import { Sparkles, Mail, Heart } from 'lucide-react'
 
 export default function Footer() {
   const { t, language } = useLanguage()

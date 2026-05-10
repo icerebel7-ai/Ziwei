@@ -6,14 +6,14 @@ import { useLanguage } from '@/contexts/LanguageContext'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import DivinationCard from '@/components/DivinationCard'
-import { getRandomCards, type Card as CardType } from '@/lib/cards-data'
+import { getRandomCards, getCardById, type Card as CardType } from '@/lib/cards-data'
 import { supabase } from '@/lib/supabase'
 import { toast } from 'sonner'
 import { Sun, Sparkles, ArrowLeft, Check } from 'lucide-react'
 
 export default function DailyFortune() {
   const navigate = useNavigate()
-  const { user, profile, refreshProfile } = useAuth()
+  const { user, refreshProfile } = useAuth()
   const { language, t } = useLanguage()
 
   const [isClaiming, setIsClaiming] = useState(false)
@@ -51,10 +51,7 @@ export default function DailyFortune() {
         const isToday = claimedDate.toDateString() === today.toDateString()
 
         if (isToday) {
-          const cards = data.stars.map((id: string) => {
-            const { cards } = require('@/lib/cards-data')
-            return cards.find((c: CardType) => c.id === id)
-          }).filter(Boolean)
+          const cards = data.stars.map((id: string) => getCardById(id)).filter(Boolean)
 
           setFortune({
             stars: cards,

@@ -267,7 +267,7 @@ export default function HomePage() {
                       </p>
                       <div className="flex items-center justify-between">
                         <div className="flex gap-1">
-                          {example.stars.slice(0, 3).map((star, i) => (
+                          {example.stars.slice(0, 3).map((_star, i) => (
                             <span key={i} className="text-lg">
                               ⭐
                             </span>
