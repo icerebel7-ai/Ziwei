@@ -1,4 +1,4 @@
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useAuth } from '@/contexts/AuthContext'
@@ -7,7 +7,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Sparkles, Compass, Shield, Sun, Star, ArrowRight, MapPin } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
-import { toast } from 'sonner'
+import { useDailyBlessing } from '@/hooks/useDailyBlessing'
 
 interface AlmanacData {
   date: string
@@ -29,15 +29,12 @@ interface Example {
 export default function HomePage() {
   const { t, language } = useLanguage()
   const { user } = useAuth()
-  const navigate = useNavigate()
   const [examples, setExamples] = useState<Example[]>([])
   const [loading, setLoading] = useState(true)
   const [aiFortune, setAiFortune] = useState<string>('')
   const [almanac, setAlmanac] = useState<AlmanacData | null>(null)
   const [fortuneLoading, setFortuneLoading] = useState(true)
-  const [blessing, setBlessing] = useState<string>('')
-  const [isDrawing, setIsDrawing] = useState(false)
-  const [hasDrawnToday, setHasDrawnToday] = useState(false)
+  const { blessing, isDrawing, hasDrawnToday, fortuneEnabled, drawBlessing } = useDailyBlessing()
 
   useEffect(() => {
     fetchExamples()
@@ -46,10 +43,6 @@ export default function HomePage() {
   useEffect(() => {
     fetchTodayFortune()
   }, [language])
-
-  useEffect(() => {
-    if (user) checkTodayBlessing()
-  }, [user])
 
   const fetchTodayFortune = async () => {
     setFortuneLoading(true)
@@ -65,89 +58,6 @@ export default function HomePage() {
       // silently fail
     } finally {
       setFortuneLoading(false)
-    }
-  }
-
-  const checkTodayBlessing = async () => {
-    if (!user) return
-    try {
-      const today = new Date()
-      const { data } = await supabase
-        .from('daily_fortunes')
-        .select('message, claimed_at')
-        .eq('user_id', user.id)
-        .gte('claimed_at', new Date(today.getFullYear(), today.getMonth(), today.getDate()).toISOString())
-        .limit(1)
-        .single()
-      if (data) {
-        setBlessing(data.message)
-        setHasDrawnToday(true)
-      }
-    } catch {
-      // no blessing today
-    }
-  }
-
-  const drawBlessing = async () => {
-    if (!user) {
-      navigate('/auth?mode=login')
-      return
-    }
-    setIsDrawing(true)
-    try {
-      const { data: configData } = await supabase
-        .from('ai_configs')
-        .select('value')
-        .eq('key', 'fortune_blessings')
-        .single()
-
-      const defaultBlessings = language === 'zh' ? [
-        '今天的你，值得被世界温柔以待。',
-        '所有的努力都不会白费，静待花开。',
-        '保持微笑，好运正在路上。',
-        '你比想象中更强大，勇敢向前吧。',
-        '今日宜放松，给自己一个拥抱。',
-        '相信直觉，它会带你找到答案。',
-        '生活不会辜负每一个认真的人。',
-        '今天适合做一件让自己开心的小事。',
-        '你的善良终将被看见，继续发光。',
-        '深呼吸，一切都会好起来的。',
-      ] : [
-        'You deserve to be treated gently by the world today.',
-        'All your efforts will pay off. Wait for the flowers to bloom.',
-        'Keep smiling, good luck is on the way.',
-        'You are stronger than you think. Move forward bravely.',
-        'Today is a good day to relax and give yourself a hug.',
-        'Trust your intuition, it will lead you to the answer.',
-        'Life never disappoints those who take it seriously.',
-        'Today is perfect for doing one small thing that makes you happy.',
-        'Your kindness will be seen. Keep shining.',
-        'Take a deep breath, everything will be alright.',
-      ]
-
-      let blessings = defaultBlessings
-      if (configData?.value) {
-        try {
-          const parsed = JSON.parse(configData.value)
-          if (Array.isArray(parsed) && parsed.length > 0) blessings = parsed
-        } catch { /* use defaults */ }
-      }
-
-      const drawn = blessings[Math.floor(Math.random() * blessings.length)]
-      await supabase.from('daily_fortunes').insert({
-        user_id: user.id,
-        stars: [],
-        message: drawn,
-      })
-
-      setBlessing(drawn)
-      setHasDrawnToday(true)
-      toast.success(language === 'zh' ? '寄语已抽取！' : 'Blessing drawn!')
-    } catch (error) {
-      console.error('Error drawing blessing:', error)
-      toast.error(language === 'zh' ? '抽取失败，请重试' : 'Failed, please try again')
-    } finally {
-      setIsDrawing(false)
     }
   }
 
@@ -231,6 +141,7 @@ export default function HomePage() {
       </section>
 
       {/* Today's Fortune & Blessing - Unified */}
+      {fortuneEnabled && (
       <section className="py-12 px-4">
         <div className="container mx-auto max-w-3xl">
           {fortuneLoading ? (
@@ -373,6 +284,7 @@ export default function HomePage() {
           )}
         </div>
       </section>
+      )}
 
       {/* Examples Showcase */}
       <section className="py-16 px-4">

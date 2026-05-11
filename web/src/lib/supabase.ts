@@ -214,6 +214,29 @@ export type Database = {
           updated_at?: string
         }
       }
+      blessings: {
+        Row: {
+          id: string
+          content_zh: string
+          content_en: string
+          is_active: boolean
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          content_zh: string
+          content_en: string
+          is_active?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          content_zh?: string
+          content_en?: string
+          is_active?: boolean
+          updated_at?: string
+        }
+      }
     }
   }
 }

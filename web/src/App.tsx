@@ -8,6 +8,7 @@ import ProfilePage from './components/ProfilePage'
 import RechargePage from './components/RechargePage'
 import DivinationHistory from './components/DivinationHistory'
 import AdminPage from './components/admin/AdminPage'
+import DailyFortune from './components/DailyFortune'
 
 function App() {
   const { loading } = useAuth()
@@ -32,6 +33,7 @@ function App() {
           <Route path="/recharge" element={<RechargePage />} />
           <Route path="/recharge/success" element={<RechargePage />} />
           <Route path="/history" element={<DivinationHistory />} />
+          <Route path="/daily-fortune" element={<DailyFortune />} />
           <Route path="/admin" element={<AdminPage />} />
         </Routes>
       </main>

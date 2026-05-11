@@ -89,6 +89,16 @@ CREATE TABLE IF NOT EXISTS public.ai_configs (
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- Blessings table (admin-managed daily blessing pool)
+CREATE TABLE IF NOT EXISTS public.blessings (
+  id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
+  content_zh TEXT NOT NULL,
+  content_en TEXT NOT NULL,
+  is_active BOOLEAN DEFAULT true,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
 -- Almanac cache table (daily AI-generated fortune)
 CREATE TABLE IF NOT EXISTS public.almanac_cache (
   id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
@@ -111,6 +121,7 @@ ALTER TABLE public.knowledge_base ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.prompts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.ai_configs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.almanac_cache ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.blessings ENABLE ROW LEVEL SECURITY;
 
 -- RLS Policies
 
@@ -205,6 +216,13 @@ CREATE POLICY "Admin can manage configs" ON public.ai_configs
 
 CREATE POLICY "Authenticated users can read configs" ON public.ai_configs
   FOR SELECT USING (auth.role() = 'authenticated');
+
+-- Blessings: public read, admin manage
+CREATE POLICY "Anyone can read blessings" ON public.blessings
+  FOR SELECT USING (true);
+
+CREATE POLICY "Admin can manage blessings" ON public.blessings
+  FOR ALL USING (public.is_admin());
 
 -- Function to handle new user signup
 CREATE OR REPLACE FUNCTION public.handle_new_user()
