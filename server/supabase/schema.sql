@@ -13,6 +13,8 @@ CREATE TABLE IF NOT EXISTS public.profiles (
   language TEXT DEFAULT 'zh' CHECK (language IN ('zh', 'en')),
   role TEXT DEFAULT 'user' CHECK (role IN ('user', 'admin')),
   daily_fortune_claimed_at TIMESTAMPTZ,
+  invite_code TEXT UNIQUE,
+  invited_by UUID REFERENCES auth.users(id),
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -25,6 +27,18 @@ CREATE TABLE IF NOT EXISTS public.divinations (
   cards TEXT[] NOT NULL,
   interpretation TEXT NOT NULL,
   created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Referrals table
+CREATE TABLE IF NOT EXISTS public.referrals (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  inviter_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  invitee_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  invite_code TEXT NOT NULL,
+  credits_awarded INTEGER NOT NULL DEFAULT 10,
+  status TEXT NOT NULL DEFAULT 'completed' CHECK (status IN ('completed', 'revoked')),
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  CONSTRAINT unique_invitee UNIQUE (invitee_id)
 );
 
 -- Daily fortunes table

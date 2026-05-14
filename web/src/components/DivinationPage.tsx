@@ -7,10 +7,11 @@ import { useLanguage } from '@/contexts/LanguageContext'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import CardDeck from '@/components/CardDeck'
+import ShareModal from '@/components/ShareModal'
 import { drawCards, buildStarInput, type DrawnCard } from '@/lib/cards-data'
 import { supabase } from '@/lib/supabase'
 import { toast } from 'sonner'
-import { ArrowLeft, Sparkles, Loader2, AlertCircle, CreditCard } from 'lucide-react'
+import { ArrowLeft, Sparkles, Loader2, AlertCircle, CreditCard, Share2 } from 'lucide-react'
 import { CREDITS_PER_DIVINATION } from '@/lib/utils'
 
 type DivinationState = 'input' | 'drawing' | 'revealing' | 'interpreting' | 'result'
@@ -31,6 +32,7 @@ export default function DivinationPage() {
   const [drawnCards, setDrawnCards] = useState<DrawnCard[]>([])
   const [result, setResult] = useState<DivinationResult | null>(null)
   const [question, setQuestion] = useState('')
+  const [shareModalOpen, setShareModalOpen] = useState(false)
 
   const { register, handleSubmit, formState: { errors }, watch } = useForm<{ question: string }>()
   const questionValue = watch('question', '')
@@ -318,6 +320,10 @@ export default function DivinationPage() {
                 <Button variant="secondary" onClick={() => navigate('/')}>
                   {t('nav.back')}
                 </Button>
+                <Button variant="secondary" onClick={() => setShareModalOpen(true)}>
+                  <Share2 className="h-5 w-5 mr-2" />
+                  {t('referral.share')}
+                </Button>
                 <Button variant="accent" onClick={resetDivination}>
                   <Sparkles className="h-5 w-5 mr-2" />
                   {t('divination.drawAgain')}
@@ -327,6 +333,7 @@ export default function DivinationPage() {
           )}
         </AnimatePresence>
       </div>
+      <ShareModal open={shareModalOpen} onOpenChange={setShareModalOpen} />
     </div>
   )
 }

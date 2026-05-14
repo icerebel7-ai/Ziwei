@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useEffect, ReactNode } from 'react
 import { User, Session } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
 import { toast } from 'sonner'
+import { getRefCookie, clearRefCookie } from '@/lib/referral'
 
 interface Profile {
   id: string
@@ -80,6 +81,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return null
       }
 
+      // Bind referral if ref cookie exists
+      const refCode = getRefCookie()
+      if (refCode) {
+        supabase.functions.invoke('referral', {
+          body: { action: 'completeReferral', invite_code: refCode },
+        }).then(() => clearRefCookie()).catch(() => {})
+      }
+
       return data as Profile
     } catch (error) {
       console.error('Error creating profile:', error)
@@ -97,54 +106,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   useEffect(() => {
-    const initAuth = async () => {
-      try {
-        const { data: { session: currentSession } } = await supabase.auth.getSession()
+    let profileFetchId = 0
 
-        if (currentSession?.user) {
-          setSession(currentSession)
-          setUser(currentSession.user)
-          // Unblock rendering immediately after session is known
-          setLoading(false)
-
-          // Load profile in the background
-          let userProfile = await fetchProfile(currentSession.user.id)
-
-          // Create profile if doesn't exist (for OAuth users)
-          if (!userProfile) {
-            userProfile = await createProfile(currentSession.user)
-          }
-
-          if (userProfile) {
-            setProfile(userProfile)
-          }
-        } else {
-          setLoading(false)
-        }
-      } catch (error) {
-        console.error('Error initializing auth:', error)
-        setLoading(false)
-      }
-    }
-
-    initAuth()
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
+    const handleSession = async (session: Session | null) => {
       setSession(session)
       setUser(session?.user || null)
       setLoading(false)
 
       if (session?.user) {
+        const currentFetchId = ++profileFetchId
         let userProfile = await fetchProfile(session.user.id)
 
         if (!userProfile) {
           userProfile = await createProfile(session.user)
         }
 
-        setProfile(userProfile)
+        if (currentFetchId === profileFetchId) {
+          setProfile(userProfile)
+        }
       } else {
         setProfile(null)
       }
+    }
+
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      handleSession(session)
+    }).catch(() => {
+      setLoading(false)
+    })
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      handleSession(session)
     })
 
     return () => {
@@ -162,7 +154,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           data: {
             full_name: fullName,
           },
-          emailRedirectTo: `${window.location.origin}/auth/callback`,
         },
       })
 

@@ -2,6 +2,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/contexts/AuthContext'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { Button } from '@/components/ui/button'
+import ShareModal from '@/components/ShareModal'
 import {
   Sparkles,
   User,
@@ -11,6 +12,7 @@ import {
   Menu,
   X,
   LogOut,
+  Gift,
 } from 'lucide-react'
 import { useState } from 'react'
 
@@ -19,6 +21,7 @@ export default function Header() {
   const { language, setLanguage, t } = useLanguage()
   const navigate = useNavigate()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [shareModalOpen, setShareModalOpen] = useState(false)
 
   const toggleLanguage = () => {
     setLanguage(language === 'zh' ? 'en' : 'zh')
@@ -66,6 +69,19 @@ export default function Header() {
                   {profile.credits} {language === 'zh' ? '积分' : 'Credits'}
                 </span>
               </Link>
+            )}
+
+            {/* Invite & Earn */}
+            {user && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setShareModalOpen(true)}
+                className="text-gray-300 hover:text-white gap-1"
+              >
+                <Gift className="h-4 w-4 text-yellow-400" />
+                {t('referral.inviteEarn')}
+              </Button>
             )}
 
             {/* Profile */}
@@ -138,6 +154,15 @@ export default function Header() {
                     {profile.credits} {language === 'zh' ? '积分' : 'Credits'}
                   </Link>
 
+                  {/* Invite & Earn */}
+                  <button
+                    onClick={() => { setShareModalOpen(true); setMobileMenuOpen(false) }}
+                    className="flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium text-gray-300 hover:text-white hover:bg-white/5 w-full"
+                  >
+                    <Gift className="h-5 w-5 text-yellow-400" />
+                    {t('referral.inviteEarn')}
+                  </button>
+
                   {/* Profile */}
                   <Link
                     to="/profile"
@@ -196,6 +221,7 @@ export default function Header() {
           </div>
         )}
       </div>
+      <ShareModal open={shareModalOpen} onOpenChange={setShareModalOpen} />
     </header>
   )
 }

@@ -1,5 +1,7 @@
 import { Routes, Route } from 'react-router-dom'
+import { useEffect } from 'react'
 import { useAuth } from './contexts/AuthContext'
+import { setRefCookie } from './lib/referral'
 import Header from './components/Header'
 import HomePage from './components/HomePage'
 import AuthPage from './components/AuthPage'
@@ -12,6 +14,18 @@ import DailyFortune from './components/DailyFortune'
 
 function App() {
   const { loading } = useAuth()
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const ref = params.get('ref')
+    if (ref && /^[a-z0-9]{8}$/i.test(ref)) {
+      setRefCookie(ref)
+      params.delete('ref')
+      const path = window.location.pathname.replace(/\/+/g, '/') || '/'
+      const newUrl = params.toString() ? `${path}?${params}` : path
+      window.history.replaceState({}, '', newUrl)
+    }
+  }, [])
 
   if (loading) {
     return (

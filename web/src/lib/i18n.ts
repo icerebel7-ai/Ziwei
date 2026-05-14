@@ -296,6 +296,28 @@ export interface Translations {
     water: string
     wood: string
   }
+
+  // Referral
+  referral: {
+    inviteEarn: string
+    share: string
+    shareTitle: string
+    shareDescription: string
+    copyLink: string
+    copied: string
+    shareTwitter: string
+    shareWhatsApp: string
+    shareFacebook: string
+    myReferrals: string
+    inviteCode: string
+    totalReferrals: string
+    creditsEarned: string
+    referralHistory: string
+    noReferrals: string
+    inviteFriend: string
+    perReferralReward: string
+    friendJoined: string
+  }
 }
 
 const zh: Translations = {
@@ -579,6 +601,27 @@ const zh: Translations = {
     water: '水',
     wood: '木',
   },
+
+  referral: {
+    inviteEarn: '邀请赚积分',
+    share: '分享',
+    shareTitle: '邀请好友，赚取免费占卜',
+    shareDescription: '每成功邀请一位好友注册，获得10积分（1次免费占卜）',
+    copyLink: '复制链接',
+    copied: '已复制！',
+    shareTwitter: '分享到 Twitter',
+    shareWhatsApp: '分享到 WhatsApp',
+    shareFacebook: '分享到 Facebook',
+    myReferrals: '我的邀请',
+    inviteCode: '邀请码',
+    totalReferrals: '成功邀请',
+    creditsEarned: '获得积分',
+    referralHistory: '邀请记录',
+    noReferrals: '还没有邀请记录，分享链接给好友吧！',
+    inviteFriend: '邀请好友',
+    perReferralReward: '每次邀请奖励10积分',
+    friendJoined: '你的好友加入了 WhatsFate！+10积分已到账',
+  },
 }
 
 const en: Translations = {
@@ -861,6 +904,27 @@ const en: Translations = {
     metal: 'Metal',
     water: 'Water',
     wood: 'Wood',
+  },
+
+  referral: {
+    inviteEarn: 'Invite & Earn',
+    share: 'Share',
+    shareTitle: 'Invite Friends, Earn Readings',
+    shareDescription: 'Earn 10 credits (1 free reading) for each friend who signs up',
+    copyLink: 'Copy Link',
+    copied: 'Copied!',
+    shareTwitter: 'Share on Twitter',
+    shareWhatsApp: 'Share on WhatsApp',
+    shareFacebook: 'Share on Facebook',
+    myReferrals: 'My Referrals',
+    inviteCode: 'Invite Code',
+    totalReferrals: 'Successful Referrals',
+    creditsEarned: 'Credits Earned',
+    referralHistory: 'Referral History',
+    noReferrals: 'No referrals yet. Share your link with friends!',
+    inviteFriend: 'Invite Friends',
+    perReferralReward: '10 credits per referral',
+    friendJoined: 'Your friend joined WhatsFate! +10 credits added',
   },
 }
 
