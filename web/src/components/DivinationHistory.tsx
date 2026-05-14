@@ -109,7 +109,10 @@ export default function DivinationHistory() {
           >
             {records.map((record) => {
               const cards = record.cards
-                .map((id) => getCardById(id))
+                .map((raw) => {
+                  const id = raw.includes(':') ? raw.split(':')[0] : raw
+                  return getCardById(id)
+                })
                 .filter(Boolean) as CardType[]
 
               return (
@@ -207,19 +210,24 @@ export default function DivinationHistory() {
                     {language === 'zh' ? '抽取的卡牌' : 'Drawn Cards'}
                   </h3>
                   <div className="grid grid-cols-3 gap-3">
-                    {selectedRecord.cards.map((cardId) => {
+                    {selectedRecord.cards.map((raw) => {
+                      const parts = raw.includes(':') ? raw.split(':') : [raw, 'upright']
+                      const cardId = parts[0]
+                      const position = parts[1]
                       const card = getCardById(cardId)
                       if (!card) return null
                       return (
                         <div
-                          key={cardId}
+                          key={raw}
                           className={`p-3 rounded-lg bg-gradient-to-br ${card.gradient}`}
                         >
                           <p className="text-center text-sm font-medium text-white">
                             {language === 'zh' ? card.nameZh : card.nameEn}
                           </p>
                           <p className="text-center text-xs text-white/70 mt-1">
-                            {language === 'zh' ? card.fortuneZh : card.fortuneEn}
+                            {position === 'reversed'
+                              ? (language === 'zh' ? '逆位' : 'Reversed')
+                              : (language === 'zh' ? '正位' : 'Upright')}
                           </p>
                         </div>
                       )

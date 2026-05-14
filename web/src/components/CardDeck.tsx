@@ -1,17 +1,17 @@
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useLanguage } from '@/contexts/LanguageContext'
-import type { Card as CardType } from '@/lib/cards-data'
+import type { DrawnCard } from '@/lib/cards-data'
 import DivinationCard from './DivinationCard'
 import { Sparkles, Loader2 } from 'lucide-react'
 
 interface CardDeckProps {
-  cards: CardType[]
+  drawnCards: DrawnCard[]
   isDrawing: boolean
   onDrawComplete: () => void
 }
 
-export default function CardDeck({ cards, isDrawing, onDrawComplete }: CardDeckProps) {
+export default function CardDeck({ drawnCards, isDrawing, onDrawComplete }: CardDeckProps) {
   const { language } = useLanguage()
   const [showCards, setShowCards] = useState(false)
   const [flippedCards, setFlippedCards] = useState<boolean[]>([false, false, false])
@@ -24,17 +24,16 @@ export default function CardDeck({ cards, isDrawing, onDrawComplete }: CardDeckP
   }, [isDrawing])
 
   useEffect(() => {
-    if (cards.length === 3 && !isDrawing) {
+    if (drawnCards.length === 3 && !isDrawing) {
       const timer = setTimeout(() => {
         setShowCards(true)
       }, 500)
       return () => clearTimeout(timer)
     }
-  }, [cards, isDrawing])
+  }, [drawnCards, isDrawing])
 
   useEffect(() => {
     if (showCards && flippedCards.every((f) => !f)) {
-      // Auto flip cards one by one
       const timers = [
         setTimeout(() => setFlippedCards([true, false, false]), 800),
         setTimeout(() => setFlippedCards([true, true, false]), 1400),
@@ -55,7 +54,7 @@ export default function CardDeck({ cards, isDrawing, onDrawComplete }: CardDeckP
     }
   }
 
-  if (!showCards || cards.length !== 3) {
+  if (!showCards || drawnCards.length !== 3) {
     return (
       <div className="flex items-center justify-center h-80">
         <motion.div
@@ -80,14 +79,12 @@ export default function CardDeck({ cards, isDrawing, onDrawComplete }: CardDeckP
 
   return (
     <div className="relative h-96 flex items-center justify-center">
-      {/* Background Glow */}
       <div className="absolute inset-0 bg-gradient-radial from-yellow-400/10 via-transparent to-transparent" />
 
-      {/* Cards */}
       <div className="relative flex items-center justify-center gap-4 md:gap-8">
-        {cards.map((card, index) => (
+        {drawnCards.map((drawnCard, index) => (
           <motion.div
-            key={card.id}
+            key={drawnCard.card.id}
             initial={{ opacity: 0, x: -100, rotate: -10 }}
             animate={{ opacity: 1, x: 0, rotate: 0 }}
             transition={{
@@ -98,12 +95,12 @@ export default function CardDeck({ cards, isDrawing, onDrawComplete }: CardDeckP
             }}
             className="relative"
             style={{
-              zIndex: cards.length - index,
+              zIndex: drawnCards.length - index,
               transform: `translateX(${index * 20}px) rotate(${(index - 1) * 5}deg)`,
             }}
           >
             <DivinationCard
-              card={card}
+              drawnCard={drawnCard}
               index={index}
               isFlipped={flippedCards[index]}
               onClick={() => handleCardClick(index)}
@@ -113,7 +110,6 @@ export default function CardDeck({ cards, isDrawing, onDrawComplete }: CardDeckP
         ))}
       </div>
 
-      {/* Drawing Animation Overlay */}
       <AnimatePresence>
         {isDrawing && (
           <motion.div

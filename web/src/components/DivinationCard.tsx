@@ -1,12 +1,11 @@
 import { motion } from 'framer-motion'
 import { useLanguage } from '@/contexts/LanguageContext'
-import type { Card as CardType } from '@/lib/cards-data'
-import { getElementEmoji } from '@/lib/cards-data'
+import type { DrawnCard } from '@/lib/cards-data'
 import { cn } from '@/lib/utils'
 import { Sparkles, Star } from 'lucide-react'
 
 interface DivinationCardProps {
-  card: CardType
+  drawnCard: DrawnCard
   index?: number
   isFlipped?: boolean
   isRevealed?: boolean
@@ -14,8 +13,13 @@ interface DivinationCardProps {
   className?: string
 }
 
+const layerLabel = {
+  zh: { main: '主星', auxiliary: '辅星', stage: '长生' },
+  en: { main: 'Core', auxiliary: 'Trend', stage: 'Stage' },
+}
+
 export default function DivinationCard({
-  card,
+  drawnCard,
   index = 0,
   isFlipped = false,
   isRevealed = false,
@@ -23,13 +27,13 @@ export default function DivinationCard({
   className,
 }: DivinationCardProps) {
   const { language } = useLanguage()
+  const { card, isReversed } = drawnCard
 
   const name = language === 'zh' ? card.nameZh : card.nameEn
-  const description = language === 'zh' ? card.descriptionZh : card.descriptionEn
-  const fortune = language === 'zh' ? card.fortuneZh : card.fortuneEn
-  const categoryLabel = language === 'zh'
-    ? { major: '主星', auxiliary: '辅星', malefic: '煞星', supporting: '助星' }[card.category]
-    : { major: 'Major', auxiliary: 'Auxiliary', malefic: 'Malefic', supporting: 'Supporting' }[card.category]
+  const position = isReversed
+    ? (language === 'zh' ? '逆位' : 'Reversed')
+    : (language === 'zh' ? '正位' : 'Upright')
+  const label = layerLabel[language][card.layer]
 
   return (
     <motion.div
@@ -52,23 +56,15 @@ export default function DivinationCard({
           style={{ backfaceVisibility: 'hidden' }}
         >
           <div className={cn('h-full bg-gradient-to-br', card.gradient)}>
-            {/* Decorative Elements */}
             <div className="absolute top-4 right-4">
               <Sparkles className="h-6 w-6 text-white/50" />
             </div>
             <div className="absolute bottom-4 left-4">
               <Star className="h-8 w-8 text-white/30" />
             </div>
-
-            {/* Card Border Pattern */}
             <div className="absolute inset-2 border border-white/20 rounded-xl" />
             <div className="absolute inset-4 border border-dashed border-white/10 rounded-lg" />
-
-            {/* Center Content */}
             <div className="absolute inset-0 flex flex-col items-center justify-center p-6">
-              <div className="text-4xl mb-4">
-                {getElementEmoji(card.element)}
-              </div>
               <div className="w-16 h-16 rounded-full bg-white/20 backdrop-blur-sm flex items-center justify-center mb-4">
                 <span className="text-2xl font-bold text-white">
                   {index + 1}
@@ -89,33 +85,33 @@ export default function DivinationCard({
             transform: 'rotateY(180deg)',
           }}
         >
-          <div className="h-full bg-gradient-to-br from-gray-900 to-gray-800 p-6 flex flex-col">
-            {/* Header */}
-            <div className="flex items-center justify-between mb-4">
-              <span className="px-3 py-1 text-xs font-medium rounded-full bg-yellow-400/20 text-yellow-400">
-                {categoryLabel}
-              </span>
-              <span className="text-2xl">
-                {getElementEmoji(card.element)}
-              </span>
-            </div>
+          <div className="h-full bg-gradient-to-br from-gray-900 to-gray-800 p-6 flex flex-col items-center justify-center">
+            {/* Layer Label */}
+            <span className="px-3 py-1 text-xs font-medium rounded-full bg-yellow-400/20 text-yellow-400 mb-4">
+              {label}
+            </span>
 
-            {/* Title */}
-            <h3 className="text-2xl font-bold text-white text-center mb-4">
+            {/* Card Name */}
+            <h3 className="text-2xl font-bold text-white text-center mb-3">
               {name}
             </h3>
 
-            {/* Description */}
-            <p className="text-gray-300 text-sm text-center flex-1 overflow-y-auto">
-              {description}
-            </p>
+            {/* Position (正位/逆位) */}
+            <span className={cn(
+              'px-4 py-1.5 text-sm font-medium rounded-full',
+              isReversed
+                ? 'bg-red-500/20 text-red-400'
+                : 'bg-emerald-500/20 text-emerald-400'
+            )}>
+              {position}
+            </span>
 
-            {/* Fortune */}
-            <div className="mt-4 pt-4 border-t border-white/10">
-              <p className="text-yellow-400 text-sm text-center font-medium">
-                ✨ {fortune}
+            {/* Quantity Value for stage cards */}
+            {card.quantityValue && (
+              <p className="mt-4 text-gray-400 text-sm">
+                {language === 'zh' ? `量化值：${card.quantityValue}` : `Value: ${card.quantityValue}`}
               </p>
-            </div>
+            )}
           </div>
         </div>
       </motion.div>

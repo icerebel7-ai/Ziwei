@@ -1,296 +1,170 @@
+export type CardLayer = 'main' | 'auxiliary' | 'stage'
+
 export interface Card {
   id: string
-  nameEn: string
   nameZh: string
-  category: 'major' | 'auxiliary' | 'malefic' | 'supporting'
-  descriptionEn: string
-  descriptionZh: string
-  fortuneEn: string
-  fortuneZh: string
-  element: 'fire' | 'earth' | 'metal' | 'water' | 'wood'
+  nameEn: string
+  layer: CardLayer
+  image: string
   gradient: string
+  quantityValue?: number
 }
 
-export const cards: Card[] = [
-  // 14 Main Stars (主星)
-  {
-    id: 'zixuan',
-    nameEn: 'Zi Xuan (Purple Mystery)',
-    nameZh: '紫微星',
-    category: 'major',
-    descriptionEn: 'The Emperor Star, representing authority, nobility, and leadership. It governs destiny and brings opportunities for advancement.',
-    descriptionZh: '帝王之星，代表权威、尊贵与领导力。主宰命运，带来晋升发展的机遇。',
-    fortuneEn: 'Great fortune in career and status. Leadership opportunities arise.',
-    fortuneZh: '事业地位大吉，有领导晋升之运。',
-    element: 'earth',
-    gradient: 'from-purple-600 via-purple-700 to-indigo-800',
-  },
-  {
-    id: 'tianji',
-    nameEn: 'Tian Ji (Heavenly Mechanism)',
-    nameZh: '天机星',
-    category: 'major',
-    descriptionEn: 'The Cleverness Star, symbolizing intelligence, strategy, and wisdom. Associated with planning and innovative thinking.',
-    descriptionZh: '智慧之星，象征聪明、谋略与智慧。善于策划，富有创新思维。',
-    fortuneEn: 'Creative insights and strategic planning bring success.',
-    fortuneZh: '创意灵感与策略规划带来成功。',
-    element: 'wood',
-    gradient: 'from-blue-500 via-cyan-600 to-blue-700',
-  },
-  {
-    id: 'taiyang',
-    nameEn: 'Tai Yang (Great Sun)',
-    nameZh: '太阳星',
-    category: 'major',
-    descriptionEn: 'The Sun Star, representing brightness, warmth, and public affairs. Brings fame, recognition, and masculine energy.',
-    descriptionZh: '太阳之星，代表光明、温暖与公众事务。带来名声、认可与阳刚之气。',
-    fortuneEn: 'Public recognition and influence grow. Opportunities in communications.',
-    fortuneZh: '公众声望提升，沟通表达方面有机缘。',
-    element: 'fire',
-    gradient: 'from-yellow-400 via-amber-500 to-orange-500',
-  },
-  {
-    id: 'wuqu',
-    nameEn: 'Wu Qu (Wu Tang)',
-    nameZh: '武曲星',
-    category: 'major',
-    descriptionEn: 'The Military Star, representing determination, courage, and financial matters. Associated with wealth through persistence.',
-    descriptionZh: '刚毅之星，代表坚毅、勇敢与财利。凭借坚持获得财富。',
-    fortuneEn: 'Financial growth through perseverance. Unexpected income possible.',
-    fortuneZh: '通过坚持获得财务增长，可能有意外收入。',
-    element: 'metal',
-    gradient: 'from-slate-500 via-gray-600 to-slate-700',
-  },
-  {
-    id: 'tiantong',
-    nameEn: 'Tian Tong (Heavenly Unity)',
-    nameZh: '天同星',
-    category: 'major',
-    descriptionEn: 'The Heavenly Harmony Star, symbolizing happiness, contentment, and diplomacy. Brings joy and smooth relationships.',
-    descriptionZh: '福禄之星，象征快乐、满足与圆滑。带来愉悦与和谐的人际关系。',
-    fortuneEn: 'Harmonious relationships and enjoyable activities prevail.',
-    fortuneZh: '人际关系和谐，愉快活动增多。',
-    element: 'water',
-    gradient: 'from-teal-400 via-emerald-500 to-teal-600',
-  },
-  {
-    id: 'lianzhen',
-    nameEn: 'Lian Zhen (Pure Frame)',
-    nameZh: '廉贞星',
-    category: 'major',
-    descriptionEn: 'The Punishment Star, representing passion, controversy, and transformation. Associated with intense emotions and changes.',
-    descriptionZh: '囚星，代表热情、争议与转变。与强烈情感和变化相关。',
-    fortuneEn: 'Passionate pursuits but beware of conflicts. Transformation ahead.',
-    fortuneZh: '追求热情但需防纠纷，前方有转变。',
-    element: 'fire',
-    gradient: 'from-red-500 via-rose-600 to-red-600',
-  },
-  {
-    id: 'tianfu',
-    nameEn: 'Tian Fu (Heavenly Wealth)',
-    nameZh: '天府星',
-    category: 'major',
-    descriptionEn: 'The Heaven Store Star, representing abundance, security, and management. Brings stability and prosperity.',
-    descriptionZh: '府相之星，代表富足、安全与管理。带来稳定与繁荣。',
-    fortuneEn: 'Financial security and stable growth. Good for negotiations.',
-    fortuneZh: '财务稳定增长，适合谈判交易。',
-    element: 'earth',
-    gradient: 'from-orange-500 via-amber-600 to-orange-600',
-  },
-  {
-    id: 'taiyin',
-    nameEn: 'Tai Yin (Great Yin)',
-    nameZh: '太阴星',
-    category: 'major',
-    descriptionEn: 'The Moon Star, representing femininity, intuition, and domestic affairs. Associated with creativity and emotional depth.',
-    descriptionZh: '月亮之星，代表阴性、直觉与家宅事务。与创造力和情感深度相关。',
-    fortuneEn: 'Intuitive insights and domestic harmony enhance wellbeing.',
-    fortuneZh: '直觉敏锐，家宅和睦，有助身心健康。',
-    element: 'water',
-    gradient: 'from-sky-300 via-slate-400 to-gray-500',
-  },
-  {
-    id: 'tanlang',
-    nameEn: 'Tan Lang (Greedy Wolf)',
-    nameZh: '贪狼星',
-    category: 'major',
-    descriptionEn: 'The Greedy Wolf Star, symbolizing desire, ambition, and social interaction. Associated with passion and pursuit of goals.',
-    descriptionZh: '欲望之星，象征欲望、野心与社交。追求目标时充满热情。',
-    fortuneEn: 'Ambition drives success but guard against excess desires.',
-    fortuneZh: '野心推动成功，但需防范过度欲望。',
-    element: 'water',
-    gradient: 'from-pink-500 via-rose-600 to-pink-600',
-  },
-  {
-    id: 'jumen',
-    nameEn: 'Ju Men (Giant Gate)',
-    nameZh: '巨门星',
-    category: 'major',
-    descriptionEn: 'The Giant Gate Star, representing communication, secrets, and hidden knowledge. Associated with speech and persuasion.',
-    descriptionZh: '暗星，代表沟通、秘密与隐藏知识。与言语表达和说服能力相关。',
-    fortuneEn: 'Communication skills shine. Hidden opportunities may emerge.',
-    fortuneZh: '沟通能力出色，隐藏的机缘可能出现。',
-    element: 'earth',
-    gradient: 'from-stone-500 via-zinc-600 to-stone-600',
-  },
-  {
-    id: 'tianxiang',
-    nameEn: 'Tian Xiang (Heavenly Minister)',
-    nameZh: '天相星',
-    category: 'major',
-    descriptionEn: 'The Minister Star, representing service, support, and diplomacy. Associated with helping others and maintaining balance.',
-    descriptionZh: '印星，代表服务、辅佐与调和。善于助人，维持平衡。',
-    fortuneEn: 'Support from others brings success. Diplomacy rewarded.',
-    fortuneZh: '得他助力成功，圆融得体有收获。',
-    element: 'water',
-    gradient: 'from-indigo-400 via-violet-500 to-indigo-600',
-  },
-  {
-    id: 'tianliang',
-    nameEn: 'Tian Liang (Heavenly Pillar)',
-    nameZh: '天梁星',
-    category: 'major',
-    descriptionEn: 'The Roof Beam Star, representing protection, supervision, and longevity. Associated with guidance and elder wisdom.',
-    descriptionZh: '荫星，代表庇护、监察与长寿。与指导教化和长辈智慧相关。',
-    fortuneEn: 'Protection and guidance available. Long-term planning favored.',
-    fortuneZh: '有庇护指导，长远规划有利。',
-    element: 'earth',
-    gradient: 'from-yellow-600 via-amber-700 to-yellow-700',
-  },
-  {
-    id: 'qisha',
-    nameEn: 'Qi Sha (Seven Killings)',
-    nameZh: '七杀星',
-    category: 'malefic',
-    descriptionEn: 'The Seven Killings Star, representing challenges, destruction, and radical changes. Associated with intense pressure and breakthroughs.',
-    descriptionZh: '将星，代表挑战、破坏与激烈变动。与强大压力和突破相关。',
-    fortuneEn: 'Major transformation ahead. Courage needed to overcome challenges.',
-    fortuneZh: '前方有重大转变，需要勇气克服挑战。',
-    element: 'metal',
-    gradient: 'from-red-700 via-red-800 to-rose-900',
-  },
-  {
-    id: 'pojun',
-    nameEn: 'Po Jun (Broken Army)',
-    nameZh: '破军星',
-    category: 'malefic',
-    descriptionEn: 'The Broken Army Star, representing destruction, revolution, and renewal. Associated with endings and new beginnings.',
-    descriptionZh: '耗星，代表破坏、革新与更新。与结束和新的开始相关。',
-    fortuneEn: 'Old patterns break down. New ventures may succeed.',
-    fortuneZh: '旧有格局打破新冒险可能成功。',
-    element: 'water',
-    gradient: 'from-gray-700 via-slate-800 to-gray-900',
-  },
-  // 6 Auxiliary Stars (辅星)
-  {
-    id: 'wenchang',
-    nameEn: 'Wen Chang (Civil Glory)',
-    nameZh: '文昌星',
-    category: 'auxiliary',
-    descriptionEn: 'The Literary Glory Star, representing literature, education, and official recognition. Associated with academic achievement.',
-    descriptionZh: '文桂星，代表文学、教育与功名。与学业成就相关。',
-    fortuneEn: 'Academic pursuits favored. Recognition for intellectual work.',
-    fortuneZh: '学业有利，脑力工作获认可。',
-    element: 'wood',
-    gradient: 'from-green-400 via-emerald-500 to-green-600',
-  },
-  {
-    id: 'wenqu',
-    nameEn: 'Wen Qu (Literary Comet)',
-    nameZh: '文曲星',
-    category: 'auxiliary',
-    descriptionEn: 'The Literary Moon Star, representing artistic talent, eloquence, and creativity. Associated with artistic achievements.',
-    descriptionZh: '文魁星，代表艺术才华、口才与创造力。与艺术成就相关。',
-    fortuneEn: 'Artistic expression brings joy and recognition.',
-    fortuneZh: '艺术表现带来快乐与认可。',
-    element: 'water',
-    gradient: 'from-cyan-400 via-teal-500 to-cyan-600',
-  },
-  {
-    id: 'zuofu',
-    nameEn: 'Zuo Fu (Left Assistant)',
-    nameZh: '左辅星',
-    category: 'supporting',
-    descriptionEn: 'The Left Assistant Star, representing support, assistance, and collaboration. Associated with helpful companions.',
-    descriptionZh: '助星，代表协助、辅佐与合作。有贵人相助。',
-    fortuneEn: 'Helpful allies appear. Collaborative efforts succeed.',
-    fortuneZh: '有助力出现，合作之事易成。',
-    element: 'earth',
-    gradient: 'from-lime-400 via-green-500 to-lime-500',
-  },
-  {
-    id: 'youbi',
-    nameEn: 'You Bi (Right Guard)',
-    nameZh: '右弼星',
-    category: 'supporting',
-    descriptionEn: 'The Right Guard Star, representing guidance, protection, and cultural refinement. Associated with moral support.',
-    descriptionZh: '护星，代表引导、护卫与文雅。有精神支持。',
-    fortuneEn: 'Moral support strengthens resolve. Cultural pursuits enrich life.',
-    fortuneZh: '精神支持增强决心，文化追求丰富生活。',
-    element: 'water',
-    gradient: 'from-blue-400 via-sky-500 to-blue-500',
-  },
-  {
-    id: 'tiankui',
-    nameEn: 'Tian Kui (Heavenly Crest)',
-    nameZh: '天魁星',
-    category: 'supporting',
-    descriptionEn: 'The Heaven Gate Star, representing noble help, opportunities, and social advancement. Associated with fortunate encounters.',
-    descriptionZh: '魁星，代表贵人相助、机遇与社会晋升。与幸运相遇相关。',
-    fortuneEn: 'Noble assistance available. Doors open for advancement.',
-    fortuneZh: '有贵人相助，晋升之门开启。',
-    element: 'fire',
-    gradient: 'from-amber-400 via-orange-500 to-amber-500',
-  },
-  {
-    id: 'tianyue',
-    nameEn: 'Tian Yue (Heavenly Bond)',
-    nameZh: '天钺星',
-    category: 'supporting',
-    descriptionEn: 'The Heaven Halberd Star, representing spiritual protection, contracts, and binding agreements. Associated with reliable partnerships.',
-    descriptionZh: '钺星，代表精神保护、契约与约定。与可靠的伙伴关系相关。',
-    fortuneEn: 'Reliable partnerships form. Agreements honored.',
-    fortuneZh: '建立可靠伙伴关系，约定受尊重。',
-    element: 'metal',
-    gradient: 'from-sky-500 via-blue-600 to-sky-600',
-  },
+export interface DrawnCard {
+  card: Card
+  isReversed: boolean
+}
+
+export interface StarInput {
+  main_stars: string
+  main_stars_position: string
+  ssupport_stars: string
+  support_stars_positi: string
+  life_stage: string
+  stage_star_position: string
+}
+
+// === 第一层：主星（39张） ===
+export const mainCards: Card[] = [
+  // --- 紫微系（6张） ---
+  { id: 'ziwei', nameZh: '紫微', nameEn: 'Emperor Star', layer: 'main', image: 'main_紫微.png', gradient: 'from-purple-600 via-purple-700 to-indigo-800' },
+  { id: 'ziwei-qisha', nameZh: '紫微·七杀', nameEn: 'Emperor & Seven Killings', layer: 'main', image: 'main_紫微七杀.png', gradient: 'from-purple-700 via-red-800 to-purple-900' },
+  { id: 'ziwei-tianfu', nameZh: '紫微·天府', nameEn: 'Emperor & Heavenly Treasury', layer: 'main', image: 'main_紫微天府.png', gradient: 'from-purple-600 via-amber-700 to-purple-800' },
+  { id: 'ziwei-tianxiang', nameZh: '紫微·天相', nameEn: 'Emperor & Minister', layer: 'main', image: 'main_紫微天相.png', gradient: 'from-purple-600 via-indigo-600 to-violet-800' },
+  { id: 'ziwei-pojun', nameZh: '紫微·破军', nameEn: 'Emperor & Army Breaker', layer: 'main', image: 'main_紫微破军.png', gradient: 'from-purple-700 via-gray-800 to-slate-900' },
+  { id: 'ziwei-tanlang', nameZh: '紫微·贪狼', nameEn: 'Emperor & Greedy Wolf', layer: 'main', image: 'main_紫微贪狼.png', gradient: 'from-purple-600 via-pink-700 to-purple-800' },
+  // --- 天机系（4张） ---
+  { id: 'tianji', nameZh: '天机', nameEn: 'Celestial Engine', layer: 'main', image: 'main_天机.png', gradient: 'from-blue-500 via-cyan-600 to-blue-700' },
+  { id: 'tianji-taiyin', nameZh: '天机·太阴', nameEn: 'Celestial Engine & Moon', layer: 'main', image: 'main_天机太阴.png', gradient: 'from-blue-600 via-slate-500 to-blue-800' },
+  { id: 'tianji-tianliang', nameZh: '天机·天梁', nameEn: 'Celestial Engine & Pillar', layer: 'main', image: 'main_天机天梁.png', gradient: 'from-blue-500 via-amber-600 to-blue-700' },
+  { id: 'tianji-jumen', nameZh: '天机·巨门', nameEn: 'Celestial Engine & Giant Gate', layer: 'main', image: 'main_天机巨门.png', gradient: 'from-blue-600 via-stone-600 to-blue-800' },
+  // --- 太阳系（4张） ---
+  { id: 'taiyang', nameZh: '太阳', nameEn: 'Solar Star', layer: 'main', image: 'main_太阳.png', gradient: 'from-yellow-400 via-amber-500 to-orange-500' },
+  { id: 'taiyang-taiyin', nameZh: '太阳·太阴', nameEn: 'Solar & Lunar', layer: 'main', image: 'main_太阳太阴.png', gradient: 'from-yellow-500 via-gray-500 to-slate-700' },
+  { id: 'taiyang-jumen', nameZh: '太阳·巨门', nameEn: 'Solar & Giant Gate', layer: 'main', image: 'main_太阳巨门.png', gradient: 'from-yellow-500 via-stone-600 to-amber-700' },
+  { id: 'taiyang-tianliang', nameZh: '太阳·天梁', nameEn: 'Solar Star & Heavenly Pillar', layer: 'main', image: 'main_太阳天梁.png', gradient: 'from-yellow-400 via-amber-600 to-yellow-700' },
+  // --- 武曲系（6张） ---
+  { id: 'wuqu', nameZh: '武曲', nameEn: 'Martial Melody', layer: 'main', image: 'main_武曲.png', gradient: 'from-slate-500 via-gray-600 to-slate-700' },
+  { id: 'wuqu-qisha', nameZh: '武曲·七杀', nameEn: 'Martial & Seven Killings', layer: 'main', image: 'main_武曲七杀.png', gradient: 'from-slate-600 via-red-700 to-gray-800' },
+  { id: 'wuqu-tanlang', nameZh: '武曲·贪狼', nameEn: 'Martial & Greedy Wolf', layer: 'main', image: 'main_武曲贪狼.png', gradient: 'from-slate-500 via-pink-600 to-gray-700' },
+  { id: 'wuqu-tianfu', nameZh: '武曲·天府', nameEn: 'Martial & Heavenly Treasury', layer: 'main', image: 'main_武曲天府.png', gradient: 'from-slate-500 via-amber-600 to-gray-700' },
+  { id: 'wuqu-tianxiang', nameZh: '武曲·天相', nameEn: 'Martial & Heavenly Minister', layer: 'main', image: 'main_武曲天相.png', gradient: 'from-slate-500 via-indigo-600 to-gray-700' },
+  { id: 'wuqu-pojun', nameZh: '武曲·破军', nameEn: 'Martial & Army Breaker', layer: 'main', image: 'main_武曲破军.png', gradient: 'from-slate-600 via-gray-800 to-slate-900' },
+  // --- 天同系（4张） ---
+  { id: 'tiantong', nameZh: '天同', nameEn: 'Celestial Unity', layer: 'main', image: 'main_天同.png', gradient: 'from-teal-400 via-emerald-500 to-teal-600' },
+  { id: 'tiantong-taiyin', nameZh: '天同·太阴', nameEn: 'Celestial Unity & Moon', layer: 'main', image: 'main_天同太阴.png', gradient: 'from-teal-400 via-slate-500 to-teal-700' },
+  { id: 'tiantong-tianliang', nameZh: '天同·天梁', nameEn: 'Celestial Unity & Pillar', layer: 'main', image: 'main_天同天梁.png', gradient: 'from-teal-400 via-amber-500 to-teal-600' },
+  { id: 'tiantong-jumen', nameZh: '天同·巨门', nameEn: 'Celestial Unity & Giant Gate', layer: 'main', image: 'main_天同巨门.png', gradient: 'from-teal-500 via-stone-600 to-teal-700' },
+  // --- 廉贞系（6张） ---
+  { id: 'lianzhen', nameZh: '廉贞', nameEn: 'Pure Virtue', layer: 'main', image: 'main_廉贞.png', gradient: 'from-red-500 via-rose-600 to-red-600' },
+  { id: 'lianzhen-qisha', nameZh: '廉贞·七杀', nameEn: 'Pure Virtue & Seven Killings', layer: 'main', image: 'main_廉贞七杀.png', gradient: 'from-red-600 via-red-800 to-rose-900' },
+  { id: 'lianzhen-pojun', nameZh: '廉贞·破军', nameEn: 'Pure Virtue & Army Breaker', layer: 'main', image: 'main_廉贞破军.png', gradient: 'from-red-600 via-gray-800 to-slate-900' },
+  { id: 'lianzhen-tanlang', nameZh: '廉贞·贪狼', nameEn: 'Pure Virtue & Greedy Wolf', layer: 'main', image: 'main_廉贞贪狼.png', gradient: 'from-red-500 via-pink-600 to-rose-700' },
+  { id: 'lianzhen-tianfu', nameZh: '廉贞·天府', nameEn: 'Pure Virtue & Heavenly Treasury', layer: 'main', image: 'main_廉贞天府.png', gradient: 'from-red-500 via-amber-600 to-red-700' },
+  { id: 'lianzhen-tianxiang', nameZh: '廉贞·天相', nameEn: 'Pure Virtue & Minister', layer: 'main', image: 'main_廉贞天相.png', gradient: 'from-red-500 via-indigo-600 to-rose-700' },
+  // --- 独立星（8张）+ 空宫（1张） ---
+  { id: 'tianfu', nameZh: '天府', nameEn: 'Heavenly Treasury', layer: 'main', image: 'main_天府.png', gradient: 'from-orange-500 via-amber-600 to-orange-600' },
+  { id: 'taiyin', nameZh: '太阴', nameEn: 'Lunar Star', layer: 'main', image: 'main_太阴.png', gradient: 'from-sky-300 via-slate-400 to-gray-500' },
+  { id: 'tanlang', nameZh: '贪狼', nameEn: 'Greedy Wolf', layer: 'main', image: 'main_贪狼.png', gradient: 'from-pink-500 via-rose-600 to-pink-600' },
+  { id: 'jumen', nameZh: '巨门', nameEn: 'Giant Gate', layer: 'main', image: 'main_巨门.png', gradient: 'from-stone-500 via-zinc-600 to-stone-600' },
+  { id: 'tianxiang', nameZh: '天相', nameEn: 'Heavenly Minister', layer: 'main', image: 'main_天相.png', gradient: 'from-indigo-400 via-violet-500 to-indigo-600' },
+  { id: 'tianliang', nameZh: '天梁', nameEn: 'Heavenly Pillar', layer: 'main', image: 'main_天梁.png', gradient: 'from-yellow-600 via-amber-700 to-yellow-700' },
+  { id: 'qisha', nameZh: '七杀', nameEn: 'Seven Killings', layer: 'main', image: 'main_七杀.png', gradient: 'from-red-700 via-red-800 to-rose-900' },
+  { id: 'pojun', nameZh: '破军', nameEn: 'Army Breaker', layer: 'main', image: 'main_破军.png', gradient: 'from-gray-700 via-slate-800 to-gray-900' },
+  { id: 'konggong', nameZh: '空宫', nameEn: 'Empty Palace', layer: 'main', image: 'main_空宫.png', gradient: 'from-gray-400 via-gray-500 to-gray-600' },
 ]
+
+// === 第二层：辅星 + 四化（19张） ===
+export const auxiliaryCards: Card[] = [
+  // --- 辅星（15张） ---
+  { id: 'zuofu', nameZh: '左辅', nameEn: 'Left Assistant', layer: 'auxiliary', image: 'aux_左辅.png', gradient: 'from-lime-400 via-green-500 to-lime-500' },
+  { id: 'youbi', nameZh: '右弼', nameEn: 'Right Aide', layer: 'auxiliary', image: 'aux_右弼.png', gradient: 'from-blue-400 via-sky-500 to-blue-500' },
+  { id: 'wenchang', nameZh: '文昌', nameEn: 'Literary Grace', layer: 'auxiliary', image: 'aux_文昌.png', gradient: 'from-green-400 via-emerald-500 to-green-600' },
+  { id: 'wenqu', nameZh: '文曲', nameEn: 'Literary Arts', layer: 'auxiliary', image: 'aux_文曲.png', gradient: 'from-cyan-400 via-teal-500 to-cyan-600' },
+  { id: 'tiankui', nameZh: '天魁', nameEn: 'Heavenly Nobleman', layer: 'auxiliary', image: 'aux_天魁.png', gradient: 'from-amber-400 via-orange-500 to-amber-500' },
+  { id: 'tianyue', nameZh: '天钺', nameEn: 'Heavenly Benefactor', layer: 'auxiliary', image: 'aux_天钺.png', gradient: 'from-sky-500 via-blue-600 to-sky-600' },
+  { id: 'lucun', nameZh: '禄存', nameEn: 'Star of Prosperity', layer: 'auxiliary', image: 'aux_禄存.png', gradient: 'from-yellow-400 via-amber-500 to-yellow-600' },
+  { id: 'qingyang', nameZh: '擎羊', nameEn: "Ram's Blade", layer: 'auxiliary', image: 'aux_擎羊.png', gradient: 'from-red-500 via-orange-600 to-red-700' },
+  { id: 'tuoluo', nameZh: '陀罗', nameEn: 'Tumbling Wheel', layer: 'auxiliary', image: 'aux_陀罗.png', gradient: 'from-stone-500 via-gray-600 to-stone-700' },
+  { id: 'huoxing', nameZh: '火星', nameEn: 'Fire Star', layer: 'auxiliary', image: 'aux_火星.png', gradient: 'from-orange-500 via-red-600 to-orange-700' },
+  { id: 'lingxing', nameZh: '铃星', nameEn: 'Bell Star', layer: 'auxiliary', image: 'aux_铃星.png', gradient: 'from-violet-500 via-purple-600 to-violet-700' },
+  { id: 'tianxing', nameZh: '天刑', nameEn: 'Celestial Punishment', layer: 'auxiliary', image: 'aux_天刑.png', gradient: 'from-red-600 via-rose-700 to-red-800' },
+  { id: 'yinsha', nameZh: '阴煞', nameEn: 'Yin Shadow', layer: 'auxiliary', image: 'aux_阴煞.png', gradient: 'from-gray-700 via-slate-800 to-gray-900' },
+  { id: 'kongjie', nameZh: '空劫', nameEn: 'Void & Plunder', layer: 'auxiliary', image: 'aux_空劫.png', gradient: 'from-indigo-600 via-gray-700 to-slate-800' },
+  { id: 'hongluan-tianxi', nameZh: '红鸾·天喜', nameEn: 'Red Phoenix & Heavenly Joy', layer: 'auxiliary', image: 'aux_红鸾天喜.png', gradient: 'from-pink-400 via-rose-500 to-pink-600' },
+  // --- 四化（4张） ---
+  { id: 'hualu', nameZh: '化禄', nameEn: 'Transform Fortune', layer: 'auxiliary', image: 'transform_化禄.png', gradient: 'from-green-500 via-emerald-600 to-green-700' },
+  { id: 'huaquan', nameZh: '化权', nameEn: 'Transform Power', layer: 'auxiliary', image: 'transform_化权.png', gradient: 'from-red-500 via-rose-600 to-red-700' },
+  { id: 'huake', nameZh: '化科', nameEn: 'Transform Wisdom', layer: 'auxiliary', image: 'transform_化科.png', gradient: 'from-blue-500 via-indigo-600 to-blue-700' },
+  { id: 'huaji', nameZh: '化忌', nameEn: 'Transform Obstruction', layer: 'auxiliary', image: 'transform_化忌.png', gradient: 'from-gray-600 via-slate-700 to-gray-800' },
+]
+
+// === 第三层：十二长生（12张） ===
+export const stageCards: Card[] = [
+  { id: 'changsheng', nameZh: '长生', nameEn: 'Birth', layer: 'stage', image: 'stage_长生.png', gradient: 'from-emerald-400 via-green-500 to-emerald-600', quantityValue: 1 },
+  { id: 'muyu', nameZh: '沐浴', nameEn: 'Cleansing', layer: 'stage', image: 'stage_沐浴.png', gradient: 'from-cyan-400 via-sky-500 to-cyan-600', quantityValue: 2 },
+  { id: 'guandai', nameZh: '冠带', nameEn: 'Coming of Age', layer: 'stage', image: 'stage_冠带.png', gradient: 'from-blue-400 via-indigo-500 to-blue-600', quantityValue: 3 },
+  { id: 'linguan', nameZh: '临官', nameEn: 'Rising to Office', layer: 'stage', image: 'stage_临官.png', gradient: 'from-indigo-400 via-violet-500 to-indigo-600', quantityValue: 4 },
+  { id: 'diwang', nameZh: '帝旺', nameEn: 'Imperial Peak', layer: 'stage', image: 'stage_帝旺.png', gradient: 'from-amber-400 via-yellow-500 to-amber-600', quantityValue: 5 },
+  { id: 'shuai', nameZh: '衰', nameEn: 'Decline', layer: 'stage', image: 'stage_衰.png', gradient: 'from-stone-400 via-gray-500 to-stone-600', quantityValue: 6 },
+  { id: 'bing', nameZh: '病', nameEn: 'Illness', layer: 'stage', image: 'stage_病.png', gradient: 'from-yellow-600 via-amber-700 to-yellow-800', quantityValue: 7 },
+  { id: 'si', nameZh: '死', nameEn: 'Death', layer: 'stage', image: 'stage_死.png', gradient: 'from-gray-600 via-slate-700 to-gray-800', quantityValue: 8 },
+  { id: 'mu', nameZh: '墓', nameEn: 'Burial', layer: 'stage', image: 'stage_墓.png', gradient: 'from-stone-600 via-zinc-700 to-stone-800', quantityValue: 9 },
+  { id: 'jue', nameZh: '绝', nameEn: 'Extinction', layer: 'stage', image: 'stage_绝.png', gradient: 'from-slate-700 via-gray-800 to-slate-900', quantityValue: 10 },
+  { id: 'tai', nameZh: '胎', nameEn: 'Conception', layer: 'stage', image: 'stage_胎.png', gradient: 'from-rose-300 via-pink-400 to-rose-500', quantityValue: 11 },
+  { id: 'yang', nameZh: '养', nameEn: 'Nurturing', layer: 'stage', image: 'stage_养.png', gradient: 'from-teal-300 via-emerald-400 to-teal-500', quantityValue: 12 },
+]
+
+// === 全部卡牌 ===
+export const cards: Card[] = [...mainCards, ...auxiliaryCards, ...stageCards]
+
+// === 工具函数 ===
 
 export const getCardById = (id: string): Card | undefined => {
   return cards.find(card => card.id === id)
 }
 
-export const getRandomCards = (count: number = 3): Card[] => {
-  const shuffled = [...cards].sort(() => Math.random() - 0.5)
-  return shuffled.slice(0, count)
+export const getCardsByLayer = (layer: CardLayer): Card[] => {
+  return cards.filter(card => card.layer === layer)
 }
 
-export const getCardsByCategory = (category: Card['category']): Card[] => {
-  return cards.filter(card => card.category === category)
+export const drawCards = (): DrawnCard[] => {
+  const pick = (pool: Card[]): DrawnCard => {
+    const card = pool[Math.floor(Math.random() * pool.length)]
+    const isReversed = Math.random() < 0.5
+    return { card, isReversed }
+  }
+
+  return [
+    pick(mainCards),
+    pick(auxiliaryCards),
+    pick(stageCards),
+  ]
+}
+
+export const buildStarInput = (drawn: DrawnCard[]): StarInput => {
+  const pos = (d: DrawnCard) => d.isReversed ? '逆位' : '正位'
+  return {
+    main_stars: drawn[0].card.nameZh,
+    main_stars_position: pos(drawn[0]),
+    ssupport_stars: drawn[1].card.nameZh,
+    support_stars_positi: pos(drawn[1]),
+    life_stage: drawn[2].card.nameZh,
+    stage_star_position: pos(drawn[2]),
+  }
+}
+
+// === 兼容旧接口（过渡期使用） ===
+
+export const getRandomCards = (_count: number = 3): Card[] => {
+  const drawn = drawCards()
+  return drawn.map(d => d.card)
+}
+
+export const getCardsByCategory = (category: string): Card[] => {
+  return cards.filter(card => card.layer === category)
 }
 
 export const getMajorStars = (): Card[] => {
-  return cards.filter(card => card.category === 'major' || card.category === 'malefic')
-}
-
-export const getElementColor = (element: Card['element']): string => {
-  const colors = {
-    fire: 'text-red-500',
-    earth: 'text-amber-600',
-    metal: 'text-gray-400',
-    water: 'text-blue-400',
-    wood: 'text-green-500',
-  }
-  return colors[element]
-}
-
-export const getElementEmoji = (element: Card['element']): string => {
-  const emojis = {
-    fire: '🔥',
-    earth: '🏔️',
-    metal: '⚔️',
-    water: '💧',
-    wood: '🌳',
-  }
-  return emojis[element]
+  return mainCards
 }

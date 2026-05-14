@@ -6,8 +6,16 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
+interface StarInput {
+  main_stars: string
+  main_stars_position: string
+  support_stars: string
+  support_stars_position: string
+  life_stage: string
+  stage_star_position: string
+}
+
 serve(async (req) => {
-  // Handle CORS preflight
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders })
   }
@@ -15,11 +23,8 @@ serve(async (req) => {
   try {
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!
     const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
-
-    // Create Supabase client with service role key
     const supabase = createClient(supabaseUrl, supabaseServiceKey)
 
-    // Get authorization header
     const authHeader = req.headers.get('Authorization')
     if (!authHeader) {
       return new Response(
@@ -28,7 +33,6 @@ serve(async (req) => {
       )
     }
 
-    // Verify user
     const token = authHeader.replace('Bearer ', '')
     const { data: { user }, error: authError } = await supabase.auth.getUser(token)
 
@@ -39,15 +43,16 @@ serve(async (req) => {
       )
     }
 
-    // Parse request body
-    const { question, cardIds } = await req.json()
+    const { question, starInput } = await req.json()
 
-    if (!question || !cardIds || cardIds.length !== 3) {
+    if (!question || !starInput) {
       return new Response(
-        JSON.stringify({ error: 'Invalid request: question and 3 cardIds required' }),
+        JSON.stringify({ error: 'Invalid request: question and starInput required' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
     }
+
+    const { main_stars, main_stars_position, support_stars, support_stars_position, life_stage, stage_star_position } = starInput as StarInput
 
     // Check user credits
     const { data: profile, error: profileError } = await supabase
@@ -71,39 +76,6 @@ serve(async (req) => {
       )
     }
 
-    // Get card data
-    const { data: cards, error: cardsError } = await supabase
-      .from('knowledge_base')
-      .select('*')
-      .ilike('title', '%' + cardIds.join('%') + '%')
-
-    // Build card context
-    const cardContext = cardIds.map((id: string) => {
-      const cardNames: Record<string, { name: string; desc: string }> = {
-        zixuan: { name: '紫微星', desc: '帝王之星，代表权威、尊贵与领导力' },
-        tianji: { name: '天机星', desc: '智慧之星，象征聪明、谋略与智慧' },
-        taiyang: { name: '太阳星', desc: '太阳之星，代表光明、温暖与公众事务' },
-        wuqu: { name: '武曲星', desc: '刚毅之星，代表坚毅、勇敢与财利' },
-        tiantong: { name: '天同星', desc: '福禄之星，象征快乐、满足与圆滑' },
-        lianzhen: { name: '廉贞星', desc: '囚星，代表热情、争议与转变' },
-        tianfu: { name: '天府星', desc: '府相之星，代表富足、安全与管理' },
-        taiyin: { name: '太阴星', desc: '月亮之星，代表阴性、直觉与家宅事务' },
-        tanlang: { name: '贪狼星', desc: '欲望之星，象征欲望、野心与社交' },
-        jumen: { name: '巨门星', desc: '暗星，代表沟通、秘密与隐藏知识' },
-        tianxiang: { name: '天相星', desc: '印星，代表服务、辅佐与调和' },
-        tianliang: { name: '天梁星', desc: '荫星，代表庇护、监察与长寿' },
-        qisha: { name: '七杀星', desc: '将星，代表挑战、破坏与激烈变动' },
-        pojun: { name: '破军星', desc: '耗星，代表破坏、革新与更新' },
-        wenchang: { name: '文昌星', desc: '文桂星，代表文学、教育与功名' },
-        wenqu: { name: '文曲星', desc: '文魁星，代表艺术才华、口才与创造力' },
-        zuofu: { name: '左辅星', desc: '助星，代表协助、辅佐与合作' },
-        youbi: { name: '右弼星', desc: '护星，代表引导、护卫与文雅' },
-        tiankui: { name: '天魁星', desc: '魁星，代表贵人相助、机遇与社会晋升' },
-        tianyue: { name: '天钺星', desc: '钺星，代表精神保护、契约与约定' },
-      }
-      return cardNames[id] || { name: id, desc: '' }
-    })
-
     // Get prompt template
     const { data: promptData } = await supabase
       .from('prompts')
@@ -112,57 +84,76 @@ serve(async (req) => {
       .limit(1)
       .single()
 
-    const defaultPrompt = `你是一位紫微斗数占卜大师。用户抽到了三张星曜卡牌，请结合用户的问题，为用户解读这三张卡牌的意义和相互关系。
+    const defaultPrompt = `你是一位专业的紫微斗数占卜师，使用"三位一体叙事结构"进行解读。
 
-星曜卡牌：
-{stars}
+## 三位一体叙事结构
 
-用户问题：{question}
+用户抽取了三张卡牌，分别对应三个维度：
 
-请提供一段详细的运势解读，包括：
-1. 整体运势分析
-2. 三张卡牌的组合含义
-3. 针对用户问题的具体建议
-4. 今日行动指引
+### 第一层 · 主星（The Core/Body）—— 定义"是什么/谁"
+- 星曜：{main_stars}（{main_stars_position}）
 
-请用温暖、专业的语气回答，语言简洁但富有洞察力。`
+### 第二层 · 辅星/化星（The Trend/Environment）—— 定义"怎么样"
+- 星曜：{support_stars}（{support_stars_position}）
+
+### 第三层 · 十二长生（The Stage/Quantity）—— 定义"在哪个阶段/有多少/多久"
+- 阶段：{life_stage}（{stage_star_position}）
+
+## 用户问题
+{question}
+
+## 解读要求
+
+请基于以上三位一体结构，结合你对紫微斗数星曜含义的专业知识，提供完整解读：
+
+1. **核心定性**（主星）：这件事/这个人的本质是什么？主星在该正逆位下代表什么能量？
+2. **趋势修饰**（辅星/化星）：外部环境给予了怎样的助力或阻力？化星如何修饰主星能量？
+3. **阶段量化**（十二长生）：当前处于事物发展的哪个阶段？量化指标是多少（1-12）？预计时间应期？
+4. **综合建议**：针对用户的具体问题，给出可落地执行的行动指引。
+
+请用温暖、专业的语气回答，语言简洁但富有洞察力。如主星为"空宫"则代表核心能量缺位，解读重心移至辅星与长生。`
 
     const systemPrompt = promptData?.content || defaultPrompt
-    const starsInfo = cardContext.map((c, i) => `${i + 1}. ${c.name}：${c.desc}`).join('\n')
     const userPrompt = systemPrompt
-      .replace('{stars}', starsInfo)
+      .replace('{main_stars}', main_stars)
+      .replace('{main_stars_position}', main_stars_position)
+      .replace('{support_stars}', support_stars)
+      .replace('{support_stars_position}', support_stars_position)
+      .replace('{life_stage}', life_stage)
+      .replace('{stage_star_position}', stage_star_position)
       .replace('{question}', question)
 
     // Get AI config
     const { data: configs } = await supabase.from('ai_configs').select('*')
     const configMap: Record<string, string> = {}
-    configs?.forEach(c => { configMap[c.key] = c.value })
+    configs?.forEach((c: { key: string; value: string }) => { configMap[c.key] = c.value })
 
     // Call DeepSeek API
     const deepseekApiKey = Deno.env.get('DEEPSEEK_API_KEY')
     if (!deepseekApiKey) {
-      // Fallback for demo
-      const interpretation = `根据您抽取的星曜来看：
+      const interpretation = `根据您的三位一体卦象：
 
-${cardContext.map((c, i) => `【${i + 1}】${c.name} - ${c.desc}`).join('\n\n')}
+【主星】${main_stars}（${main_stars_position}）
+【辅星】${support_stars}（${support_stars_position}）
+【长生】${life_stage}（${stage_star_position}）
 
 整体运势解读：
-您今日运势平稳，星曜组合显示有贵人相助的迹象。建议您在处理重要事务时多加思考，与人合作能够带来更好的结果。
+您的卦象显示事物正处于${life_stage}阶段。${main_stars}${main_stars_position === '正位' ? '能量充沛' : '能量受阻'}，${support_stars}作为趋势修饰${support_stars_position === '正位' ? '提供助力' : '带来挑战'}。
 
 具体建议：
-1. 保持积极乐观的心态
-2. 善于倾听他人的意见
-3. 把握机遇，勇于尝试
+1. 关注${main_stars}所代表的核心领域
+2. 利用${support_stars}的能量调整策略
+3. ${life_stage}阶段适合${stage_star_position === '正位' ? '顺势而为' : '蛰伏等待'}
 
-今日行动指引：适合处理文书、沟通相关的事务。`
+今日行动指引：顺应当前阶段节奏，把握关键时机。`
 
       // Save divination
-      const { data: saved, error: saveError } = await supabase
+      const { data: saved } = await supabase
         .from('divinations')
         .insert({
           user_id: user.id,
           question,
-          cards: cardIds,
+          cards: [`${main_stars}:${main_stars_position}`, `${support_stars}:${support_stars_position}`, `${life_stage}:${stage_star_position}`],
           interpretation,
         })
         .select()
@@ -175,15 +166,11 @@ ${cardContext.map((c, i) => `【${i + 1}】${c.name} - ${c.desc}`).join('\n\n')}
         .eq('id', user.id)
 
       return new Response(
-        JSON.stringify({
-          id: saved?.id,
-          interpretation,
-        }),
+        JSON.stringify({ id: saved?.id, interpretation }),
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
     }
 
-    // Call DeepSeek API
     const openAIResponse = await fetch('https://api.deepseek.com/chat/completions', {
       method: 'POST',
       headers: {
@@ -193,7 +180,7 @@ ${cardContext.map((c, i) => `【${i + 1}】${c.name} - ${c.desc}`).join('\n\n')}
       body: JSON.stringify({
         model: 'deepseek-chat',
         messages: [
-          { role: 'system', content: '你是一位专业的紫微斗数占卜师，用温暖、专业的方式为用户解读星曜卡牌的意义。' },
+          { role: 'system', content: '你是一位专业的紫微斗数占卜师，精通三位一体叙事结构（主星定性、辅星修饰、长生量化），用温暖且专业的方式为用户解读。' },
           { role: 'user', content: userPrompt },
         ],
         temperature: parseFloat(configMap.temperature || '0.7'),
@@ -211,7 +198,7 @@ ${cardContext.map((c, i) => `【${i + 1}】${c.name} - ${c.desc}`).join('\n\n')}
       .insert({
         user_id: user.id,
         question,
-        cards: cardIds,
+        cards: [`${main_stars}:${main_stars_position}`, `${support_stars}:${support_stars_position}`, `${life_stage}:${stage_star_position}`],
         interpretation,
       })
       .select()
@@ -228,10 +215,7 @@ ${cardContext.map((c, i) => `【${i + 1}】${c.name} - ${c.desc}`).join('\n\n')}
       .eq('id', user.id)
 
     return new Response(
-      JSON.stringify({
-        id: saved?.id,
-        interpretation,
-      }),
+      JSON.stringify({ id: saved?.id, interpretation }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     )
 

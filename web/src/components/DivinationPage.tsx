@@ -6,19 +6,19 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import  CardDeck  from '@/components/CardDeck'
-import { getRandomCards, type Card as CardType } from '@/lib/cards-data'
+import CardDeck from '@/components/CardDeck'
+import { drawCards, buildStarInput, type DrawnCard } from '@/lib/cards-data'
 import { supabase } from '@/lib/supabase'
 import { toast } from 'sonner'
 import { ArrowLeft, Sparkles, Loader2, AlertCircle, CreditCard } from 'lucide-react'
 import { CREDITS_PER_DIVINATION } from '@/lib/utils'
 
-type DivinationState = 'input' | 'drawing' | 'interpreting' | 'result'
+type DivinationState = 'input' | 'drawing' | 'revealing' | 'interpreting' | 'result'
 
 interface DivinationResult {
   id: string
   question: string
-  cards: CardType[]
+  drawnCards: DrawnCard[]
   interpretation: string
 }
 
@@ -28,14 +28,13 @@ export default function DivinationPage() {
   const { language, t } = useLanguage()
 
   const [state, setState] = useState<DivinationState>('input')
-  const [drawnCards, setDrawnCards] = useState<CardType[]>([])
+  const [drawnCards, setDrawnCards] = useState<DrawnCard[]>([])
   const [result, setResult] = useState<DivinationResult | null>(null)
   const [question, setQuestion] = useState('')
 
   const { register, handleSubmit, formState: { errors }, watch } = useForm<{ question: string }>()
   const questionValue = watch('question', '')
 
-  // Redirect if not logged in
   useEffect(() => {
     if (!user) {
       navigate('/auth?mode=login')
@@ -45,7 +44,6 @@ export default function DivinationPage() {
   const onSubmit = async (data: { question: string }) => {
     if (!user || !profile) return
 
-    // Check credits
     if (profile.credits < CREDITS_PER_DIVINATION) {
       toast.error(t('divination.insufficientCredits'))
       navigate('/recharge')
@@ -55,12 +53,11 @@ export default function DivinationPage() {
     setQuestion(data.question)
     setState('drawing')
 
-    // Simulate drawing animation
     await new Promise((resolve) => setTimeout(resolve, 2500))
 
-    // Draw cards
-    const cards = getRandomCards(3)
+    const cards = drawCards()
     setDrawnCards(cards)
+    setState('revealing')
   }
 
   const handleDrawComplete = async () => {
@@ -69,38 +66,31 @@ export default function DivinationPage() {
     setState('interpreting')
 
     try {
-      // Call the divination API
+      const star = buildStarInput(drawnCards)
+
       const { data, error } = await supabase.functions.invoke('divination-draw', {
         body: {
-          question,
-          cardIds: drawnCards.map((c) => c.id),
+          user_question: question,
+          star,
         },
       })
 
       if (error) throw error
 
-      // Deduct credits
-      const success = await deductCredits(CREDITS_PER_DIVINATION)
-      if (!success) {
-        toast.error('Failed to deduct credits')
-        return
-      }
-
-      // Save to history
       await supabase.from('divinations').insert({
         user_id: user.id,
         question,
-        cards: drawnCards.map((c) => c.id),
+        cards: drawnCards.map((d) => `${d.card.id}:${d.isReversed ? 'reversed' : 'upright'}`),
         interpretation: data.interpretation,
       })
 
-      // Refresh profile
+      await deductCredits(CREDITS_PER_DIVINATION)
       await refreshProfile()
 
       setResult({
-        id: data.id || Date.now().toString(),
+        id: Date.now().toString(),
         question,
-        cards: drawnCards,
+        drawnCards,
         interpretation: data.interpretation,
       })
 
@@ -226,7 +216,7 @@ export default function DivinationPage() {
           )}
 
           {/* Drawing State */}
-          {(state === 'drawing' || state === 'interpreting') && (
+          {(state === 'drawing' || state === 'revealing' || state === 'interpreting') && (
             <motion.div
               key="drawing"
               initial={{ opacity: 0 }}
@@ -234,7 +224,6 @@ export default function DivinationPage() {
               exit={{ opacity: 0 }}
               className="space-y-6"
             >
-              {/* Question Display */}
               <Card className="bg-gray-900/80 border-purple-500/20">
                 <CardContent className="p-4">
                   <p className="text-gray-400 text-sm">{t('divination.yourQuestion')}</p>
@@ -242,14 +231,12 @@ export default function DivinationPage() {
                 </CardContent>
               </Card>
 
-              {/* Card Deck */}
               <CardDeck
-                cards={drawnCards.length > 0 ? drawnCards : getRandomCards(3)}
+                drawnCards={drawnCards.length > 0 ? drawnCards : drawCards()}
                 isDrawing={state === 'drawing'}
                 onDrawComplete={handleDrawComplete}
               />
 
-              {/* Interpreting State */}
               {state === 'interpreting' && (
                 <div className="flex flex-col items-center gap-4 py-8">
                   <Loader2 className="h-12 w-12 text-yellow-400 animate-spin" />
@@ -270,9 +257,7 @@ export default function DivinationPage() {
               exit={{ opacity: 0 }}
               className="space-y-6"
             >
-              {/* Question & Cards */}
               <div className="grid md:grid-cols-2 gap-6">
-                {/* Question */}
                 <Card className="bg-gray-900/80 border-purple-500/20">
                   <CardHeader>
                     <CardTitle className="text-white text-lg">
@@ -284,7 +269,6 @@ export default function DivinationPage() {
                   </CardContent>
                 </Card>
 
-                {/* Cards Summary */}
                 <Card className="bg-gradient-to-br from-yellow-50 to-orange-50 border-yellow-400/30">
                   <CardHeader>
                     <CardTitle className="text-gray-900 text-lg">
@@ -293,19 +277,19 @@ export default function DivinationPage() {
                   </CardHeader>
                   <CardContent>
                     <div className="flex gap-2">
-                      {result.cards.map((card) => (
+                      {result.drawnCards.map((d) => (
                         <div
-                          key={card.id}
+                          key={d.card.id}
                           className="flex-1 text-center p-2 rounded-lg bg-white/50"
                         >
-                          <span className="text-2xl mb-1 block">
-                            {card.element === 'fire' ? '🔥' :
-                             card.element === 'earth' ? '🏔️' :
-                             card.element === 'metal' ? '⚔️' :
-                             card.element === 'water' ? '💧' : '🌳'}
-                          </span>
+                          <p className="text-xs text-gray-500 mb-1">
+                            {{ main: '主星', auxiliary: '辅星', stage: '长生' }[d.card.layer]}
+                          </p>
                           <p className="text-sm font-medium text-gray-900">
-                            {language === 'zh' ? card.nameZh : card.nameEn}
+                            {language === 'zh' ? d.card.nameZh : d.card.nameEn}
+                          </p>
+                          <p className={`text-xs mt-1 ${d.isReversed ? 'text-red-500' : 'text-emerald-600'}`}>
+                            {d.isReversed ? '逆位' : '正位'}
                           </p>
                         </div>
                       ))}
@@ -314,7 +298,6 @@ export default function DivinationPage() {
                 </Card>
               </div>
 
-              {/* Interpretation */}
               <Card className="bg-gradient-to-br from-yellow-50 to-orange-50 border-yellow-400/30">
                 <CardHeader>
                   <CardTitle className="text-gray-900 flex items-center gap-2">
@@ -331,7 +314,6 @@ export default function DivinationPage() {
                 </CardContent>
               </Card>
 
-              {/* Actions */}
               <div className="flex justify-center gap-4">
                 <Button variant="secondary" onClick={() => navigate('/')}>
                   {t('nav.back')}
