@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { useLanguage } from '@/contexts/LanguageContext'
 import type { DrawnCard } from '@/lib/cards-data'
@@ -28,6 +29,7 @@ export default function DivinationCard({
 }: DivinationCardProps) {
   const { language } = useLanguage()
   const { card, isReversed } = drawnCard
+  const [imageLoaded, setImageLoaded] = useState(false)
 
   const name = language === 'zh' ? card.nameZh : card.nameEn
   const position = isReversed
@@ -85,33 +87,47 @@ export default function DivinationCard({
             transform: 'rotateY(180deg)',
           }}
         >
-          <div className="h-full bg-gradient-to-br from-gray-900 to-gray-800 p-6 flex flex-col items-center justify-center">
-            {/* Layer Label */}
-            <span className="px-3 py-1 text-xs font-medium rounded-full bg-yellow-400/20 text-yellow-400 mb-4">
-              {label}
-            </span>
+          <div className="h-full relative bg-gradient-to-br from-gray-900 to-gray-800 overflow-hidden">
+            <img
+              src={card.image}
+              alt=""
+              className={cn(
+                'absolute inset-0 w-full h-full object-cover transition-opacity duration-500',
+                imageLoaded ? 'opacity-100' : 'opacity-0'
+              )}
+              onLoad={() => setImageLoaded(true)}
+              onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }}
+              loading="lazy"
+            />
+            <div className="absolute inset-0 bg-black/30" />
+            <div className="relative z-10 p-6 flex flex-col items-center justify-center h-full">
+              {/* Layer Label */}
+              <span className="px-3 py-1 text-xs font-medium rounded-full bg-yellow-400/20 text-yellow-400 mb-4">
+                {label}
+              </span>
 
-            {/* Card Name */}
-            <h3 className="text-2xl font-bold text-white text-center mb-3">
-              {name}
-            </h3>
+              {/* Card Name */}
+              <h3 className="text-2xl font-bold text-white text-center mb-3 drop-shadow-lg">
+                {name}
+              </h3>
 
-            {/* Position (正位/逆位) */}
-            <span className={cn(
-              'px-4 py-1.5 text-sm font-medium rounded-full',
-              isReversed
-                ? 'bg-red-500/20 text-red-400'
-                : 'bg-emerald-500/20 text-emerald-400'
-            )}>
-              {position}
-            </span>
+              {/* Position (正位/逆位) */}
+              <span className={cn(
+                'px-4 py-1.5 text-sm font-medium rounded-full',
+                isReversed
+                  ? 'bg-red-500/20 text-red-400'
+                  : 'bg-emerald-500/20 text-emerald-400'
+              )}>
+                {position}
+              </span>
 
-            {/* Quantity Value for stage cards */}
-            {card.quantityValue && (
-              <p className="mt-4 text-gray-400 text-sm">
-                {language === 'zh' ? `量化值：${card.quantityValue}` : `Value: ${card.quantityValue}`}
-              </p>
-            )}
+              {/* Quantity Value for stage cards */}
+              {card.quantityValue && (
+                <p className="mt-4 text-gray-300 text-sm drop-shadow">
+                  {language === 'zh' ? `量化值：${card.quantityValue}` : `Value: ${card.quantityValue}`}
+                </p>
+              )}
+            </div>
           </div>
         </div>
       </motion.div>
