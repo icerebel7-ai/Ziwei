@@ -121,12 +121,6 @@ export default function DivinationCard({
                 {position}
               </span>
 
-              {/* Quantity Value for stage cards */}
-              {card.quantityValue && (
-                <p className="mt-4 text-gray-300 text-sm drop-shadow">
-                  {language === 'zh' ? `量化值：${card.quantityValue}` : `Value: ${card.quantityValue}`}
-                </p>
-              )}
             </div>
           </div>
         </div>

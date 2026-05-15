@@ -99,7 +99,7 @@ export default function HomePage() {
   return (
     <div className="min-h-screen">
       {/* Hero Section */}
-      <section className="relative py-24 md:py-32 px-4 overflow-hidden">
+      <section className="relative py-10 md:py-14 px-4 overflow-hidden">
         <div className="absolute inset-0 overflow-hidden">
           {[...Array(20)].map((_, i) => (
             <motion.div
@@ -116,7 +116,7 @@ export default function HomePage() {
 
         <div className="container mx-auto text-center relative z-10">
           <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8 }}>
-            <div className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-yellow-400/10 border border-yellow-400/20 mb-8">
+            <div className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-yellow-400/10 border border-yellow-400/20 mb-4">
               <Sparkles className="h-4 w-4 text-yellow-400" />
               <span className="text-sm text-yellow-300/90 tracking-wide">
                 {language === 'zh' ? 'AI智能解读' : 'AI-Powered Interpretation'}
@@ -126,7 +126,7 @@ export default function HomePage() {
             <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-yellow-200 via-yellow-100 to-white mb-4 tracking-wide leading-tight">
               {t('home.hero.title')}
             </h1>
-            <p className="text-base md:text-lg text-purple-200/80 mb-10 max-w-xl mx-auto font-light tracking-wider leading-relaxed">
+            <p className="text-base md:text-lg text-purple-200/80 mb-6 max-w-xl mx-auto font-light tracking-wider leading-relaxed">
               {t('home.hero.subtitle')}
             </p>
 
@@ -142,7 +142,7 @@ export default function HomePage() {
 
       {/* Today's Fortune & Blessing - Unified */}
       {fortuneEnabled && (
-      <section className="py-12 px-4">
+      <section className="py-6 px-4">
         <div className="container mx-auto max-w-3xl">
           {fortuneLoading ? (
             <div className="rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 p-8">
@@ -156,7 +156,7 @@ export default function HomePage() {
             <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
               <div className="rounded-2xl bg-white/5 backdrop-blur-md border border-yellow-400/20 shadow-lg shadow-yellow-900/10 overflow-hidden">
                 {/* Top Header Bar */}
-                <div className="px-8 pt-7 pb-4 flex items-center justify-between">
+                <div className="px-6 pt-5 pb-3 flex items-center justify-between">
                   <div className="flex items-center gap-3">
                     <Sun className="h-5 w-5 text-yellow-400" />
                     <h2 className="text-xl font-bold text-yellow-100 tracking-wide">
@@ -171,7 +171,7 @@ export default function HomePage() {
                 </div>
 
                 {/* Main Content */}
-                <div className="px-8 pb-6 space-y-5">
+                <div className="px-6 pb-4 space-y-3">
                   {/* Almanac Meta */}
                   {almanac && (
                     <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -227,7 +227,7 @@ export default function HomePage() {
                 </div>
 
                 {/* Blessing Section - Integrated Bottom */}
-                <div className="border-t border-white/10 bg-white/[0.03] px-8 py-6">
+                <div className="border-t border-white/10 bg-white/[0.03] px-6 py-4">
                   {hasDrawnToday && blessing ? (
                     <motion.div
                       initial={{ opacity: 0 }}

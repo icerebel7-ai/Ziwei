@@ -12,7 +12,7 @@ import { drawCards, buildStarInput, type DrawnCard } from '@/lib/cards-data'
 import { supabase } from '@/lib/supabase'
 import { toast } from 'sonner'
 import { ArrowLeft, Sparkles, Loader2, AlertCircle, CreditCard, Share2 } from 'lucide-react'
-import { CREDITS_PER_DIVINATION } from '@/lib/utils'
+import { CREDITS_PER_DIVINATION, cn } from '@/lib/utils'
 
 type DivinationState = 'input' | 'drawing' | 'revealing' | 'interpreting' | 'result'
 
@@ -259,62 +259,79 @@ export default function DivinationPage() {
               exit={{ opacity: 0 }}
               className="space-y-6"
             >
-              <div className="grid md:grid-cols-2 gap-6">
-                <Card className="bg-gray-900/80 border-purple-500/20">
-                  <CardHeader>
-                    <CardTitle className="text-white text-lg">
-                      {t('divination.yourQuestion')}
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <p className="text-gray-300">{result.question}</p>
-                  </CardContent>
-                </Card>
-
-                <Card className="bg-gradient-to-br from-yellow-50 to-orange-50 border-yellow-400/30">
-                  <CardHeader>
-                    <CardTitle className="text-gray-900 text-lg">
-                      {t('divination.drawnCards')}
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="flex gap-2">
-                      {result.drawnCards.map((d) => (
-                        <div
-                          key={d.card.id}
-                          className="flex-1 text-center p-2 rounded-lg bg-white/50"
-                        >
-                          <p className="text-xs text-gray-500 mb-1">
-                            {{ main: '主星', auxiliary: '辅星', stage: '长生' }[d.card.layer]}
-                          </p>
-                          <p className="text-sm font-medium text-gray-900">
-                            {language === 'zh' ? d.card.nameZh : d.card.nameEn}
-                          </p>
-                          <p className={`text-xs mt-1 ${d.isReversed ? 'text-red-500' : 'text-emerald-600'}`}>
-                            {d.isReversed ? '逆位' : '正位'}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-                  </CardContent>
-                </Card>
+              {/* Question */}
+              <div className="rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 p-6">
+                <p className="text-sm text-purple-300/70 mb-2">
+                  {t('divination.yourQuestion')}
+                </p>
+                <p className="text-lg text-white/90 leading-relaxed">{result.question}</p>
               </div>
 
-              <Card className="bg-gradient-to-br from-yellow-50 to-orange-50 border-yellow-400/30">
-                <CardHeader>
-                  <CardTitle className="text-gray-900 flex items-center gap-2">
-                    <Sparkles className="h-5 w-5 text-yellow-500" />
-                    {t('divination.interpretation')}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="prose prose-invert max-w-none">
-                    <p className="text-gray-800 whitespace-pre-wrap leading-relaxed">
-                      {result.interpretation}
-                    </p>
+              {/* Drawn Cards - Mystical */}
+              <div className="rounded-2xl bg-gradient-to-br from-purple-900/60 via-indigo-900/40 to-violet-900/60 backdrop-blur-md border border-yellow-400/20 shadow-lg shadow-purple-900/30 overflow-hidden">
+                <div className="px-6 pt-5 pb-4 flex items-center gap-3 border-b border-white/10">
+                  <Sparkles className="h-5 w-5 text-yellow-400" />
+                  <h3 className="text-lg font-bold text-yellow-100 tracking-wide">
+                    {t('divination.drawnCards')}
+                  </h3>
+                </div>
+                <div className="p-4 md:p-6">
+                  <div className="grid grid-cols-3 gap-3 md:gap-4">
+                    {result.drawnCards.map((d) => (
+                      <div
+                        key={d.card.id}
+                        className="relative group rounded-xl overflow-hidden border border-yellow-400/20 shadow-lg shadow-purple-900/20"
+                      >
+                        <div className="relative aspect-[3/4] overflow-hidden">
+                          <div className={cn('absolute inset-0 bg-gradient-to-br', d.card.gradient)} />
+                          <img
+                            src={d.card.image}
+                            alt=""
+                            className="absolute inset-0 w-full h-full object-cover opacity-80"
+                            onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }}
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
+                          <div className="absolute inset-0 flex flex-col items-center justify-end pb-4 px-3">
+                            <span className="px-2 py-0.5 text-[10px] font-medium rounded-full bg-yellow-400/20 text-yellow-300 border border-yellow-400/30 mb-2">
+                              {{ main: '主星', auxiliary: '辅星', stage: '长生' }[d.card.layer]}
+                            </span>
+                            <p className="text-lg font-bold text-white drop-shadow-lg">
+                              {language === 'zh' ? d.card.nameZh : d.card.nameEn}
+                            </p>
+                            {d.card.layer !== 'stage' && (
+                              <span className={cn(
+                                'mt-1.5 px-2.5 py-0.5 text-xs font-medium rounded-full',
+                                d.isReversed
+                                  ? 'bg-red-500/20 text-red-300 border border-red-500/30'
+                                  : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                              )}>
+                                {d.isReversed
+                                  ? (language === 'zh' ? '逆位' : 'Reversed')
+                                  : (language === 'zh' ? '正位' : 'Upright')}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
                   </div>
-                </CardContent>
-              </Card>
+                </div>
+              </div>
+
+              {/* AI Interpretation - Mystical */}
+              <div className="rounded-2xl bg-gradient-to-br from-purple-900/60 via-indigo-900/40 to-violet-900/60 backdrop-blur-md border border-yellow-400/20 shadow-lg shadow-purple-900/30 overflow-hidden">
+                <div className="px-6 pt-5 pb-4 flex items-center gap-3 border-b border-white/10">
+                  <Sparkles className="h-5 w-5 text-yellow-400 animate-pulse" />
+                  <h3 className="text-lg font-bold text-yellow-100 tracking-wide">
+                    {t('divination.interpretation')}
+                  </h3>
+                </div>
+                <div className="px-6 py-5">
+                  <p className="text-gray-200 whitespace-pre-wrap leading-relaxed text-base font-display">
+                    {result.interpretation}
+                  </p>
+                </div>
+              </div>
 
               <div className="flex justify-center gap-4">
                 <Button variant="secondary" onClick={() => navigate('/')}>

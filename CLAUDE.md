@@ -10,7 +10,7 @@ WhatsFate (whatsfate.net) — a bilingual (Chinese/English) AI-powered Zi Wei Do
 
 - **Frontend**: React 18 SPA in `web/`, deployed to Vercel
 - **Backend**: Supabase Edge Functions (Deno runtime) in `server/supabase/functions/`, deployed to Supabase Cloud
-- **Database**: PostgreSQL with pgvector (Supabase Cloud), schema in `server/supabase/schema.sql`
+- **Database**: PostgreSQL with pgvector (Supabase Cloud), schema in `server/supabase/schema.sql`, incremental migrations in `server/supabase/migrations/`
 - **AI**: DeepSeek API (OpenAI-compatible endpoint) for generating divination interpretations and daily fortunes
 - **Auth**: Supabase Auth (Email + Google OAuth)
 - **Payments**: Paddle.js for credit topup
@@ -30,6 +30,12 @@ cd web && npm test
 # Run tests once
 cd web && npm run test:run
 
+# Run a single test file
+cd web && npx vitest run src/test/auth.test.tsx
+
+# Run a single test by name
+cd web && npx vitest run -t "renders login form"
+
 # Deploy frontend only
 ./deploy.sh
 
@@ -42,22 +48,48 @@ cd server/supabase && supabase start && supabase functions serve
 
 ## Key Conventions
 
-- Path alias `@/` maps to `web/src/` (configured in vite.config.ts)
-- All UI components use Tailwind CSS with a custom purple (`primary-*`) and amber (`accent-*`) color palette defined in `tailwind.config.js`
-- Reusable UI primitives live in `web/src/components/ui/` (Radix-based)
-- Bilingual support: all user-facing strings go through `web/src/lib/i18n.ts`; language state is in `LanguageContext`
-- Edge Functions all follow the same pattern: CORS preflight handler, Supabase client init with service role key, auth token verification, then business logic
+- Path alias `@/` maps to `web/src/` (configured in vite.config.ts and tsconfig.json)
+- Tailwind CSS with custom purple (`primary-*`) and amber (`accent-*`) color palette; custom component classes (`btn-primary`, `btn-accent`, `card-glass`, `card-dark`, etc.) defined in `web/src/index.css`
+- UI primitives in `web/src/components/ui/` follow shadcn/ui pattern: `cva` for variants, `cn()` for class merging, `forwardRef`
+- Bilingual support: all user-facing strings go through `web/src/lib/i18n.ts` (single file with both `zh` and `en` objects); accessed via `t('dot.path.key')` from `useLanguage()` hook. New strings must be added to BOTH language objects
+- Card names use separate `nameZh`/`nameEn` fields in `web/src/lib/cards-data.ts` (not the i18n system)
+- Edge Functions all follow the same pattern: CORS preflight handler → Supabase client init with service role key → auth token verification → business logic. Each function independently defines its own CORS headers and client init (no shared utility)
 - Edge Functions are deployed with `--no-verify-jwt` (auth is handled manually inside each function)
-- Tests use Vitest + Testing Library + jsdom; setup file at `web/src/test/setup.ts`
+- Database types are manually defined in `web/src/lib/supabase.ts` (not auto-generated via `supabase gen types`)
+- Tests use Vitest (globals: true) + Testing Library + jsdom; setup file at `web/src/test/setup.ts`
+- Toast notifications use `sonner` (not Radix toast)
+- Animations use `framer-motion`; custom Tailwind animations (`float`, `glow`, `shimmer`) in tailwind.config.js
+
+## Context Provider Hierarchy
+
+`BrowserRouter` > `LanguageProvider` > `AuthProvider` > `App` + `Toaster` (in `web/src/main.tsx`)
 
 ## Core Data Flow
 
-1. **Divination**: User asks question → draws 3 star cards (from 20 stars defined in `web/src/lib/cards-data.ts`) → `divination-draw` function fetches prompt template from `prompts` table, builds context, calls DeepSeek API → saves result to `divinations` table, deducts credits
+1. **Divination** (三维一体 / Three-Layer Narrative): User asks question → draws 3 cards from a three-layer system defined in `web/src/lib/cards-data.ts`:
+   - Main star (主星, core personality/who) — 39 cards
+   - Support star (辅星/化曜, trends/how) — 19 cards
+   - Life stage (十二宫, timing/when) — 12 cards
+   → `divination-draw` function fetches prompt template from `prompts` table, builds context with RAG knowledge retrieval, calls DeepSeek API → saves result to `divinations` table, deducts 10 credits
 2. **Daily Fortune**: `daily-almanac` function computes Gan-Zhi calendar data via Julian Day Number algorithm → calls DeepSeek to generate bilingual daily advice → caches in `almanac_cache` table
-3. **Admin**: Protected by `is_admin()` DB function; manages knowledge base (RAG corpus), prompt templates, AI configs, example cases, daily fortune content, users
+3. **Daily Blessing**: Random bilingual blessing displayed on homepage, fetched from `blessings` table (admin-configurable), managed by `useDailyBlessing` hook
+4. **Referral**: Invite code system — users get unique 8-char codes, invitees earn both parties 10 credits. Cookie-based tracking, handled by `referral` edge function and `useReferral` hook
+5. **Admin**: Dual-gated access — DB-level `is_admin()` function + client-side `profile.role === 'admin'` check; manages knowledge base (RAG corpus), prompt templates, AI configs, example cases, daily fortune content, users
 
 ## Supabase Project
 
 - Project ref: `mpcrbdljwxnpqlddhdbn`
-- Edge Functions (7): `admin-auth`, `daily-almanac`, `divination-draw`, `divination-history`, `examples`, `payment-checkout`, `payment-webhook`
+- Edge Functions (8): `admin-auth`, `daily-almanac`, `divination-draw`, `divination-history`, `examples`, `payment-checkout`, `payment-webhook`, `referral`
 - All tables use Row Level Security (RLS)
+- 11 tables: `profiles`, `divinations`, `referrals`, `daily_fortunes`, `examples`, `payment_logs`, `knowledge_base`, `prompts`, `ai_configs`, `blessings`, `almanac_cache`
+- Key DB functions: `is_admin()`, `handle_new_user()` (trigger), `generate_invite_code()`, `complete_referral()`
+
+## Environment Variables
+
+**Frontend** (`web/.env`, `VITE_` prefix):
+- `VITE_SUPABASE_URL` — Supabase project URL
+- `VITE_SUPABASE_ANON_KEY` — Supabase anonymous/public key
+
+**Edge Functions** (set via `supabase secrets set`):
+- `DEEPSEEK_API_KEY`, `ADMIN_PASSWORD`, `PADDLE_CLIENT_TOKEN`, `PADDLE_WEBHOOK_SECRET`
+- `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are auto-provided by Supabase runtime
