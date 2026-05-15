@@ -46,6 +46,23 @@ cd web && npx vitest run -t "renders login form"
 cd server/supabase && supabase start && supabase functions serve
 ```
 
+## Routes
+
+| Path | Component | Notes |
+|------|-----------|-------|
+| `/` | `HomePage` | Hero, daily blessing, example cases |
+| `/auth` | `AuthPage` | Email login/register + Google OAuth; OTP verification step |
+| `/divination` | `DivinationPage` | Card draw + AI reading (costs 10 credits) |
+| `/history` | `DivinationHistory` | Past readings list |
+| `/daily-fortune` | `DailyFortune` | Gan-Zhi almanac + AI daily advice |
+| `/profile` | `ProfilePage` | Credits, settings, referral stats |
+| `/recharge` | `RechargePage` | Paddle.js payment flow |
+| `/admin` | `AdminPage` | Admin-only; dual-gated |
+
+## `useAuth()` API
+
+`AuthContext` (`web/src/contexts/AuthContext.tsx`) exposes: `user`, `session`, `profile`, `loading`, `isAdmin`, `signUp`, `signIn`, `signInWithOAuth`, `signOut`, `verifyOtp`, `resendOtp`, `updateProfile`, `refreshProfile`, `deductCredits`, `addCredits`. On new profile creation it automatically binds any pending referral cookie.
+
 ## Key Conventions
 
 - Path alias `@/` maps to `web/src/` (configured in vite.config.ts and tsconfig.json)
@@ -93,3 +110,9 @@ cd server/supabase && supabase start && supabase functions serve
 **Edge Functions** (set via `supabase secrets set`):
 - `DEEPSEEK_API_KEY`, `ADMIN_PASSWORD`, `PADDLE_CLIENT_TOKEN`, `PADDLE_WEBHOOK_SECRET`
 - `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are auto-provided by Supabase runtime
+
+## Known Gotchas
+
+- **`deploy.sh --all` is incomplete**: The function list in `deploy.sh` hardcodes 6 functions and is missing `daily-almanac` and `referral`. Deploy those two manually: `supabase functions deploy daily-almanac --no-verify-jwt` and `supabase functions deploy referral --no-verify-jwt`.
+- **`config.toml` missing `referral` entry**: `server/supabase/config.toml` doesn't declare `[functions.referral]` with `verify_jwt = false`, so `supabase functions serve` will JWT-verify that function in local dev. Add the entry if testing referral locally.
+- **Database types are manual**: `web/src/lib/supabase.ts` defines `Database` types by hand. After schema changes, update this file manually — do not run `supabase gen types` and overwrite it.

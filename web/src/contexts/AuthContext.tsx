@@ -12,6 +12,8 @@ interface Profile {
   language: 'zh' | 'en'
   role: 'user' | 'admin'
   daily_fortune_claimed_at: string | null
+  invite_code: string | null
+  invited_by: string | null
   created_at: string
 }
 
@@ -81,14 +83,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return null
       }
 
-      // Bind referral if ref cookie exists
-      const refCode = getRefCookie()
-      if (refCode) {
-        supabase.functions.invoke('referral', {
-          body: { action: 'completeReferral', invite_code: refCode },
-        }).then(() => clearRefCookie()).catch(() => {})
-      }
-
       return data as Profile
     } catch (error) {
       console.error('Error creating profile:', error)
@@ -123,6 +117,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         if (currentFetchId === profileFetchId) {
           setProfile(userProfile)
+
+          // Bind referral for first-time users: trigger creates the profile at signUp
+          // time so createProfile is bypassed; we handle binding here on first session.
+          if (userProfile && !userProfile.invited_by) {
+            const refCode = getRefCookie()
+            if (refCode) {
+              supabase.functions.invoke('referral', {
+                body: { action: 'completeReferral', invite_code: refCode },
+              }).then(() => clearRefCookie()).catch(() => {})
+            }
+          }
         }
       } else {
         setProfile(null)
@@ -170,7 +175,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       if (data.user && data.session) {
         // Email confirmation is disabled - user is auto-logged in
-        await createProfile(data.user)
         toast.success('Registration successful!')
       }
       return { needsVerification: false }
@@ -194,7 +198,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       if (data.user && data.session) {
-        await createProfile(data.user)
         toast.success('邮箱验证成功！')
       }
     } catch (error: any) {
