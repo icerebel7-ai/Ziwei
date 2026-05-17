@@ -36,7 +36,7 @@ export default function ShareModal({ open, onOpenChange }: ShareModalProps) {
       toast.success(t('referral.copied'))
       setTimeout(() => setCopied(false), 2000)
     } catch {
-      toast.error('Failed to copy')
+      toast.error(t('toast.copyFailed'))
     }
   }
 

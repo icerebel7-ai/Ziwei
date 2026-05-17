@@ -34,7 +34,7 @@ export default function KnowledgeTab() {
 
   const handleAdd = async () => {
     if (!newItem.title || !newItem.content) {
-      toast.error('Please fill all fields')
+      toast.error(t('toast.fillAllFields'))
       return
     }
     try {
@@ -43,11 +43,11 @@ export default function KnowledgeTab() {
         content: newItem.content,
       })
       if (error) throw error
-      toast.success('Added')
+      toast.success(t('toast.added'))
       setNewItem({ title: '', content: '' })
       loadData()
     } catch {
-      toast.error('Failed to add')
+      toast.error(t('toast.addFailed'))
     }
   }
 
@@ -59,11 +59,11 @@ export default function KnowledgeTab() {
         .update({ title: editing.title, content: editing.content })
         .eq('id', editing.id)
       if (error) throw error
-      toast.success('Updated')
+      toast.success(t('toast.updated'))
       setEditing(null)
       loadData()
     } catch {
-      toast.error('Failed to update')
+      toast.error(t('toast.updateFailed'))
     }
   }
 
@@ -72,10 +72,10 @@ export default function KnowledgeTab() {
     try {
       const { error } = await supabase.from('knowledge_base').delete().eq('id', id)
       if (error) throw error
-      toast.success('Deleted')
+      toast.success(t('toast.deleted'))
       loadData()
     } catch {
-      toast.error('Failed to delete')
+      toast.error(t('toast.deleteFailed'))
     }
   }
 

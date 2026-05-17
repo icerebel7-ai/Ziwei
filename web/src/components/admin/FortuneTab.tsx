@@ -15,7 +15,7 @@ interface Blessing {
 }
 
 export default function FortuneTab() {
-  const { language } = useLanguage()
+  const { language, t } = useLanguage()
   const [fortuneEnabled, setFortuneEnabled] = useState('true')
   const [blessings, setBlessings] = useState<Blessing[]>([])
   const [showAdd, setShowAdd] = useState(false)
@@ -71,18 +71,18 @@ export default function FortuneTab() {
     const zh = newZh.trim()
     const en = newEn.trim()
     if (!zh || !en) {
-      toast.error(language === 'zh' ? '请填写中英文寄语' : 'Please fill both fields')
+      toast.error(t('toast.fillBothFields'))
       return
     }
     const { error } = await supabase.from('blessings').insert({ content_zh: zh, content_en: en })
     if (error) {
-      toast.error(language === 'zh' ? '添加失败' : 'Failed to add')
+      toast.error(t('toast.addFailed'))
       return
     }
     setNewZh('')
     setNewEn('')
     setShowAdd(false)
-    toast.success(language === 'zh' ? '添加成功' : 'Added')
+    toast.success(t('toast.added'))
     loadData()
   }
 
@@ -97,7 +97,7 @@ export default function FortuneTab() {
     const zh = editZh.trim()
     const en = editEn.trim()
     if (!zh || !en) {
-      toast.error(language === 'zh' ? '请填写中英文寄语' : 'Please fill both fields')
+      toast.error(t('toast.fillBothFields'))
       return
     }
     const { error } = await supabase
@@ -105,11 +105,11 @@ export default function FortuneTab() {
       .update({ content_zh: zh, content_en: en, updated_at: new Date().toISOString() })
       .eq('id', editingId)
     if (error) {
-      toast.error(language === 'zh' ? '保存失败' : 'Failed to save')
+      toast.error(t('toast.saveFailed'))
       return
     }
     setEditingId(null)
-    toast.success(language === 'zh' ? '已保存' : 'Saved')
+    toast.success(t('toast.updated'))
     loadData()
   }
 
@@ -124,10 +124,10 @@ export default function FortuneTab() {
   const deleteBlessing = async (id: string) => {
     const { error } = await supabase.from('blessings').delete().eq('id', id)
     if (error) {
-      toast.error(language === 'zh' ? '删除失败' : 'Failed to delete')
+      toast.error(t('toast.deleteFailed'))
       return
     }
-    toast.success(language === 'zh' ? '已删除' : 'Deleted')
+    toast.success(t('toast.deleted'))
     loadData()
   }
 

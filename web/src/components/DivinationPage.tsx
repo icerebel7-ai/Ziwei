@@ -97,10 +97,10 @@ export default function DivinationPage() {
       })
 
       setState('result')
-      toast.success(language === 'zh' ? '占卜完成' : 'Divination complete')
+      toast.success(t('toast.divinationComplete'))
     } catch (error) {
       console.error('Divination error:', error)
-      toast.error(language === 'zh' ? '解读失败，请重试' : 'Interpretation failed, please try again')
+      toast.error(t('toast.divinationFailed'))
       setState('input')
     }
   }

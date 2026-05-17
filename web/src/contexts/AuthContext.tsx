@@ -3,6 +3,7 @@ import { User, Session } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
 import { toast } from 'sonner'
 import { getRefCookie, clearRefCookie } from '@/lib/referral'
+import { useLanguage } from '@/contexts/LanguageContext'
 
 interface Profile {
   id: string
@@ -43,6 +44,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [profile, setProfile] = useState<Profile | null>(null)
   const [loading, setLoading] = useState(true)
+  const { t } = useLanguage()
 
   const fetchProfile = async (userId: string): Promise<Profile | null> => {
     try {
@@ -169,13 +171,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       if (data.user && !data.session) {
         // Email confirmation is enabled - user needs to verify OTP
-        toast.success('验证码已发送至您的邮箱，请查收。')
+        toast.success(t('toast.otpSent'))
         return { needsVerification: true }
       }
 
       if (data.user && data.session) {
         // Email confirmation is disabled - user is auto-logged in
-        toast.success('Registration successful!')
+        toast.success(t('toast.registrationSuccess'))
       }
       return { needsVerification: false }
     } catch (error: any) {
@@ -198,7 +200,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       if (data.user && data.session) {
-        toast.success('邮箱验证成功！')
+        toast.success(t('toast.verifySuccess'))
       }
     } catch (error: any) {
       console.error('Verify OTP error:', error)
@@ -218,7 +220,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         throw error
       }
 
-      toast.success('验证码已重新发送，请查收邮箱。')
+      toast.success(t('toast.otpResent'))
     } catch (error: any) {
       console.error('Resend OTP error:', error)
       throw error
@@ -237,10 +239,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         throw error
       }
 
-      toast.success('Login successful!')
+      toast.success(t('toast.loginSuccess'))
     } catch (error: any) {
       if (error?.message?.includes('Failed to fetch') || error?.message?.includes('fetch')) {
-        toast.error('网络连接失败，请检查 Supabase 配置或网络连接')
+        toast.error(t('toast.networkError'))
       }
       console.error('Sign in error:', error)
       throw error
@@ -262,7 +264,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     } catch (error: any) {
       if (error?.message?.includes('Failed to fetch') || error?.message?.includes('fetch')) {
-        toast.error('网络连接失败，请检查 Supabase 配置或网络连接')
+        toast.error(t('toast.networkError'))
       }
       console.error('OAuth sign in error:', error)
       throw error
@@ -283,7 +285,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })
     localStorage.removeItem('language')
 
-    toast.success('Logged out successfully')
+    toast.success(t('toast.logoutSuccess'))
 
     try {
       await supabase.auth.signOut()
@@ -303,7 +305,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         throw error
       }
 
-      toast.success('Password reset email sent!')
+      toast.success(t('toast.resetPasswordSent'))
     } catch (error) {
       console.error('Reset password error:', error)
       throw error
@@ -325,7 +327,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       await refreshProfile()
-      toast.success('Profile updated!')
+      toast.success(t('toast.profileUpdated'))
     } catch (error) {
       console.error('Update profile error:', error)
       throw error
@@ -334,7 +336,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const deductCredits = async (amount: number): Promise<boolean> => {
     if (!profile || profile.credits < amount) {
-      toast.error('Insufficient credits')
+      toast.error(t('toast.insufficientCredits'))
       return false
     }
 
@@ -372,7 +374,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       setProfile({ ...profile, credits: profile.credits + amount })
-      toast.success(`+${amount} credits added!`)
+      toast.success(`+${amount} ${t('toast.creditsAdded')}`)
     } catch (error) {
       console.error('Add credits error:', error)
       throw error

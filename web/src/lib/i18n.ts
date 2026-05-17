@@ -318,6 +318,48 @@ export interface Translations {
     perReferralReward: string
     friendJoined: string
   }
+
+  // Toast messages
+  toast: {
+    otpSent: string
+    registrationSuccess: string
+    verifySuccess: string
+    otpResent: string
+    loginSuccess: string
+    networkError: string
+    logoutSuccess: string
+    resetPasswordSent: string
+    profileUpdated: string
+    insufficientCredits: string
+    creditsAdded: string
+    divinationComplete: string
+    divinationFailed: string
+    paymentSuccess: string
+    paymentNotReady: string
+    paymentFailed: string
+    copyFailed: string
+    noBlessings: string
+    blessingDrawn: string
+    blessingFailed: string
+    fillAllFields: string
+    added: string
+    addFailed: string
+    updated: string
+    updateFailed: string
+    deleted: string
+    deleteFailed: string
+    configSaved: string
+    configSaveFailed: string
+    loadFailed: string
+    invalidAmount: string
+    creditsAdjusted: string
+    creditsAdjustFailed: string
+    roleUpdated: string
+    roleUpdateFailed: string
+    saveFailed: string
+    reorderFailed: string
+    fillBothFields: string
+  }
 }
 
 const zh: Translations = {
@@ -622,6 +664,47 @@ const zh: Translations = {
     perReferralReward: '每次邀请奖励10积分',
     friendJoined: '你的好友加入了 WhatsFate！+10积分已到账',
   },
+
+  toast: {
+    otpSent: '验证码已发送至您的邮箱，请查收',
+    registrationSuccess: '注册成功！',
+    verifySuccess: '邮箱验证成功！',
+    otpResent: '验证码已重新发送，请查收邮箱',
+    loginSuccess: '登录成功',
+    networkError: '网络连接失败，请检查网络连接',
+    logoutSuccess: '已退出登录',
+    resetPasswordSent: '重置密码邮件已发送！',
+    profileUpdated: '个人信息已更新！',
+    insufficientCredits: '积分不足',
+    creditsAdded: '积分已到账！',
+    divinationComplete: '占卜完成',
+    divinationFailed: '解读失败，请重试',
+    paymentSuccess: '支付成功！积分已到账，请刷新页面查看。',
+    paymentNotReady: '支付系统未就绪',
+    paymentFailed: '支付失败，请重试',
+    copyFailed: '复制失败',
+    noBlessings: '暂无可用寄语',
+    blessingDrawn: '寄语已抽取！',
+    blessingFailed: '抽取失败，请重试',
+    fillAllFields: '请填写所有字段',
+    added: '添加成功',
+    addFailed: '添加失败',
+    updated: '更新成功',
+    updateFailed: '更新失败',
+    deleted: '删除成功',
+    deleteFailed: '删除失败',
+    configSaved: '配置已保存',
+    configSaveFailed: '保存配置失败',
+    loadFailed: '加载失败',
+    invalidAmount: '金额无效',
+    creditsAdjusted: '积分已调整',
+    creditsAdjustFailed: '积分调整失败',
+    roleUpdated: '角色已更新',
+    roleUpdateFailed: '角色更新失败',
+    saveFailed: '保存失败',
+    reorderFailed: '排序失败',
+    fillBothFields: '请填写中英文寄语',
+  },
 }
 
 const en: Translations = {
@@ -925,6 +1008,47 @@ const en: Translations = {
     inviteFriend: 'Invite Friends',
     perReferralReward: '10 credits per referral',
     friendJoined: 'Your friend joined WhatsFate! +10 credits added',
+  },
+
+  toast: {
+    otpSent: 'Verification code sent to your email',
+    registrationSuccess: 'Registration successful!',
+    verifySuccess: 'Email verified successfully!',
+    otpResent: 'Verification code resent, please check your email',
+    loginSuccess: 'Login successful',
+    networkError: 'Network connection failed, please check your connection',
+    logoutSuccess: 'Logged out successfully',
+    resetPasswordSent: 'Password reset email sent!',
+    profileUpdated: 'Profile updated!',
+    insufficientCredits: 'Insufficient credits',
+    creditsAdded: 'Credits added!',
+    divinationComplete: 'Divination complete',
+    divinationFailed: 'Interpretation failed, please try again',
+    paymentSuccess: 'Payment successful! Credits added. Please refresh.',
+    paymentNotReady: 'Payment system not ready',
+    paymentFailed: 'Payment failed, please try again',
+    copyFailed: 'Failed to copy',
+    noBlessings: 'No blessings available',
+    blessingDrawn: 'Blessing drawn!',
+    blessingFailed: 'Failed, please try again',
+    fillAllFields: 'Please fill all fields',
+    added: 'Added',
+    addFailed: 'Failed to add',
+    updated: 'Updated',
+    updateFailed: 'Failed to update',
+    deleted: 'Deleted',
+    deleteFailed: 'Failed to delete',
+    configSaved: 'Config saved',
+    configSaveFailed: 'Failed to save config',
+    loadFailed: 'Failed to load',
+    invalidAmount: 'Invalid amount',
+    creditsAdjusted: 'Credits adjusted',
+    creditsAdjustFailed: 'Failed to adjust credits',
+    roleUpdated: 'Role updated',
+    roleUpdateFailed: 'Failed to update role',
+    saveFailed: 'Failed to save',
+    reorderFailed: 'Failed to reorder',
+    fillBothFields: 'Please fill both fields',
   },
 }
 

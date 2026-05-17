@@ -4,7 +4,6 @@ import { useLanguage } from '@/contexts/LanguageContext'
 import { Button } from '@/components/ui/button'
 import ShareModal from '@/components/ShareModal'
 import {
-  Sparkles,
   User,
   CreditCard,
   Settings,
@@ -33,10 +32,7 @@ export default function Header() {
         <div className="flex h-16 items-center justify-between">
           {/* Logo */}
           <Link to="/" className="flex items-center gap-2">
-            <div className="relative">
-              <Sparkles className="h-8 w-8 text-yellow-400" />
-              <span className="absolute -top-1 -right-1 text-xs">✨</span>
-            </div>
+            <img src="/logo.png" alt="Logo" className="h-9 w-9 rounded-full" />
             <div className="flex flex-col">
               <span className="text-lg font-bold text-white">
                 {t('brandName')}

@@ -15,7 +15,7 @@ interface UseDailyBlessingReturn {
 
 export function useDailyBlessing(): UseDailyBlessingReturn {
   const { user } = useAuth()
-  const { language } = useLanguage()
+  const { language, t } = useLanguage()
   const navigate = useNavigate()
 
   const [blessingBilingual, setBlessingBilingual] = useState<{ zh: string; en: string } | null>(null)
@@ -94,7 +94,7 @@ export function useDailyBlessing(): UseDailyBlessingReturn {
         .eq('is_active', true)
 
       if (!allBlessings || allBlessings.length === 0) {
-        toast.error(language === 'zh' ? '暂无可用寄语' : 'No blessings available')
+        toast.error(t('toast.noBlessings'))
         return
       }
 
@@ -109,10 +109,10 @@ export function useDailyBlessing(): UseDailyBlessingReturn {
 
       setBlessingBilingual({ zh: picked.content_zh, en: picked.content_en })
       setHasDrawnToday(true)
-      toast.success(language === 'zh' ? '寄语已抽取！' : 'Blessing drawn!')
+      toast.success(t('toast.blessingDrawn'))
     } catch (error) {
       console.error('Error drawing blessing:', error)
-      toast.error(language === 'zh' ? '抽取失败，请重试' : 'Failed, please try again')
+      toast.error(t('toast.blessingFailed'))
     } finally {
       setIsDrawing(false)
     }

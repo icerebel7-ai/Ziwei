@@ -42,7 +42,7 @@ export default function CasesTab() {
         .select('*')
         .order('created_at', { ascending: false })
       if (fallbackError) {
-        toast.error('Failed to load cases')
+        toast.error(t('toast.loadFailed'))
         return
       }
       setExamples((fallbackData || []).map((item, i) => ({ ...item, display_order: item.display_order ?? i })))
@@ -69,7 +69,7 @@ export default function CasesTab() {
 
   const handleSave = async () => {
     if (!form.question || !form.interpretation_summary) {
-      toast.error('Please fill required fields')
+      toast.error(t('toast.fillAllFields'))
       return
     }
 
@@ -86,7 +86,7 @@ export default function CasesTab() {
           })
           .eq('id', editingItem.id)
         if (error) throw error
-        toast.success('Updated')
+        toast.success(t('toast.updated'))
       } else {
         const maxOrder = examples.length > 0
           ? Math.max(...examples.map((e) => e.display_order ?? 0))
@@ -108,12 +108,12 @@ export default function CasesTab() {
           })
           if (retryError) throw retryError
         }
-        toast.success('Added')
+        toast.success(t('toast.added'))
       }
       setIsDialogOpen(false)
       loadData()
     } catch {
-      toast.error('Failed to save')
+      toast.error(t('toast.saveFailed'))
     }
   }
 
@@ -122,10 +122,10 @@ export default function CasesTab() {
     try {
       const { error } = await supabase.from('examples').delete().eq('id', id)
       if (error) throw error
-      toast.success('Deleted')
+      toast.success(t('toast.deleted'))
       loadData()
     } catch {
-      toast.error('Failed to delete')
+      toast.error(t('toast.deleteFailed'))
     }
   }
 
@@ -140,7 +140,7 @@ export default function CasesTab() {
       ])
       loadData()
     } catch {
-      toast.error('Failed to reorder')
+      toast.error(t('toast.reorderFailed'))
     }
   }
 
@@ -155,7 +155,7 @@ export default function CasesTab() {
       ])
       loadData()
     } catch {
-      toast.error('Failed to reorder')
+      toast.error(t('toast.reorderFailed'))
     }
   }
 

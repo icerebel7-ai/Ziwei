@@ -14,7 +14,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
         <AuthProvider>
           <App />
           <Toaster 
-            position="top-center"
+            position="bottom-center"
             toastOptions={{
               style: {
                 background: 'rgba(15, 15, 15, 0.95)',

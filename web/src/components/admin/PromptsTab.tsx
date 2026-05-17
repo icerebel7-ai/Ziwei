@@ -57,7 +57,7 @@ export default function PromptsTab() {
 
   const handleAdd = async () => {
     if (!newPrompt.name || !newPrompt.content) {
-      toast.error('Please fill all fields')
+      toast.error(t('toast.fillAllFields'))
       return
     }
     try {
@@ -68,11 +68,11 @@ export default function PromptsTab() {
         is_active: true,
       })
       if (error) throw error
-      toast.success('Added')
+      toast.success(t('toast.added'))
       setNewPrompt({ name: '', content: '' })
       loadData()
     } catch {
-      toast.error('Failed to add')
+      toast.error(t('toast.addFailed'))
     }
   }
 
@@ -84,11 +84,11 @@ export default function PromptsTab() {
         .update({ name: editing.name, content: editing.content, is_active: editing.is_active })
         .eq('id', editing.id)
       if (error) throw error
-      toast.success('Updated')
+      toast.success(t('toast.updated'))
       setEditing(null)
       loadData()
     } catch {
-      toast.error('Failed to update')
+      toast.error(t('toast.updateFailed'))
     }
   }
 
@@ -97,10 +97,10 @@ export default function PromptsTab() {
     try {
       const { error } = await supabase.from('prompts').delete().eq('id', id)
       if (error) throw error
-      toast.success('Deleted')
+      toast.success(t('toast.deleted'))
       loadData()
     } catch {
-      toast.error('Failed to delete')
+      toast.error(t('toast.deleteFailed'))
     }
   }
 
@@ -112,9 +112,9 @@ export default function PromptsTab() {
           .upsert({ key, value }, { onConflict: 'key' })
         if (error) throw error
       }
-      toast.success('Config saved')
+      toast.success(t('toast.configSaved'))
     } catch {
-      toast.error('Failed to save config')
+      toast.error(t('toast.configSaveFailed'))
     }
   }
 

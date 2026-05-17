@@ -49,7 +49,7 @@ export default function UsersTab() {
 
     const { data, count, error } = await query
     if (error) {
-      toast.error('Failed to load users')
+      toast.error(t('toast.loadFailed'))
       return
     }
     setUsers(data || [])
@@ -60,7 +60,7 @@ export default function UsersTab() {
     if (!selectedUser || !creditAdjustment) return
     const adjustment = parseInt(creditAdjustment)
     if (isNaN(adjustment)) {
-      toast.error('Invalid amount')
+      toast.error(t('toast.invalidAmount'))
       return
     }
 
@@ -71,12 +71,12 @@ export default function UsersTab() {
         .update({ credits: newCredits })
         .eq('id', selectedUser.id)
       if (error) throw error
-      toast.success(`Credits: ${selectedUser.credits} → ${newCredits}`)
+      toast.success(`${t('toast.creditsAdjusted')}: ${selectedUser.credits} → ${newCredits}`)
       setSelectedUser(null)
       setCreditAdjustment('')
       loadUsers()
     } catch {
-      toast.error('Failed to adjust credits')
+      toast.error(t('toast.creditsAdjustFailed'))
     }
   }
 
@@ -89,10 +89,10 @@ export default function UsersTab() {
         .update({ role: newRole })
         .eq('id', user.id)
       if (error) throw error
-      toast.success(`Role updated to ${newRole}`)
+      toast.success(`${t('toast.roleUpdated')}: ${newRole}`)
       loadUsers()
     } catch {
-      toast.error('Failed to update role')
+      toast.error(t('toast.roleUpdateFailed'))
     }
   }
 

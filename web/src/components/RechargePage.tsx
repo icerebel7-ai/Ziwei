@@ -53,9 +53,7 @@ export default function RechargePage() {
 
     // Handle success
     if (success) {
-      toast.success(
-        language === 'zh' ? '支付成功！' : 'Payment successful!'
-      )
+      toast.success(t('toast.paymentSuccess'))
       navigate('/recharge', { replace: true })
     }
   }, [user, success])
@@ -93,7 +91,7 @@ export default function RechargePage() {
 
   const handleCheckout = async (pkg: typeof RECHARGE_PACKAGES[0]) => {
     if (!user || !window.Paddle) {
-      toast.error('Payment system not ready')
+      toast.error(t('toast.paymentNotReady'))
       return
     }
 
@@ -125,9 +123,7 @@ export default function RechargePage() {
       })
     } catch (error) {
       console.error('Checkout error:', error)
-      toast.error(
-        language === 'zh' ? '支付发起失败' : 'Failed to initiate payment'
-      )
+      toast.error(t('toast.paymentFailed'))
     } finally {
       setLoading(false)
     }
