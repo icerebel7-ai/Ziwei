@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useState, useEffect, useRef } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { useAuth } from '@/contexts/AuthContext'
 import { useLanguage } from '@/contexts/LanguageContext'
@@ -13,7 +13,10 @@ import { RECHARGE_PACKAGES } from '@/lib/utils'
 declare global {
   interface Window {
     Paddle?: {
-      Initialize: (config: { token: string; environment?: string }) => void
+      Environment: {
+        set: (env: 'sandbox' | 'production') => void
+      }
+      Initialize: (config: { token: string; eventCallback?: (event: PaddleEvent) => void }) => void
       Checkout: {
         open: (config: {
           transactionId: string
@@ -21,7 +24,7 @@ declare global {
             displayMode: string
             theme: string
             locale: string
-            successUrl: string
+            successUrl?: string
           }
         }) => void
       }
@@ -29,15 +32,27 @@ declare global {
   }
 }
 
+interface PaddleEvent {
+  name: string
+  data?: {
+    transaction_id?: string
+    status?: string
+  }
+}
+
 export default function RechargePage() {
-  const [searchParams] = useSearchParams()
   const navigate = useNavigate()
-  const { user, profile, refreshProfile } = useAuth()
+  const { user, profile, refreshProfile, isAdmin } = useAuth()
   const { language, t } = useLanguage()
 
   const [loading, setLoading] = useState(false)
   const [paddleLoaded, setPaddleLoaded] = useState(false)
-  const success = searchParams.get('success') === 'true'
+  const [optimisticCredits, setOptimisticCredits] = useState<number | null>(null)
+  const pendingPkgRef = useRef<typeof RECHARGE_PACKAGES[0] | null>(null)
+  const [sandboxMode, setSandboxMode] = useState(() => {
+    const stored = localStorage.getItem('paddle_sandbox')
+    return stored !== null ? stored === 'true' : !import.meta.env.PROD
+  })
 
   useEffect(() => {
     if (!user) {
@@ -50,35 +65,63 @@ export default function RechargePage() {
 
     // Refresh profile to get latest credits
     refreshProfile()
-
-    // Handle success
-    if (success) {
-      toast.success(t('toast.paymentSuccess'))
-      navigate('/recharge', { replace: true })
-    }
-  }, [user, success])
+  }, [user])
 
   const loadPaddle = async () => {
     try {
-      // Get Paddle client token from backend
       const { data, error } = await supabase.functions.invoke('payment-checkout', {
-        body: { action: 'getToken' },
+        body: { action: 'getToken', sandbox: sandboxMode },
       })
 
       if (error || !data?.clientToken) {
-        console.error('Failed to get Paddle token:', error)
+        console.error('Failed to get Paddle token:', error, data)
+        toast.error('Payment system initialization failed')
         return
       }
 
-      // Load Paddle.js script
+      // If Paddle is already initialized
+      if (window.Paddle) {
+        setPaddleLoaded(true)
+        return
+      }
+
+      // Remove any stale script tag from previous load
+      const existingScript = document.querySelector('script[src*="paddle.com"]')
+      if (existingScript) {
+        existingScript.remove()
+      }
+
       const script = document.createElement('script')
       script.src = 'https://cdn.paddle.com/paddle/v2/paddle.js'
       script.async = true
+      script.onerror = () => {
+        console.error('Failed to load Paddle.js script')
+        toast.error('Payment script failed to load')
+      }
       script.onload = () => {
         if (window.Paddle) {
+          if (sandboxMode) {
+            window.Paddle.Environment.set('sandbox')
+          }
           window.Paddle.Initialize({
             token: data.clientToken,
-            environment: import.meta.env.PROD ? 'production' : 'sandbox',
+            eventCallback: (event: PaddleEvent) => {
+              if (event.name === 'checkout.completed') {
+                toast.success(t('toast.paymentSuccess'))
+                const pkg = pendingPkgRef.current
+                if (pkg) {
+                  setOptimisticCredits((profile?.credits || 0) + pkg.credits + pkg.bonus)
+                  pendingPkgRef.current = null
+                }
+                setTimeout(() => {
+                  refreshProfile()
+                  setOptimisticCredits(null)
+                }, 5000)
+              } else if (event.name === 'checkout.closed') {
+                setLoading(false)
+                pendingPkgRef.current = null
+              }
+            },
           })
           setPaddleLoaded(true)
         }
@@ -86,6 +129,7 @@ export default function RechargePage() {
       document.body.appendChild(script)
     } catch (error) {
       console.error('Error loading Paddle:', error)
+      toast.error('Payment system error')
     }
   }
 
@@ -96,6 +140,7 @@ export default function RechargePage() {
     }
 
     setLoading(true)
+    pendingPkgRef.current = pkg
 
     try {
       // Create checkout session
@@ -104,6 +149,7 @@ export default function RechargePage() {
           action: 'createCheckout',
           packageId: pkg.id,
           userId: user.id,
+          sandbox: sandboxMode,
         },
       })
 
@@ -118,7 +164,6 @@ export default function RechargePage() {
           displayMode: 'overlay',
           theme: 'dark',
           locale: language === 'zh' ? 'zh-Hans' : 'en',
-          successUrl: `${window.location.origin}/recharge?success=true`,
         },
       })
     } catch (error) {
@@ -149,7 +194,7 @@ export default function RechargePage() {
           <div className="ml-auto flex items-center gap-2 px-3 py-1 rounded-full bg-yellow-400/20 border border-yellow-400/30">
             <CreditCard className="h-4 w-4 text-yellow-400" />
             <span className="text-sm font-medium text-yellow-400">
-              {profile?.credits || 0}
+              {optimisticCredits ?? profile?.credits ?? 0}
             </span>
           </div>
         </div>
@@ -195,17 +240,14 @@ export default function RechargePage() {
                     }`}>
                       ${pkg.price}
                     </span>
-                    <span className="text-gray-500 text-sm">
-                      {t('recharge.perMonth')}
-                    </span>
                   </div>
 
                   <div className={`text-3xl font-bold mb-2 ${
                     pkg.popular ? 'text-gray-900' : 'text-white'
                   }`}>
-                    {pkg.credits}
+                    {pkg.credits / 10}
                     <span className="text-sm font-normal ml-1">
-                      {t('recharge.credits')}
+                      {language === 'zh' ? '次占卜' : 'readings'}
                     </span>
                   </div>
 
@@ -286,6 +328,41 @@ export default function RechargePage() {
             ? '支付问题？请联系 support@ziwei-divination.com'
             : 'Payment issues? Contact support@ziwei-divination.com'}
         </p>
+
+        {/* Admin: Environment Toggle */}
+        {isAdmin && (
+          <div className="mt-6 flex items-center justify-center gap-3 px-4 py-2.5 rounded-full bg-gray-900/80 border border-gray-700/50 max-w-fit mx-auto">
+            <span className={`text-xs font-medium transition-colors ${
+              !sandboxMode ? 'text-green-400' : 'text-gray-500'
+            }`}>
+              Production
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                const next = !sandboxMode
+                setSandboxMode(next)
+                localStorage.setItem('paddle_sandbox', String(next))
+                setPaddleLoaded(false)
+                window.location.reload()
+              }}
+              className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${
+                sandboxMode ? 'bg-yellow-500' : 'bg-green-500'
+              }`}
+            >
+              <span
+                className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow transition-transform ${
+                  sandboxMode ? 'translate-x-[18px]' : 'translate-x-[3px]'
+                }`}
+              />
+            </button>
+            <span className={`text-xs font-medium transition-colors ${
+              sandboxMode ? 'text-yellow-400' : 'text-gray-500'
+            }`}>
+              Sandbox
+            </span>
+          </div>
+        )}
       </div>
     </div>
   )
