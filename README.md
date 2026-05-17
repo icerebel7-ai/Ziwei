@@ -7,6 +7,45 @@ A bilingual (Chinese/English) AI-powered divination platform built on Purple Sta
 ![Supabase](https://img.shields.io/badge/supabase-edge_functions-3ecf8e.svg)
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
 
+## Use as Template
+
+This project can be used as a template for building similar AI-powered SaaS platforms.
+
+### Quick Start
+
+```bash
+git clone <this-repo> my-project
+cd my-project
+./scripts/init-project.sh my-project my-project.com
+```
+
+The init script will:
+1. Replace all brand/domain references (`WhatsFate`, `whatsfate.net`, `ziwei-divination`) with your project name
+2. Update `project.config.ts` with your values
+3. Replace Paddle product IDs and Supabase project ref with placeholders
+4. Generate `.env.example` files for frontend and edge functions
+5. Reset git history to a clean initial commit
+6. Print a setup checklist for external services (Supabase, Auth, Payments, AI, Deployment)
+
+### Configuration
+
+All business configuration is centralized in [`project.config.ts`](project.config.ts):
+
+| Section | What it controls |
+|---------|-----------------|
+| `app` | Name, domain, description, default language, support email |
+| `auth` | OAuth providers, email verification |
+| `payment` | Paddle plans (credits, pricing, product IDs) |
+| `credits` | Per-divination cost, referral reward |
+| `ai` | Provider, model, API endpoint, generation parameters |
+| `theme` | Primary/accent color palette names (→ Tailwind) |
+| `supabase` | Project ref, storage bucket |
+| `referral` | Cookie name, cookie duration |
+
+After running the init script, update `project.config.ts` with your actual Paddle product IDs and Supabase project ref.
+
+---
+
 ## Architecture
 
 ```

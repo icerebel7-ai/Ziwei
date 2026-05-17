@@ -2,40 +2,29 @@ import { createContext, useContext, useState, useEffect, ReactNode } from 'react
 import { User, Session } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
 import { toast } from 'sonner'
-import { getRefCookie, clearRefCookie } from '@/lib/referral'
 import { useLanguage } from '@/contexts/LanguageContext'
-import { onAuthError, referralApi } from '@/api'
+import { onAuthError } from '@/api'
+import { authConfig } from '@/lib/auth-config'
+import type { AppProfile } from '@/types/profile'
 
-interface Profile {
-  id: string
-  email: string
-  full_name: string | null
-  credits: number
-  language: 'zh' | 'en'
-  role: 'user' | 'admin'
-  daily_fortune_claimed_at: string | null
-  invite_code: string | null
-  invited_by: string | null
-  created_at: string
-}
+export type { BaseProfile, AppProfile, Profile } from '@/types/profile'
 
 interface AuthContextType {
   user: User | null
   session: Session | null
-  profile: Profile | null
+  profile: AppProfile | null
   loading: boolean
   isAdmin: boolean
   signUp: (email: string, password: string, fullName?: string) => Promise<{ needsVerification: boolean }>
   signIn: (email: string, password: string) => Promise<void>
-  signInWithOAuth: (provider: 'google' | 'apple' | 'facebook') => Promise<void>
+  signInWithOAuth: (provider: string) => Promise<void>
   signOut: () => Promise<void>
   resetPassword: (email: string) => Promise<void>
   verifyOtp: (email: string, token: string) => Promise<void>
   resendOtp: (email: string) => Promise<void>
-  updateProfile: (updates: Partial<Profile>) => Promise<void>
+  updateProfile: (updates: Partial<AppProfile>) => Promise<void>
+  updateProfileLocal: (updates: Partial<AppProfile>) => void
   refreshProfile: () => Promise<void>
-  deductCredits: (amount: number) => Promise<boolean>
-  addCredits: (amount: number) => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
@@ -43,15 +32,15 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined)
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [session, setSession] = useState<Session | null>(null)
-  const [profile, setProfile] = useState<Profile | null>(null)
+  const [profile, setProfile] = useState<AppProfile | null>(null)
   const [loading, setLoading] = useState(true)
   const { t } = useLanguage()
 
-  const fetchProfile = async (userId: string): Promise<Profile | null> => {
+  const fetchProfile = async (userId: string): Promise<AppProfile | null> => {
     try {
       const { data, error } = await supabase
-        .from('profiles')
-        .select('*')
+        .from(authConfig.profileTable)
+        .select(authConfig.profileFields)
         .eq('id', userId)
         .single()
 
@@ -60,17 +49,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return null
       }
 
-      return data as Profile
+      return data as unknown as AppProfile
     } catch (error) {
       console.error('Error fetching profile:', error)
       return null
     }
   }
 
-  const createProfile = async (user: User): Promise<Profile | null> => {
+  const createProfile = async (user: User): Promise<AppProfile | null> => {
     try {
       const { data, error } = await supabase
-        .from('profiles')
+        .from(authConfig.profileTable)
         .insert({
           id: user.id,
           email: user.email || '',
@@ -86,7 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return null
       }
 
-      return data as Profile
+      return data as unknown as AppProfile
     } catch (error) {
       console.error('Error creating profile:', error)
       return null
@@ -121,13 +110,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (currentFetchId === profileFetchId) {
           setProfile(userProfile)
 
-          // Bind referral for first-time users: trigger creates the profile at signUp
-          // time so createProfile is bypassed; we handle binding here on first session.
-          if (userProfile && !userProfile.invited_by) {
-            const refCode = getRefCookie()
-            if (refCode) {
-              referralApi.completeReferral(refCode).then(() => clearRefCookie()).catch(() => {})
-            }
+          if (userProfile) {
+            authConfig.onNewUser?.(session.user.id, userProfile)
           }
         }
       } else {
@@ -254,10 +238,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  const signInWithOAuth = async (provider: 'google' | 'apple' | 'facebook') => {
+  const signInWithOAuth = async (provider: string) => {
     try {
       const { error } = await supabase.auth.signInWithOAuth({
-        provider,
+        provider: provider as 'google' | 'apple' | 'facebook',
         options: {
           redirectTo: `${window.location.origin}/auth/callback`,
         },
@@ -317,12 +301,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  const updateProfile = async (updates: Partial<Profile>) => {
+  const updateProfile = async (updates: Partial<AppProfile>) => {
     if (!user) return
 
     try {
       const { error } = await supabase
-        .from('profiles')
+        .from(authConfig.profileTable)
         .update(updates)
         .eq('id', user.id)
 
@@ -339,51 +323,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  const deductCredits = async (amount: number): Promise<boolean> => {
-    if (!profile || profile.credits < amount) {
-      toast.error(t('toast.insufficientCredits'))
-      return false
-    }
-
-    try {
-      const { error } = await supabase
-        .from('profiles')
-        .update({ credits: profile.credits - amount })
-        .eq('id', user!.id)
-
-      if (error) {
-        toast.error(error.message)
-        return false
-      }
-
-      setProfile({ ...profile, credits: profile.credits - amount })
-      return true
-    } catch (error) {
-      console.error('Deduct credits error:', error)
-      return false
-    }
-  }
-
-  const addCredits = async (amount: number) => {
-    if (!user || !profile) return
-
-    try {
-      const { error } = await supabase
-        .from('profiles')
-        .update({ credits: profile.credits + amount })
-        .eq('id', user.id)
-
-      if (error) {
-        toast.error(error.message)
-        throw error
-      }
-
-      setProfile({ ...profile, credits: profile.credits + amount })
-      toast.success(`+${amount} ${t('toast.creditsAdded')}`)
-    } catch (error) {
-      console.error('Add credits error:', error)
-      throw error
-    }
+  const updateProfileLocal = (updates: Partial<AppProfile>) => {
+    setProfile(prev => prev ? { ...prev, ...updates } : null)
   }
 
   return (
@@ -402,9 +343,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         verifyOtp,
         resendOtp,
         updateProfile,
+        updateProfileLocal,
         refreshProfile,
-        deductCredits,
-        addCredits,
       }}
     >
       {children}

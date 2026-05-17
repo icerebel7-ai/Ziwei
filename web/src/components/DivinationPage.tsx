@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useForm } from 'react-hook-form'
 import { useAuth } from '@/contexts/AuthContext'
+import { useCredits } from '@/hooks/useCredits'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -25,7 +26,8 @@ interface DivinationResult {
 
 export default function DivinationPage() {
   const navigate = useNavigate()
-  const { user, profile, deductCredits, refreshProfile } = useAuth()
+  const { user, profile, refreshProfile } = useAuth()
+  const { deductCredits } = useCredits()
   const { language, t } = useLanguage()
 
   const [state, setState] = useState<DivinationState>('input')

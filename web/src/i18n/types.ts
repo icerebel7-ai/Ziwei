@@ -1,0 +1,355 @@
+export type Language = 'zh' | 'en'
+
+export interface Translations {
+  brandName: string
+  brandSubtitle: string
+
+  nav: {
+    home: string
+    divination: string
+    dailyFortune: string
+    profile: string
+    recharge: string
+    history: string
+    admin: string
+    login: string
+    register: string
+    logout: string
+    back: string
+    settings: string
+  }
+
+  auth: {
+    login: string
+    register: string
+    email: string
+    password: string
+    confirmPassword: string
+    fullName: string
+    rememberMe: string
+    forgotPassword: string
+    noAccount: string
+    hasAccount: string
+    orContinueWith: string
+    loginSuccess: string
+    registerSuccess: string
+    logoutSuccess: string
+    emailRequired: string
+    passwordRequired: string
+    passwordMinLength: string
+    passwordsDoNotMatch: string
+    invalidCredentials: string
+    resetPasswordSent: string
+    resetPassword: string
+    updatePassword: string
+    verifyEmail: string
+    verifyCode: string
+    verifyCodePlaceholder: string
+    verifyCodeSent: string
+    verify: string
+    resendCode: string
+    resendCodeIn: string
+    backToRegister: string
+    verifySuccess: string
+  }
+
+  home: {
+    hero: {
+      title: string
+      subtitle: string
+      cta: string
+    }
+    dailyFortune: {
+      title: string
+      subtitle: string
+      freeDraw: string
+      claimed: string
+      claimedMessage: string
+    }
+    features: {
+      title: string
+      aiInterpretation: string
+      aiInterpretationDesc: string
+      dailyLuck: string
+      dailyLuckDesc: string
+      privacyFirst: string
+      privacyFirstDesc: string
+    }
+    examples: {
+      title: string
+      viewMore: string
+      question: string
+      likes: string
+      readMore: string
+    }
+  }
+
+  divination: {
+    title: string
+    inputPlaceholder: string
+    inputHint: string
+    drawButton: string
+    drawing: string
+    interpreting: string
+    yourQuestion: string
+    drawnCards: string
+    result: string
+    interpretation: string
+    drawAgain: string
+    creditsRequired: string
+    insufficientCredits: string
+    goToRecharge: string
+    costHint: string
+    selectQuestion: string
+  }
+
+  dailyFortune: {
+    title: string
+    claim: string
+    claimed: string
+    comeBackTomorrow: string
+    todayFortune: string
+    starsDrawn: string
+  }
+
+  profile: {
+    title: string
+    credits: string
+    recharge: string
+    personalInfo: string
+    divinationHistory: string
+    settings: string
+    email: string
+    name: string
+    memberSince: string
+    language: string
+    about: string
+    help: string
+    logout: string
+    noHistory: string
+  }
+
+  recharge: {
+    title: string
+    subtitle: string
+    selectPackage: string
+    basic: string
+    standard: string
+    premium: string
+    ultimate: string
+    popular: string
+    bonus: string
+    credits: string
+    perMonth: string
+    checkout: string
+    processing: string
+    success: string
+    successMessage: string
+    fail: string
+    failMessage: string
+    tryAgain: string
+  }
+
+  history: {
+    title: string
+    noRecords: string
+    viewDetails: string
+  }
+
+  admin: {
+    title: string
+    password: string
+    login: string
+    knowledgeBase: string
+    prompts: string
+    config: string
+    add: string
+    edit: string
+    delete: string
+    save: string
+    cancel: string
+    name: string
+    content: string
+    version: string
+    active: string
+    temperature: string
+    maxTokens: string
+    topP: string
+    accessDenied: string
+    noPermission: string
+    backToHome: string
+    backToSite: string
+    addPrompt: string
+    saveConfig: string
+    temperatureDesc: string
+    maxTokensDesc: string
+    topPDesc: string
+    titlePlaceholder: string
+    contentPlaceholder: string
+    promptNamePlaceholder: string
+    promptContentPlaceholder: string
+    overview: string
+    cases: string
+    fortune: string
+    users: string
+    casesDesc: string
+    fortuneDesc: string
+    usersDesc: string
+    knowledgeDesc: string
+    promptsDesc: string
+    systemStatus: string
+    systemStatusDesc: string
+    statusNormal: string
+    dbConnected: string
+    aiAvailable: string
+    quickGuide: string
+    manageCases: string
+    manageFortune: string
+    manageUsers: string
+    manageKnowledge: string
+    managePrompts: string
+    addCase: string
+    editCase: string
+    question: string
+    interpretationSummary: string
+    stars: string
+    starsPlaceholder: string
+    likes: string
+    displayOrder: string
+    moveUp: string
+    moveDown: string
+    confirmDeleteCase: string
+    noCases: string
+    fortuneEnabled: string
+    fortunePrompt: string
+    fortuneStarsCount: string
+    fortuneStats: string
+    fortuneClaimedToday: string
+    fortuneTotal: string
+    userList: string
+    searchUsers: string
+    adjustCredits: string
+    currentCredits: string
+    creditAdjustment: string
+    role: string
+    email: string
+    noUsers: string
+  }
+
+  common: {
+    loading: string
+    submit: string
+    cancel: string
+    confirm: string
+    success: string
+    error: string
+    warning: string
+    info: string
+    yes: string
+    no: string
+    ok: string
+    close: string
+    save: string
+    delete: string
+    edit: string
+    add: string
+    search: string
+    refresh: string
+    prev: string
+    next: string
+    more: string
+  }
+
+  footer: {
+    copyright: string
+    terms: string
+    privacy: string
+    contact: string
+  }
+
+  cardCategories: {
+    major: string
+    auxiliary: string
+    malefic: string
+    supporting: string
+  }
+
+  elements: {
+    fire: string
+    earth: string
+    metal: string
+    water: string
+    wood: string
+  }
+
+  referral: {
+    inviteEarn: string
+    share: string
+    shareTitle: string
+    shareDescription: string
+    copyLink: string
+    copied: string
+    shareTwitter: string
+    shareWhatsApp: string
+    shareFacebook: string
+    myReferrals: string
+    inviteCode: string
+    totalReferrals: string
+    creditsEarned: string
+    referralHistory: string
+    noReferrals: string
+    inviteFriend: string
+    perReferralReward: string
+    friendJoined: string
+  }
+
+  toast: {
+    otpSent: string
+    registrationSuccess: string
+    verifySuccess: string
+    otpResent: string
+    loginSuccess: string
+    networkError: string
+    logoutSuccess: string
+    resetPasswordSent: string
+    profileUpdated: string
+    insufficientCredits: string
+    creditsAdded: string
+    divinationComplete: string
+    divinationFailed: string
+    paymentSuccess: string
+    paymentNotReady: string
+    paymentFailed: string
+    copyFailed: string
+    noBlessings: string
+    blessingDrawn: string
+    blessingFailed: string
+    fillAllFields: string
+    added: string
+    addFailed: string
+    updated: string
+    updateFailed: string
+    deleted: string
+    deleteFailed: string
+    configSaved: string
+    configSaveFailed: string
+    loadFailed: string
+    invalidAmount: string
+    creditsAdjusted: string
+    creditsAdjustFailed: string
+    roleUpdated: string
+    roleUpdateFailed: string
+    saveFailed: string
+    reorderFailed: string
+    fillBothFields: string
+  }
+}
+
+type LeafPaths<T, Prefix extends string = ''> =
+  T extends string
+    ? Prefix
+    : {
+        [K in keyof T & string]: LeafPaths<T[K], Prefix extends '' ? K : `${Prefix}.${K}`>
+      }[keyof T & string]
+
+export type TranslationKey = LeafPaths<Translations>

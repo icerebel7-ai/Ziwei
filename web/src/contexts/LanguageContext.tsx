@@ -1,12 +1,12 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react'
-import type { Language } from '@/lib/i18n'
-import { translations } from '@/lib/i18n'
+import type { Language, TranslationKey } from '@/i18n'
+import { translations } from '@/i18n'
 import { supabase } from '@/lib/supabase'
 
 interface LanguageContextType {
   language: Language
   setLanguage: (lang: Language) => Promise<void>
-  t: (path: string) => string
+  t: (path: TranslationKey) => string
 }
 
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined)
@@ -89,7 +89,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   }
 
   // Simple translation function
-  const t = (path: string): string => {
+  const t = (path: TranslationKey): string => {
     const keys = path.split('.')
     let result: unknown = translations[language]
 

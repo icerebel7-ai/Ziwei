@@ -5,40 +5,11 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { paymentApi } from '@/api'
 import { toast } from 'sonner'
 import { ArrowLeft, CreditCard, Sparkles, Check, Loader2, Zap } from 'lucide-react'
 import { RECHARGE_PACKAGES } from '@/lib/utils'
-
-declare global {
-  interface Window {
-    Paddle?: {
-      Environment: {
-        set: (env: 'sandbox' | 'production') => void
-      }
-      Initialize: (config: { token: string; eventCallback?: (event: PaddleEvent) => void }) => void
-      Checkout: {
-        open: (config: {
-          transactionId: string
-          settings: {
-            displayMode: string
-            theme: string
-            locale: string
-            successUrl?: string
-          }
-        }) => void
-      }
-    }
-  }
-}
-
-interface PaddleEvent {
-  name: string
-  data?: {
-    transaction_id?: string
-    status?: string
-  }
-}
+import { getPaymentProvider } from '@/lib/payment'
+import type { PaymentProvider, ProviderStatus } from '@/lib/payment'
 
 export default function RechargePage() {
   const navigate = useNavigate()
@@ -46,9 +17,10 @@ export default function RechargePage() {
   const { language, t } = useLanguage()
 
   const [loading, setLoading] = useState(false)
-  const [paddleLoaded, setPaddleLoaded] = useState(false)
+  const [providerStatus, setProviderStatus] = useState<ProviderStatus>('uninitialized')
   const [optimisticCredits, setOptimisticCredits] = useState<number | null>(null)
   const pendingPkgRef = useRef<typeof RECHARGE_PACKAGES[0] | null>(null)
+  const providerRef = useRef<PaymentProvider | null>(null)
   const [sandboxMode, setSandboxMode] = useState(() => {
     const stored = localStorage.getItem('paddle_sandbox')
     return stored !== null ? stored === 'true' : !import.meta.env.PROD
@@ -60,79 +32,45 @@ export default function RechargePage() {
       return
     }
 
-    // Load Paddle.js
-    loadPaddle()
+    const provider = getPaymentProvider()
+    providerRef.current = provider
 
-    // Refresh profile to get latest credits
+    provider.onSuccess(() => {
+      toast.success(t('toast.paymentSuccess'))
+      const pkg = pendingPkgRef.current
+      if (pkg) {
+        setOptimisticCredits((profile?.credits || 0) + pkg.credits + pkg.bonus)
+        pendingPkgRef.current = null
+      }
+      setTimeout(() => {
+        refreshProfile()
+        setOptimisticCredits(null)
+      }, 5000)
+    })
+
+    provider.onClose(() => {
+      setLoading(false)
+      pendingPkgRef.current = null
+    })
+
+    provider.initialize(sandboxMode)
+      .then(() => setProviderStatus('ready'))
+      .catch((err) => {
+        console.error('Payment provider init failed:', err)
+        toast.error('Payment system initialization failed')
+        setProviderStatus('error')
+      })
+
     refreshProfile()
+
+    return () => {
+      provider.destroy()
+    }
   }, [user])
 
-  const loadPaddle = async () => {
-    try {
-      const { data, error } = await paymentApi.getPaddleToken(sandboxMode)
-
-      if (error || !data?.clientToken) {
-        console.error('Failed to get Paddle token:', error, data)
-        toast.error('Payment system initialization failed')
-        return
-      }
-
-      // If Paddle is already initialized
-      if (window.Paddle) {
-        setPaddleLoaded(true)
-        return
-      }
-
-      // Remove any stale script tag from previous load
-      const existingScript = document.querySelector('script[src*="paddle.com"]')
-      if (existingScript) {
-        existingScript.remove()
-      }
-
-      const script = document.createElement('script')
-      script.src = 'https://cdn.paddle.com/paddle/v2/paddle.js'
-      script.async = true
-      script.onerror = () => {
-        console.error('Failed to load Paddle.js script')
-        toast.error('Payment script failed to load')
-      }
-      script.onload = () => {
-        if (window.Paddle) {
-          if (sandboxMode) {
-            window.Paddle.Environment.set('sandbox')
-          }
-          window.Paddle.Initialize({
-            token: data.clientToken,
-            eventCallback: (event: PaddleEvent) => {
-              if (event.name === 'checkout.completed') {
-                toast.success(t('toast.paymentSuccess'))
-                const pkg = pendingPkgRef.current
-                if (pkg) {
-                  setOptimisticCredits((profile?.credits || 0) + pkg.credits + pkg.bonus)
-                  pendingPkgRef.current = null
-                }
-                setTimeout(() => {
-                  refreshProfile()
-                  setOptimisticCredits(null)
-                }, 5000)
-              } else if (event.name === 'checkout.closed') {
-                setLoading(false)
-                pendingPkgRef.current = null
-              }
-            },
-          })
-          setPaddleLoaded(true)
-        }
-      }
-      document.body.appendChild(script)
-    } catch (error) {
-      console.error('Error loading Paddle:', error)
-      toast.error('Payment system error')
-    }
-  }
-
   const handleCheckout = async (pkg: typeof RECHARGE_PACKAGES[0]) => {
-    if (!user || !window.Paddle) {
+    const provider = providerRef.current
+    if (!user || !provider || provider.status !== 'ready') {
       toast.error(t('toast.paymentNotReady'))
       return
     }
@@ -141,26 +79,16 @@ export default function RechargePage() {
     pendingPkgRef.current = pkg
 
     try {
-      // Create checkout session
-      const { data, error } = await paymentApi.createCheckout(pkg.id, user.id, sandboxMode)
-
-      if (error || !data?.transactionId) {
-        throw new Error(error?.message || 'Failed to create checkout')
-      }
-
-      // Open Paddle checkout
-      window.Paddle.Checkout.open({
-        transactionId: data.transactionId,
-        settings: {
-          displayMode: 'overlay',
-          theme: 'dark',
-          locale: language === 'zh' ? 'zh-Hans' : 'en',
-        },
+      await provider.openCheckout({
+        priceId: pkg.id,
+        userId: user.id,
+        email: user.email,
+        locale: language === 'zh' ? 'zh-Hans' : 'en',
+        sandbox: sandboxMode,
       })
     } catch (error) {
       console.error('Checkout error:', error)
       toast.error(t('toast.paymentFailed'))
-    } finally {
       setLoading(false)
     }
   }
@@ -224,7 +152,7 @@ export default function RechargePage() {
                   }`}>
                     {pkg.label[language === 'zh' ? 'zh' : 'en']}
                   </h3>
-                  
+
                   <div className="my-6">
                     <span className={`text-4xl font-bold ${
                       pkg.popular ? 'text-gray-900' : 'text-yellow-400'
@@ -253,7 +181,7 @@ export default function RechargePage() {
                     variant={pkg.popular ? 'accent' : 'secondary'}
                     className="w-full mt-4"
                     onClick={() => handleCheckout(pkg)}
-                    disabled={loading || !paddleLoaded}
+                    disabled={loading || providerStatus !== 'ready'}
                   >
                     {loading ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -334,7 +262,7 @@ export default function RechargePage() {
                 const next = !sandboxMode
                 setSandboxMode(next)
                 localStorage.setItem('paddle_sandbox', String(next))
-                setPaddleLoaded(false)
+                setProviderStatus('uninitialized')
                 window.location.reload()
               }}
               className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${
