@@ -47,25 +47,76 @@ export default function HomePage() {
   const { blessing, isDrawing, hasDrawnToday, fortuneEnabled, drawBlessing } = useDailyBlessing()
   const [showZwds, setShowZwds] = useState(false)
 
-  /* Gold starfield — mix of tiny dots, medium dots, and cross-shaped bright stars */
+  /* Gold starfield — Poisson disk sampling ensures no two stars overlap */
   const starParticles = useMemo(() => {
-    const particles: { x: number; y: number; type: 'dot' | 'bright' | 'cross'; opacity: number; duration: number; delay: number }[] = []
     let s = 42
     const rand = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff }
-    for (let i = 0; i < 600; i++) {
-      const x = rand() * 100
-      const y = rand() * 100
+
+    const minDist = 2.2
+    const cellSize = minDist / Math.SQRT2
+    const gridW = Math.ceil(100 / cellSize)
+    const gridH = Math.ceil(100 / cellSize)
+    const grid: (number | null)[] = new Array(gridW * gridH).fill(null)
+    const points: { x: number; y: number }[] = []
+    const active: number[] = []
+
+    const gridIdx = (x: number, y: number) => Math.floor(x / cellSize) + Math.floor(y / cellSize) * gridW
+
+    const tooClose = (x: number, y: number) => {
+      const ci = Math.floor(x / cellSize)
+      const cj = Math.floor(y / cellSize)
+      for (let di = -2; di <= 2; di++) {
+        for (let dj = -2; dj <= 2; dj++) {
+          const ni = ci + di, nj = cj + dj
+          if (ni < 0 || ni >= gridW || nj < 0 || nj >= gridH) continue
+          const idx = grid[ni + nj * gridW]
+          if (idx === null) continue
+          const dx = points[idx].x - x, dy = points[idx].y - y
+          if (dx * dx + dy * dy < minDist * minDist) return true
+        }
+      }
+      return false
+    }
+
+    const addPoint = (x: number, y: number) => {
+      const i = points.length
+      points.push({ x, y })
+      active.push(i)
+      grid[gridIdx(x, y)] = i
+    }
+
+    addPoint(rand() * 100, rand() * 100)
+
+    const maxAttempts = 16
+    while (active.length > 0 && points.length < 1200) {
+      const ai = Math.floor(rand() * active.length)
+      const pt = points[active[ai]]
+      let found = false
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        const angle = rand() * Math.PI * 2
+        const dist = minDist + rand() * minDist
+        const nx = pt.x + Math.cos(angle) * dist
+        const ny = pt.y + Math.sin(angle) * dist
+        if (nx < 0 || nx >= 100 || ny < 0 || ny >= 100) continue
+        if (tooClose(nx, ny)) continue
+        addPoint(nx, ny)
+        found = true
+        break
+      }
+      if (!found) active.splice(ai, 1)
+    }
+
+    return points.map((p, i) => {
       let type: 'dot' | 'bright' | 'cross' = 'dot'
       if (i % 14 === 0) type = 'cross'
       else if (i % 6 === 0) type = 'bright'
-      particles.push({
-        x, y, type,
+      return {
+        x: p.x, y: p.y, type,
         opacity: type === 'cross' ? 0.3 : type === 'bright' ? 0.2 : 0.1 + rand() * 0.15,
         duration: 3 + rand() * 4,
         delay: rand() * 3,
-      })
-    }
-    return particles
+      }
+    })
   }, [])
 
   /* Zodiac ring — deterministic golden-angle star distribution */
