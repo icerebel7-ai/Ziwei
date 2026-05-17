@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import CardDeck from '@/components/CardDeck'
 import ShareModal from '@/components/ShareModal'
 import { drawCards, buildStarInput, type DrawnCard } from '@/lib/cards-data'
-import { supabase } from '@/lib/supabase'
+import { divinationApi } from '@/api'
 import { toast } from 'sonner'
 import { ArrowLeft, Sparkles, Loader2, AlertCircle, CreditCard, Share2 } from 'lucide-react'
 import { CREDITS_PER_DIVINATION, cn } from '@/lib/utils'
@@ -70,16 +70,11 @@ export default function DivinationPage() {
     try {
       const star = buildStarInput(drawnCards)
 
-      const { data, error } = await supabase.functions.invoke('divination-draw', {
-        body: {
-          user_question: question,
-          star,
-        },
-      })
+      const { data, error } = await divinationApi.drawDivination(question, star)
 
-      if (error) throw error
+      if (error || !data) throw new Error(error?.message || 'Divination failed')
 
-      await supabase.from('divinations').insert({
+      await divinationApi.saveDivination({
         user_id: user.id,
         question,
         cards: drawnCards.map((d) => `${d.card.id}:${d.isReversed ? 'reversed' : 'upright'}`),

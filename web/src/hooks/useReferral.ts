@@ -1,4 +1,5 @@
 import { useState, useRef } from 'react'
+import { referralApi } from '@/api'
 import { supabase } from '@/lib/supabase'
 
 interface ReferralRecord {
@@ -39,11 +40,9 @@ export function useReferral() {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) return null
 
-      const { data, error } = await supabase.rpc('generate_invite_code', {
-        p_user_id: user.id,
-      })
+      const { data, error } = await referralApi.generateInviteCode(user.id)
 
-      if (error) throw error
+      if (error) throw new Error(error.message)
 
       cachedInviteCode = data
       setInviteCode(data)
@@ -64,33 +63,24 @@ export function useReferral() {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) return null
 
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('invite_code')
-        .eq('id', user.id)
-        .single()
+      const { data: profileData } = await referralApi.getInviteCodeFromProfile(user.id)
+      const { data: referrals, error } = await referralApi.getReferralHistory(user.id)
 
-      const { data: referrals, error } = await supabase
-        .from('referrals')
-        .select('id, invitee_id, credits_awarded, created_at')
-        .eq('inviter_id', user.id)
-        .order('created_at', { ascending: false })
-
-      if (error) throw error
+      if (error) throw new Error(error.message)
 
       const totalCredits = (referrals || []).reduce((sum, r) => sum + r.credits_awarded, 0)
       const result: ReferralStats = {
-        invite_code: profile?.invite_code || null,
+        invite_code: profileData?.invite_code || null,
         total_referrals: referrals?.length || 0,
         total_credits_earned: totalCredits,
         referrals: referrals || [],
       }
 
       setStats(result)
-      if (profile?.invite_code) {
-        cachedInviteCode = profile.invite_code
-        setInviteCode(profile.invite_code)
-        setInviteUrl(`https://whatsfate.net/?ref=${profile.invite_code}`)
+      if (profileData?.invite_code) {
+        cachedInviteCode = profileData.invite_code
+        setInviteCode(profileData.invite_code)
+        setInviteUrl(`https://whatsfate.net/?ref=${profileData.invite_code}`)
       }
       return result
     } catch (err) {

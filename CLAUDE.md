@@ -52,16 +52,18 @@ cd server/supabase && supabase start && supabase functions serve
 |------|-----------|-------|
 | `/` | `HomePage` | Hero, daily blessing, example cases |
 | `/auth` | `AuthPage` | Email login/register + Google OAuth; OTP verification step |
+| `/auth/callback` | `AuthCallbackPage` | OAuth redirect handler; routes to `/` or `/auth` |
 | `/divination` | `DivinationPage` | Card draw + AI reading (costs 10 credits) |
 | `/history` | `DivinationHistory` | Past readings list |
 | `/daily-fortune` | `DailyFortune` | Gan-Zhi almanac + AI daily advice |
 | `/profile` | `ProfilePage` | Credits, settings, referral stats |
 | `/recharge` | `RechargePage` | Paddle.js payment flow |
+| `/recharge/success` | `RechargePage` | Post-payment return |
 | `/admin` | `AdminPage` | Admin-only; dual-gated |
 
 ## `useAuth()` API
 
-`AuthContext` (`web/src/contexts/AuthContext.tsx`) exposes: `user`, `session`, `profile`, `loading`, `isAdmin`, `signUp`, `signIn`, `signInWithOAuth`, `signOut`, `verifyOtp`, `resendOtp`, `updateProfile`, `refreshProfile`, `deductCredits`, `addCredits`. On new profile creation it automatically binds any pending referral cookie.
+`AuthContext` (`web/src/contexts/AuthContext.tsx`) exposes: `user`, `session`, `profile`, `loading`, `isAdmin`, `signUp`, `signIn`, `signInWithOAuth`, `signOut`, `resetPassword`, `verifyOtp`, `resendOtp`, `updateProfile`, `refreshProfile`, `deductCredits`, `addCredits`. On new profile creation it automatically binds any pending referral cookie.
 
 ## Key Conventions
 

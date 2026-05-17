@@ -5,7 +5,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { supabase } from '@/lib/supabase'
+import { paymentApi } from '@/api'
 import { toast } from 'sonner'
 import { ArrowLeft, CreditCard, Sparkles, Check, Loader2, Zap } from 'lucide-react'
 import { RECHARGE_PACKAGES } from '@/lib/utils'
@@ -69,9 +69,7 @@ export default function RechargePage() {
 
   const loadPaddle = async () => {
     try {
-      const { data, error } = await supabase.functions.invoke('payment-checkout', {
-        body: { action: 'getToken', sandbox: sandboxMode },
-      })
+      const { data, error } = await paymentApi.getPaddleToken(sandboxMode)
 
       if (error || !data?.clientToken) {
         console.error('Failed to get Paddle token:', error, data)
@@ -144,14 +142,7 @@ export default function RechargePage() {
 
     try {
       // Create checkout session
-      const { data, error } = await supabase.functions.invoke('payment-checkout', {
-        body: {
-          action: 'createCheckout',
-          packageId: pkg.id,
-          userId: user.id,
-          sandbox: sandboxMode,
-        },
-      })
+      const { data, error } = await paymentApi.createCheckout(pkg.id, user.id, sandboxMode)
 
       if (error || !data?.transactionId) {
         throw new Error(error?.message || 'Failed to create checkout')

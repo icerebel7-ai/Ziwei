@@ -1,0 +1,55 @@
+import { supabase } from '@/lib/supabase'
+import type { ApiResponse } from './types'
+
+type AuthErrorListener = () => void
+const authErrorListeners: Set<AuthErrorListener> = new Set()
+
+export function onAuthError(listener: AuthErrorListener): () => void {
+  authErrorListeners.add(listener)
+  return () => { authErrorListeners.delete(listener) }
+}
+
+function emitAuthError() {
+  authErrorListeners.forEach((fn) => fn())
+}
+
+export async function invokeFunction<T>(
+  functionName: string,
+  body?: Record<string, unknown>,
+): Promise<ApiResponse<T>> {
+  try {
+    const { data, error } = await supabase.functions.invoke(functionName, {
+      body: body ?? {},
+    })
+
+    if (error) {
+      const status = (error as any)?.context?.status as number | undefined
+      if (status === 401) {
+        emitAuthError()
+      }
+      return { data: null, error: { message: error.message, status } }
+    }
+
+    return { data: data as T, error: null }
+  } catch (err: any) {
+    return { data: null, error: { message: err.message || 'Network error', code: 'NETWORK_ERROR' } }
+  }
+}
+
+export async function queryTable<T>(
+  queryFn: () => PromiseLike<{ data: T | null; error: any; count?: number | null }>,
+): Promise<ApiResponse<T>> {
+  try {
+    const result = await queryFn()
+
+    if (result.error) {
+      return { data: null, error: { message: result.error.message, code: result.error.code } }
+    }
+
+    return { data: result.data, error: null }
+  } catch (err: any) {
+    return { data: null, error: { message: err.message || 'Unknown error', code: 'NETWORK_ERROR' } }
+  }
+}
+
+export { supabase }

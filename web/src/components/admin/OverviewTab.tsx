@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useLanguage } from '@/contexts/LanguageContext'
-import { supabase } from '@/lib/supabase'
+import { adminApi } from '@/api'
 import {
   FileText,
   Calendar,
@@ -37,27 +37,8 @@ export default function OverviewTab({ onTabChange }: OverviewTabProps) {
   }, [])
 
   const loadStats = async () => {
-    const today = new Date()
-    today.setHours(0, 0, 0, 0)
-
-    const [cases, users, knowledge, prompts, fortune] = await Promise.all([
-      supabase.from('examples').select('*', { count: 'exact', head: true }),
-      supabase.from('profiles').select('*', { count: 'exact', head: true }),
-      supabase.from('knowledge_base').select('*', { count: 'exact', head: true }),
-      supabase.from('prompts').select('*', { count: 'exact', head: true }),
-      supabase
-        .from('daily_fortunes')
-        .select('*', { count: 'exact', head: true })
-        .gte('claimed_at', today.toISOString()),
-    ])
-
-    setStats({
-      casesCount: cases.count || 0,
-      usersCount: users.count || 0,
-      knowledgeCount: knowledge.count || 0,
-      promptsCount: prompts.count || 0,
-      fortuneToday: fortune.count || 0,
-    })
+    const result = await adminApi.getOverviewStats()
+    setStats(result)
   }
 
   const cards = [

@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { supabase } from '@/lib/supabase'
+import { adminApi } from '@/api'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { toast } from 'sonner'
 import { Plus, Edit2, Trash2, Save, X } from 'lucide-react'
@@ -37,16 +37,13 @@ export default function PromptsTab() {
   }, [])
 
   const loadData = async () => {
-    const { data: promptData } = await supabase
-      .from('prompts')
-      .select('*')
-      .order('version', { ascending: false })
+    const { data: promptData } = await adminApi.getPrompts()
     setPrompts(promptData || [])
 
-    const { data: configData } = await supabase.from('ai_configs').select('*')
+    const { data: configData } = await adminApi.getAIConfigs()
     if (configData) {
       const newConfig: AIConfig = { temperature: '0.7', max_tokens: '2000', top_p: '0.95' }
-      configData.forEach((item) => {
+      ;(configData as any[]).forEach((item: any) => {
         if (item.key === 'temperature') newConfig.temperature = item.value
         if (item.key === 'max_tokens') newConfig.max_tokens = item.value
         if (item.key === 'top_p') newConfig.top_p = item.value
@@ -61,13 +58,11 @@ export default function PromptsTab() {
       return
     }
     try {
-      const { error } = await supabase.from('prompts').insert({
+      const { error } = await adminApi.createPrompt({
         name: newPrompt.name,
         content: newPrompt.content,
-        version: 1,
-        is_active: true,
       })
-      if (error) throw error
+      if (error) throw new Error(error.message)
       toast.success(t('toast.added'))
       setNewPrompt({ name: '', content: '' })
       loadData()
@@ -79,11 +74,12 @@ export default function PromptsTab() {
   const handleUpdate = async () => {
     if (!editing) return
     try {
-      const { error } = await supabase
-        .from('prompts')
-        .update({ name: editing.name, content: editing.content, is_active: editing.is_active })
-        .eq('id', editing.id)
-      if (error) throw error
+      const { error } = await adminApi.updatePrompt(editing.id, {
+        name: editing.name,
+        content: editing.content,
+        is_active: editing.is_active,
+      })
+      if (error) throw new Error(error.message)
       toast.success(t('toast.updated'))
       setEditing(null)
       loadData()
@@ -95,8 +91,8 @@ export default function PromptsTab() {
   const handleDelete = async (id: string) => {
     if (!confirm('Delete this prompt?')) return
     try {
-      const { error } = await supabase.from('prompts').delete().eq('id', id)
-      if (error) throw error
+      const { error } = await adminApi.deletePrompt(id)
+      if (error) throw new Error(error.message)
       toast.success(t('toast.deleted'))
       loadData()
     } catch {
@@ -107,10 +103,8 @@ export default function PromptsTab() {
   const handleSaveConfig = async () => {
     try {
       for (const [key, value] of Object.entries(config)) {
-        const { error } = await supabase
-          .from('ai_configs')
-          .upsert({ key, value }, { onConflict: 'key' })
-        if (error) throw error
+        const { error } = await adminApi.upsertAIConfig(key, value)
+        if (error) throw new Error(error.message)
       }
       toast.success(t('toast.configSaved'))
     } catch {

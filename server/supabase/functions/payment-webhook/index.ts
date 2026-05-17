@@ -1,10 +1,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-}
+import { corsHeaders, handleCORS } from '../_shared/cors.ts'
+import { createServiceClient } from '../_shared/client.ts'
+import { jsonError } from '../_shared/response.ts'
 
 const PACKAGES: Record<string, { credits: number; bonus: number }> = {
   basic: { credits: 10, bonus: 0 },
@@ -48,16 +45,12 @@ async function verifyPaddleSignature(
 }
 
 serve(async (req) => {
-  if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders })
-  }
+  const corsResponse = handleCORS(req)
+  if (corsResponse) return corsResponse
 
   try {
-    const supabaseUrl = Deno.env.get('SUPABASE_URL')!
-    const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+    const supabase = createServiceClient()
     const webhookSecret = Deno.env.get('PADDLE_WEBHOOK_SECRET') || ''
-
-    const supabase = createClient(supabaseUrl, supabaseServiceKey)
 
     const rawBody = await req.text()
     console.log('Webhook received, body length:', rawBody.length)
@@ -66,7 +59,6 @@ serve(async (req) => {
     const eventType = payload.event_type || payload.alert_name
     const isSandbox = payload.data?.custom_data?.sandbox === true
 
-    // Signature verification: enforce in production, log-only in sandbox
     const signatureHeader = req.headers.get('paddle-signature')
     if (signatureHeader && webhookSecret) {
       const isValid = await verifyPaddleSignature(rawBody, signatureHeader, webhookSecret)
@@ -86,7 +78,6 @@ serve(async (req) => {
     console.log('Webhook event:', eventType, isSandbox ? '(sandbox)' : '(production)')
 
     if (eventType === 'transaction.completed') {
-      // v2: payload.data.id, v1: payload.data.id (same for Billing API)
       const transactionId = payload.data?.id
 
       if (!transactionId) {
@@ -96,7 +87,6 @@ serve(async (req) => {
 
       console.log('Processing transaction:', transactionId)
 
-      // Find payment log by transaction ID
       const { data: payment, error: findError } = await supabase
         .from('payment_logs')
         .select('*')
@@ -108,7 +98,6 @@ serve(async (req) => {
         return new Response('OK', { headers: corsHeaders })
       }
 
-      // Idempotency: skip if already processed
       if (payment.status === 'completed') {
         console.log('Payment already processed:', payment.id)
         return new Response('OK', { headers: corsHeaders })
@@ -117,13 +106,11 @@ serve(async (req) => {
       const pkg = PACKAGES[payment.package_id] || { credits: 0, bonus: 0 }
       const totalCredits = pkg.credits + pkg.bonus
 
-      // Update payment status
       await supabase
         .from('payment_logs')
         .update({ status: 'completed', updated_at: new Date().toISOString() })
         .eq('id', payment.id)
 
-      // Add credits to user profile
       await supabase.rpc('increment_credits', {
         p_user_id: payment.user_id,
         p_amount: totalCredits,
@@ -133,12 +120,8 @@ serve(async (req) => {
     }
 
     return new Response('OK', { headers: corsHeaders })
-
   } catch (error) {
     console.error('Webhook error:', error)
-    return new Response(
-      JSON.stringify({ error: (error as Error).message }),
-      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    )
+    return jsonError((error as Error).message)
   }
 })

@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/contexts/AuthContext'
 import { useLanguage } from '@/contexts/LanguageContext'
-import { supabase } from '@/lib/supabase'
+import { fortuneApi } from '@/api'
 import { toast } from 'sonner'
 
 interface UseDailyBlessingReturn {
@@ -29,13 +29,9 @@ export function useDailyBlessing(): UseDailyBlessingReturn {
 
   useEffect(() => {
     const checkEnabled = async () => {
-      const { data: configData } = await supabase
-        .from('ai_configs')
-        .select('value')
-        .eq('key', 'fortune_enabled')
-        .single()
-      if (configData) {
-        setFortuneEnabled(configData.value === 'true')
+      const { data } = await fortuneApi.checkFortuneEnabled()
+      if (data !== null) {
+        setFortuneEnabled(data)
       }
     }
     checkEnabled()
@@ -48,31 +44,13 @@ export function useDailyBlessing(): UseDailyBlessingReturn {
   const checkTodayBlessing = async () => {
     if (!user) return
     try {
-      const today = new Date()
-      today.setHours(0, 0, 0, 0)
-      const { data } = await supabase
-        .from('daily_fortunes')
-        .select('message, claimed_at')
-        .eq('user_id', user.id)
-        .gte('claimed_at', today.toISOString())
-        .limit(1)
-        .single()
+      const { data } = await fortuneApi.getTodayBlessing(user.id)
       if (data) {
         try {
           const parsed = JSON.parse(data.message)
           setBlessingBilingual({ zh: parsed.zh, en: parsed.en })
         } catch {
-          const { data: match } = await supabase
-            .from('blessings')
-            .select('content_zh, content_en')
-            .eq('content_zh', data.message)
-            .limit(1)
-            .single()
-          if (match) {
-            setBlessingBilingual({ zh: match.content_zh, en: match.content_en })
-          } else {
-            setBlessingBilingual({ zh: data.message, en: data.message })
-          }
+          setBlessingBilingual({ zh: data.message, en: data.message })
         }
         setHasDrawnToday(true)
       }
@@ -88,10 +66,7 @@ export function useDailyBlessing(): UseDailyBlessingReturn {
     }
     setIsDrawing(true)
     try {
-      const { data: allBlessings } = await supabase
-        .from('blessings')
-        .select('content_zh, content_en')
-        .eq('is_active', true)
+      const { data: allBlessings } = await fortuneApi.getActiveBlessings()
 
       if (!allBlessings || allBlessings.length === 0) {
         toast.error(t('toast.noBlessings'))
@@ -101,11 +76,7 @@ export function useDailyBlessing(): UseDailyBlessingReturn {
       const picked = allBlessings[Math.floor(Math.random() * allBlessings.length)]
       const message = JSON.stringify({ zh: picked.content_zh, en: picked.content_en })
 
-      await supabase.from('daily_fortunes').insert({
-        user_id: user.id,
-        stars: [],
-        message,
-      })
+      await fortuneApi.claimDailyBlessing(user.id, message)
 
       setBlessingBilingual({ zh: picked.content_zh, en: picked.content_en })
       setHasDrawnToday(true)

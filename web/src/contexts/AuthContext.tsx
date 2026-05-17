@@ -4,6 +4,7 @@ import { supabase } from '@/lib/supabase'
 import { toast } from 'sonner'
 import { getRefCookie, clearRefCookie } from '@/lib/referral'
 import { useLanguage } from '@/contexts/LanguageContext'
+import { onAuthError, referralApi } from '@/api'
 
 interface Profile {
   id: string
@@ -125,9 +126,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (userProfile && !userProfile.invited_by) {
             const refCode = getRefCookie()
             if (refCode) {
-              supabase.functions.invoke('referral', {
-                body: { action: 'completeReferral', invite_code: refCode },
-              }).then(() => clearRefCookie()).catch(() => {})
+              referralApi.completeReferral(refCode).then(() => clearRefCookie()).catch(() => {})
             }
           }
         }
@@ -149,6 +148,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       subscription.unsubscribe()
     }
+  }, [])
+
+  useEffect(() => {
+    return onAuthError(() => {
+      signOut()
+    })
   }, [])
 
   const signUp = async (email: string, password: string, fullName?: string): Promise<{ needsVerification: boolean }> => {

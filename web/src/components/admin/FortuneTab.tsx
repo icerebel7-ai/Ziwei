@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { supabase } from '@/lib/supabase'
+import { adminApi } from '@/api'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { toast } from 'sonner'
 import { Sun, MessageCircle, Plus, X, Pencil, Check, ToggleLeft, ToggleRight } from 'lucide-react'
@@ -32,39 +32,23 @@ export default function FortuneTab() {
   }, [])
 
   const loadData = async () => {
-    const { data: configData } = await supabase
-      .from('ai_configs')
-      .select('value')
-      .eq('key', 'fortune_enabled')
-      .single()
-    if (configData) setFortuneEnabled(configData.value)
+    const { data: configResult } = await adminApi.getAIConfigs()
+    if (configResult) {
+      const found = (configResult as any[]).find((c: any) => c.key === 'fortune_enabled')
+      if (found) setFortuneEnabled(found.value)
+    }
 
-    const { data: blessingData } = await supabase
-      .from('blessings')
-      .select('*')
-      .order('created_at', { ascending: true })
+    const { data: blessingData } = await adminApi.getBlessings()
     if (blessingData) setBlessings(blessingData)
 
-    const today = new Date()
-    today.setHours(0, 0, 0, 0)
-    const { count: todayCount } = await supabase
-      .from('daily_fortunes')
-      .select('*', { count: 'exact', head: true })
-      .gte('claimed_at', today.toISOString())
-    setClaimedToday(todayCount || 0)
-
-    const { count: total } = await supabase
-      .from('daily_fortunes')
-      .select('*', { count: 'exact', head: true })
-    setTotalClaims(total || 0)
+    setClaimedToday(await adminApi.getFortuneClaimedToday())
+    setTotalClaims(await adminApi.getTotalFortuneClaims())
   }
 
   const saveFortuneEnabled = async () => {
     const newValue = fortuneEnabled === 'true' ? 'false' : 'true'
     setFortuneEnabled(newValue)
-    await supabase
-      .from('ai_configs')
-      .upsert({ key: 'fortune_enabled', value: newValue }, { onConflict: 'key' })
+    await adminApi.upsertAIConfig('fortune_enabled', newValue)
   }
 
   const addBlessing = async () => {
@@ -74,7 +58,7 @@ export default function FortuneTab() {
       toast.error(t('toast.fillBothFields'))
       return
     }
-    const { error } = await supabase.from('blessings').insert({ content_zh: zh, content_en: en })
+    const { error } = await adminApi.createBlessing({ content_zh: zh, content_en: en })
     if (error) {
       toast.error(t('toast.addFailed'))
       return
@@ -100,10 +84,11 @@ export default function FortuneTab() {
       toast.error(t('toast.fillBothFields'))
       return
     }
-    const { error } = await supabase
-      .from('blessings')
-      .update({ content_zh: zh, content_en: en, updated_at: new Date().toISOString() })
-      .eq('id', editingId)
+    const { error } = await adminApi.updateBlessing(editingId, {
+      content_zh: zh,
+      content_en: en,
+      updated_at: new Date().toISOString(),
+    })
     if (error) {
       toast.error(t('toast.saveFailed'))
       return
@@ -114,15 +99,15 @@ export default function FortuneTab() {
   }
 
   const toggleActive = async (b: Blessing) => {
-    await supabase
-      .from('blessings')
-      .update({ is_active: !b.is_active, updated_at: new Date().toISOString() })
-      .eq('id', b.id)
+    await adminApi.updateBlessing(b.id, {
+      is_active: !b.is_active,
+      updated_at: new Date().toISOString(),
+    })
     loadData()
   }
 
   const deleteBlessing = async (id: string) => {
-    const { error } = await supabase.from('blessings').delete().eq('id', id)
+    const { error } = await adminApi.deleteBlessing(id)
     if (error) {
       toast.error(t('toast.deleteFailed'))
       return

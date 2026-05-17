@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Sparkles, Compass, Shield, Sun, ArrowRight, MapPin, Star } from 'lucide-react'
 import { useEffect, useState, useMemo } from 'react'
-import { supabase } from '@/lib/supabase'
+import { fortuneApi } from '@/api'
 import { useDailyBlessing } from '@/hooks/useDailyBlessing'
 import { getCardById } from '@/lib/cards-data'
 
@@ -149,9 +149,7 @@ export default function HomePage() {
   const fetchTodayFortune = async () => {
     setFortuneLoading(true)
     try {
-      const { data, error } = await supabase.functions.invoke('daily-almanac', {
-        body: { language },
-      })
+      const { data, error } = await fortuneApi.getDailyAlmanac(language)
       if (!error && data) {
         setAiFortune(data.fortune)
         setAlmanac(data.almanac)
@@ -165,18 +163,10 @@ export default function HomePage() {
 
   const fetchExamples = async () => {
     try {
-      const { data, error } = await supabase
-        .from('examples')
-        .select('*')
-        .order('display_order', { ascending: true })
-        .limit(6)
+      const { data, error } = await fortuneApi.getExamples(6)
 
       if (error) {
-        const { data: fallbackData } = await supabase
-          .from('examples')
-          .select('*')
-          .order('created_at', { ascending: false })
-          .limit(6)
+        const { data: fallbackData } = await fortuneApi.getExamples(6)
         setExamples(fallbackData || [])
         return
       }

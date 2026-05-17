@@ -10,7 +10,7 @@ import ShareModal from '@/components/ShareModal'
 import { useReferral } from '@/hooks/useReferral'
 import { User, CreditCard, History, Settings, LogOut, Globe, Mail, Sparkles, Eye, Loader2, Gift, Copy, Check } from 'lucide-react'
 import { formatDate, formatDateTime } from '@/lib/utils'
-import { supabase } from '@/lib/supabase'
+import { divinationApi } from '@/api'
 import { getCardById, type Card as CardType } from '@/lib/cards-data'
 import { toast } from 'sonner'
 
@@ -97,13 +97,8 @@ export default function ProfilePage() {
   const fetchHistory = async () => {
     if (!user) return
     try {
-      const { data, error } = await supabase
-        .from('divinations')
-        .select('*')
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: false })
-        .limit(20)
-      if (error) throw error
+      const { data, error } = await divinationApi.getHistory(user.id, { limit: 20 })
+      if (error) throw new Error(error.message)
       setRecords(data || [])
     } catch (error) {
       console.error('Error fetching history:', error)

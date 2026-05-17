@@ -6,7 +6,7 @@ import { useLanguage } from '@/contexts/LanguageContext'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { getCardById, type Card as CardType } from '@/lib/cards-data'
-import { supabase } from '@/lib/supabase'
+import { divinationApi } from '@/api'
 import { formatDateTime } from '@/lib/utils'
 import { ArrowLeft, Sparkles, Eye, Loader2 } from 'lucide-react'
 
@@ -40,14 +40,9 @@ export default function DivinationHistory() {
     if (!user) return
 
     try {
-      const { data, error } = await supabase
-        .from('divinations')
-        .select('*')
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: false })
-        .limit(50)
+      const { data, error } = await divinationApi.getHistory(user.id)
 
-      if (error) throw error
+      if (error) throw new Error(error.message)
       setRecords(data || [])
     } catch (error) {
       console.error('Error fetching history:', error)

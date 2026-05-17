@@ -1,10 +1,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-}
+import { handleCORS } from '../_shared/cors.ts'
+import { createServiceClient } from '../_shared/client.ts'
+import { jsonOk, jsonError } from '../_shared/response.ts'
 
 // ========== 天干地支历法计算 ==========
 
@@ -148,23 +145,18 @@ function buildPrompt(almanacZh: Record<string, unknown>): { system: string; user
 // ========== 主服务 ==========
 
 serve(async (req) => {
-  if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders })
-  }
+  const corsResponse = handleCORS(req)
+  if (corsResponse) return corsResponse
 
   try {
-    const supabaseUrl = Deno.env.get('SUPABASE_URL')!
-    const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
-    const supabase = createClient(supabaseUrl, supabaseKey)
+    const supabase = createServiceClient()
 
-    // 解析请求中的语言参数
     let lang = 'zh'
     try {
       const body = await req.json()
       if (body?.language === 'en') lang = 'en'
     } catch { /* no body, default zh */ }
 
-    // 使用北京时间计算今天日期
     const now = new Date()
     const bjOffset = 8 * 60 * 60 * 1000
     const bjDate = new Date(now.getTime() + bjOffset)
@@ -173,21 +165,18 @@ serve(async (req) => {
     const day = bjDate.getUTCDate()
     const todayStr = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
 
-    // 查缓存：今天是否已生成过（中英文一起缓存）
     const { data: cached } = await supabase
       .from('almanac_cache')
       .select('*')
       .eq('fortune_date', todayStr)
       .single()
 
-    // 清理上一版可能残留的带语言后缀缓存
     await supabase.from('almanac_cache').delete().like('fortune_date', `${todayStr}_%`)
 
     if (cached) {
       let almanacData = cached.almanac_data
       let fortuneData = cached.fortune_text
 
-      // fortune_text 列可能是 text 类型，存的 JSON 会以字符串返回
       if (typeof fortuneData === 'string') {
         try {
           const parsed = JSON.parse(fortuneData)
@@ -201,30 +190,18 @@ serve(async (req) => {
         } catch { /* not JSON */ }
       }
 
-      // 新格式：fortune_text 是 {zh, en} 对象
       if (typeof fortuneData === 'object' && fortuneData?.zh) {
         const almanac = almanacData?.zh ? almanacData[lang] || almanacData['zh'] : almanacData
         const fortune = fortuneData[lang] || fortuneData['zh']
-        return new Response(
-          JSON.stringify({
-            date: todayStr,
-            almanac,
-            fortune,
-            cached: true,
-          }),
-          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        )
+        return jsonOk({ date: todayStr, almanac, fortune, cached: true })
       }
 
-      // 旧格式缓存，删掉让它重新生成
       await supabase.from('almanac_cache').delete().eq('fortune_date', todayStr)
     }
 
-    // 计算老黄历（生成中英文两套）
     const almanacBilingual = getAlmanacData(year, month, day)
     const { system, user } = buildPrompt(almanacBilingual.zh)
 
-    // 调用 DeepSeek API，一次生成中英文运势
     const deepseekApiKey = Deno.env.get('DEEPSEEK_API_KEY')
     let fortuneBilingual: { zh: string; en: string }
 
@@ -266,27 +243,20 @@ serve(async (req) => {
       }
     }
 
-    // 写入缓存（中英文一起存）
     await supabase.from('almanac_cache').insert({
       fortune_date: todayStr,
       almanac_data: almanacBilingual,
       fortune_text: fortuneBilingual,
     })
 
-    return new Response(
-      JSON.stringify({
-        date: todayStr,
-        almanac: almanacBilingual[lang as 'zh' | 'en'],
-        fortune: fortuneBilingual[lang as 'zh' | 'en'],
-        cached: false,
-      }),
-      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    )
+    return jsonOk({
+      date: todayStr,
+      almanac: almanacBilingual[lang as 'zh' | 'en'],
+      fortune: fortuneBilingual[lang as 'zh' | 'en'],
+      cached: false,
+    })
   } catch (error) {
     console.error('daily-almanac error:', error)
-    return new Response(
-      JSON.stringify({ error: error.message }),
-      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    )
+    return jsonError((error as Error).message)
   }
 })

@@ -1,10 +1,8 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-}
+import { handleCORS } from '../_shared/cors.ts'
+import { createServiceClient } from '../_shared/client.ts'
+import { getAuthenticatedUser } from '../_shared/auth.ts'
+import { jsonOk, jsonError } from '../_shared/response.ts'
 
 interface StarInput {
   main_stars: string
@@ -16,67 +14,38 @@ interface StarInput {
 }
 
 serve(async (req) => {
-  if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders })
-  }
+  const corsResponse = handleCORS(req)
+  if (corsResponse) return corsResponse
 
   try {
-    const supabaseUrl = Deno.env.get('SUPABASE_URL')!
-    const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
-    const supabase = createClient(supabaseUrl, supabaseServiceKey)
+    const supabase = createServiceClient()
 
-    const authHeader = req.headers.get('Authorization')
-    if (!authHeader) {
-      return new Response(
-        JSON.stringify({ error: 'No authorization header' }),
-        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      )
-    }
-
-    const token = authHeader.replace('Bearer ', '')
-    const { data: { user }, error: authError } = await supabase.auth.getUser(token)
-
-    if (authError || !user) {
-      return new Response(
-        JSON.stringify({ error: 'Invalid token' }),
-        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      )
-    }
+    const { user, errorResponse } = await getAuthenticatedUser(req, supabase)
+    if (errorResponse) return errorResponse
 
     const { question, starInput } = await req.json()
 
     if (!question || !starInput) {
-      return new Response(
-        JSON.stringify({ error: 'Invalid request: question and starInput required' }),
-        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      )
+      return jsonError('Invalid request: question and starInput required', 400)
     }
 
     const { main_stars, main_stars_position, support_stars, support_stars_position, life_stage, stage_star_position } = starInput as StarInput
 
-    // Check user credits
     const { data: profile, error: profileError } = await supabase
       .from('profiles')
       .select('credits')
-      .eq('id', user.id)
+      .eq('id', user!.id)
       .single()
 
     if (profileError || !profile) {
-      return new Response(
-        JSON.stringify({ error: 'Profile not found' }),
-        { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      )
+      return jsonError('Profile not found', 404)
     }
 
     const CREDITS_PER_DIVINATION = 10
     if (profile.credits < CREDITS_PER_DIVINATION) {
-      return new Response(
-        JSON.stringify({ error: 'Insufficient credits' }),
-        { status: 402, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      )
+      return jsonError('Insufficient credits', 402)
     }
 
-    // Get prompt template
     const { data: promptData } = await supabase
       .from('prompts')
       .select('content')
@@ -123,12 +92,10 @@ serve(async (req) => {
       .replace('{stage_star_position}', stage_star_position)
       .replace('{question}', question)
 
-    // Get AI config
     const { data: configs } = await supabase.from('ai_configs').select('*')
     const configMap: Record<string, string> = {}
     configs?.forEach((c: { key: string; value: string }) => { configMap[c.key] = c.value })
 
-    // Call DeepSeek API
     const deepseekApiKey = Deno.env.get('DEEPSEEK_API_KEY')
     if (!deepseekApiKey) {
       const interpretation = `根据您的三位一体卦象：
@@ -147,11 +114,10 @@ serve(async (req) => {
 
 今日行动指引：顺应当前阶段节奏，把握关键时机。`
 
-      // Save divination
       const { data: saved } = await supabase
         .from('divinations')
         .insert({
-          user_id: user.id,
+          user_id: user!.id,
           question,
           cards: [`${main_stars}:${main_stars_position}`, `${support_stars}:${support_stars_position}`, `${life_stage}:${stage_star_position}`],
           interpretation,
@@ -159,16 +125,12 @@ serve(async (req) => {
         .select()
         .single()
 
-      // Deduct credits
       await supabase
         .from('profiles')
         .update({ credits: profile.credits - CREDITS_PER_DIVINATION })
-        .eq('id', user.id)
+        .eq('id', user!.id)
 
-      return new Response(
-        JSON.stringify({ id: saved?.id, interpretation }),
-        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      )
+      return jsonOk({ id: saved?.id, interpretation })
     }
 
     const openAIResponse = await fetch('https://api.deepseek.com/chat/completions', {
@@ -192,11 +154,10 @@ serve(async (req) => {
     const openAIData = await openAIResponse.json()
     const interpretation = openAIData.choices?.[0]?.message?.content || '解读生成中，请稍后再试。'
 
-    // Save divination
     const { data: saved, error: saveError } = await supabase
       .from('divinations')
       .insert({
-        user_id: user.id,
+        user_id: user!.id,
         question,
         cards: [`${main_stars}:${main_stars_position}`, `${support_stars}:${support_stars_position}`, `${life_stage}:${stage_star_position}`],
         interpretation,
@@ -208,22 +169,14 @@ serve(async (req) => {
       console.error('Save error:', saveError)
     }
 
-    // Deduct credits
     await supabase
       .from('profiles')
       .update({ credits: profile.credits - CREDITS_PER_DIVINATION })
-      .eq('id', user.id)
+      .eq('id', user!.id)
 
-    return new Response(
-      JSON.stringify({ id: saved?.id, interpretation }),
-      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    )
-
+    return jsonOk({ id: saved?.id, interpretation })
   } catch (error) {
     console.error('Error:', error)
-    return new Response(
-      JSON.stringify({ error: error.message }),
-      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    )
+    return jsonError((error as Error).message)
   }
 })

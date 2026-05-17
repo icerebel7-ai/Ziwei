@@ -8,7 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { supabase } from '@/lib/supabase'
+import { adminApi } from '@/api'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { toast } from 'sonner'
 import { Search, CreditCard } from 'lucide-react'
@@ -37,17 +37,7 @@ export default function UsersTab() {
   }, [page, searchQuery])
 
   const loadUsers = async () => {
-    let query = supabase
-      .from('profiles')
-      .select('*', { count: 'exact' })
-      .order('created_at', { ascending: false })
-      .range(page * pageSize, (page + 1) * pageSize - 1)
-
-    if (searchQuery) {
-      query = query.ilike('email', `%${searchQuery}%`)
-    }
-
-    const { data, count, error } = await query
+    const { data, count, error } = await adminApi.getUsers({ page, pageSize, search: searchQuery })
     if (error) {
       toast.error(t('toast.loadFailed'))
       return
@@ -66,11 +56,8 @@ export default function UsersTab() {
 
     const newCredits = Math.max(0, selectedUser.credits + adjustment)
     try {
-      const { error } = await supabase
-        .from('profiles')
-        .update({ credits: newCredits })
-        .eq('id', selectedUser.id)
-      if (error) throw error
+      const { error } = await adminApi.updateUserCredits(selectedUser.id, newCredits)
+      if (error) throw new Error(error.message)
       toast.success(`${t('toast.creditsAdjusted')}: ${selectedUser.credits} → ${newCredits}`)
       setSelectedUser(null)
       setCreditAdjustment('')
@@ -84,11 +71,8 @@ export default function UsersTab() {
     const newRole = user.role === 'admin' ? 'user' : 'admin'
     if (!confirm(`Change ${user.email} role to ${newRole}?`)) return
     try {
-      const { error } = await supabase
-        .from('profiles')
-        .update({ role: newRole })
-        .eq('id', user.id)
-      if (error) throw error
+      const { error } = await adminApi.toggleUserRole(user.id, newRole)
+      if (error) throw new Error(error.message)
       toast.success(`${t('toast.roleUpdated')}: ${newRole}`)
       loadUsers()
     } catch {

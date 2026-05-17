@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { supabase } from '@/lib/supabase'
+import { adminApi } from '@/api'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { toast } from 'sonner'
 import { Plus, Edit2, Trash2, Save, X } from 'lucide-react'
@@ -25,10 +25,7 @@ export default function KnowledgeTab() {
   }, [])
 
   const loadData = async () => {
-    const { data } = await supabase
-      .from('knowledge_base')
-      .select('*')
-      .order('created_at', { ascending: false })
+    const { data } = await adminApi.getKnowledgeItems()
     setItems(data || [])
   }
 
@@ -38,11 +35,11 @@ export default function KnowledgeTab() {
       return
     }
     try {
-      const { error } = await supabase.from('knowledge_base').insert({
+      const { error } = await adminApi.createKnowledgeItem({
         title: newItem.title,
         content: newItem.content,
       })
-      if (error) throw error
+      if (error) throw new Error(error.message)
       toast.success(t('toast.added'))
       setNewItem({ title: '', content: '' })
       loadData()
@@ -54,11 +51,11 @@ export default function KnowledgeTab() {
   const handleUpdate = async () => {
     if (!editing) return
     try {
-      const { error } = await supabase
-        .from('knowledge_base')
-        .update({ title: editing.title, content: editing.content })
-        .eq('id', editing.id)
-      if (error) throw error
+      const { error } = await adminApi.updateKnowledgeItem(editing.id, {
+        title: editing.title,
+        content: editing.content,
+      })
+      if (error) throw new Error(error.message)
       toast.success(t('toast.updated'))
       setEditing(null)
       loadData()
@@ -70,8 +67,8 @@ export default function KnowledgeTab() {
   const handleDelete = async (id: string) => {
     if (!confirm('Delete this item?')) return
     try {
-      const { error } = await supabase.from('knowledge_base').delete().eq('id', id)
-      if (error) throw error
+      const { error } = await adminApi.deleteKnowledgeItem(id)
+      if (error) throw new Error(error.message)
       toast.success(t('toast.deleted'))
       loadData()
     } catch {

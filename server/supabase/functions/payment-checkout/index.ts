@@ -1,10 +1,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-}
+import { handleCORS } from '../_shared/cors.ts'
+import { createServiceClient } from '../_shared/client.ts'
+import { jsonOk, jsonError } from '../_shared/response.ts'
 
 const PACKAGES: Record<string, { credits: number; bonus: number; price: number; paddlePriceId: string }> = {
   basic: { credits: 10, bonus: 0, price: 3.99, paddlePriceId: 'pri_01krtr4st3kw4tyqdj71rvkptt' },
@@ -13,21 +10,15 @@ const PACKAGES: Record<string, { credits: number; bonus: number; price: number; 
   ultimate: { credits: 100, bonus: 0, price: 31.99, paddlePriceId: 'pri_01krtr8v89aar054sypbpdjw2p' },
 }
 
-
 serve(async (req) => {
-  if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders })
-  }
+  const corsResponse = handleCORS(req)
+  if (corsResponse) return corsResponse
 
   try {
-    const supabaseUrl = Deno.env.get('SUPABASE_URL')!
-    const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
-
-    const supabase = createClient(supabaseUrl, supabaseServiceKey)
+    const supabase = createServiceClient()
 
     const { action, packageId, userId, sandbox } = await req.json()
 
-    // Determine environment based on frontend toggle (default: production)
     const isSandbox = sandbox === true
     const paddleApiKey = isSandbox
       ? Deno.env.get('PADDLE_API_KEY')!
@@ -42,34 +33,21 @@ serve(async (req) => {
           ? Deno.env.get('PADDLE_CLIENT_TOKEN')
           : Deno.env.get('PADDLE_CLIENT_TOKEN_PROD') || Deno.env.get('PADDLE_CLIENT_TOKEN')
         if (!clientToken) {
-          return new Response(
-            JSON.stringify({ error: 'Paddle client token not configured' }),
-            { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-          )
+          return jsonError('Paddle client token not configured', 500)
         }
-        return new Response(
-          JSON.stringify({ clientToken }),
-          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        )
+        return jsonOk({ clientToken })
       }
 
       case 'createCheckout': {
         if (!packageId || !userId) {
-          return new Response(
-            JSON.stringify({ error: 'Missing parameters' }),
-            { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-          )
+          return jsonError('Missing parameters', 400)
         }
 
         const pkg = PACKAGES[packageId]
         if (!pkg) {
-          return new Response(
-            JSON.stringify({ error: 'Invalid package' }),
-            { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-          )
+          return jsonError('Invalid package', 400)
         }
 
-        // Create payment log first
         const { data: payment, error: paymentError } = await supabase
           .from('payment_logs')
           .insert({
@@ -86,7 +64,6 @@ serve(async (req) => {
           throw paymentError
         }
 
-        // Create Paddle transaction via API
         const paddleRes = await fetch(`${paddleApiBase}/transactions`, {
           method: 'POST',
           headers: {
@@ -107,7 +84,6 @@ serve(async (req) => {
         if (!paddleRes.ok) {
           const errBody = await paddleRes.text()
           console.error('Paddle API error:', paddleRes.status, errBody)
-          // Mark payment as failed
           await supabase
             .from('payment_logs')
             .update({ status: 'failed', updated_at: new Date().toISOString() })
@@ -118,7 +94,6 @@ serve(async (req) => {
         const paddleData = await paddleRes.json()
         const transactionId = paddleData.data.id
 
-        // Update payment log with real Paddle transaction ID
         await supabase
           .from('payment_logs')
           .update({
@@ -127,24 +102,14 @@ serve(async (req) => {
           })
           .eq('id', payment.id)
 
-        return new Response(
-          JSON.stringify({ transactionId, paymentId: payment.id }),
-          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        )
+        return jsonOk({ transactionId, paymentId: payment.id })
       }
 
       default:
-        return new Response(
-          JSON.stringify({ error: 'Unknown action' }),
-          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        )
+        return jsonError('Unknown action', 400)
     }
-
   } catch (error) {
     console.error('Error:', error)
-    return new Response(
-      JSON.stringify({ error: error.message }),
-      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    )
+    return jsonError((error as Error).message)
   }
 })

@@ -7,7 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { supabase } from '@/lib/supabase'
+import { adminApi } from '@/api'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { toast } from 'sonner'
 import { Plus, Edit2, Trash2, ChevronUp, ChevronDown } from 'lucide-react'
@@ -33,19 +33,14 @@ export default function CasesTab() {
   }, [])
 
   const loadData = async () => {
-    let query = supabase.from('examples').select('*')
-    const { data, error } = await query.order('display_order', { ascending: true })
+    const { data, error } = await adminApi.getCases()
     if (error) {
-      // display_order column might not exist yet, fallback
-      const { data: fallbackData, error: fallbackError } = await supabase
-        .from('examples')
-        .select('*')
-        .order('created_at', { ascending: false })
+      const { data: fallbackData, error: fallbackError } = await adminApi.getCasesFallback()
       if (fallbackError) {
         toast.error(t('toast.loadFailed'))
         return
       }
-      setExamples((fallbackData || []).map((item, i) => ({ ...item, display_order: item.display_order ?? i })))
+      setExamples((fallbackData || []).map((item: any, i: number) => ({ ...item, display_order: item.display_order ?? i })))
       return
     }
     setExamples(data || [])
@@ -77,36 +72,31 @@ export default function CasesTab() {
 
     try {
       if (editingItem) {
-        const { error } = await supabase
-          .from('examples')
-          .update({
-            question: form.question,
-            interpretation_summary: form.interpretation_summary,
-            stars: starsArray,
-          })
-          .eq('id', editingItem.id)
-        if (error) throw error
+        const { error } = await adminApi.updateCase(editingItem.id, {
+          question: form.question,
+          interpretation_summary: form.interpretation_summary,
+          stars: starsArray,
+        })
+        if (error) throw new Error(error.message)
         toast.success(t('toast.updated'))
       } else {
         const maxOrder = examples.length > 0
           ? Math.max(...examples.map((e) => e.display_order ?? 0))
           : 0
-        // Try with display_order first, fallback without it
         const insertData: Record<string, unknown> = {
           question: form.question,
           interpretation_summary: form.interpretation_summary,
           stars: starsArray,
           display_order: maxOrder + 1,
         }
-        const { error } = await supabase.from('examples').insert(insertData)
+        const { error } = await adminApi.createCase(insertData)
         if (error) {
-          // Retry without display_order if column doesn't exist
-          const { error: retryError } = await supabase.from('examples').insert({
+          const { error: retryError } = await adminApi.createCase({
             question: form.question,
             interpretation_summary: form.interpretation_summary,
             stars: starsArray,
           })
-          if (retryError) throw retryError
+          if (retryError) throw new Error(retryError.message)
         }
         toast.success(t('toast.added'))
       }
@@ -120,8 +110,8 @@ export default function CasesTab() {
   const handleDelete = async (id: string) => {
     if (!confirm(t('admin.confirmDeleteCase'))) return
     try {
-      const { error } = await supabase.from('examples').delete().eq('id', id)
-      if (error) throw error
+      const { error } = await adminApi.deleteCase(id)
+      if (error) throw new Error(error.message)
       toast.success(t('toast.deleted'))
       loadData()
     } catch {
@@ -134,10 +124,7 @@ export default function CasesTab() {
     const current = examples[index]
     const above = examples[index - 1]
     try {
-      await Promise.all([
-        supabase.from('examples').update({ display_order: above.display_order }).eq('id', current.id),
-        supabase.from('examples').update({ display_order: current.display_order }).eq('id', above.id),
-      ])
+      await adminApi.reorderCases(current.id, above.display_order, above.id, current.display_order)
       loadData()
     } catch {
       toast.error(t('toast.reorderFailed'))
@@ -149,10 +136,7 @@ export default function CasesTab() {
     const current = examples[index]
     const below = examples[index + 1]
     try {
-      await Promise.all([
-        supabase.from('examples').update({ display_order: below.display_order }).eq('id', current.id),
-        supabase.from('examples').update({ display_order: current.display_order }).eq('id', below.id),
-      ])
+      await adminApi.reorderCases(current.id, below.display_order, below.id, current.display_order)
       loadData()
     } catch {
       toast.error(t('toast.reorderFailed'))

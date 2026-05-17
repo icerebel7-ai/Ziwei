@@ -1,14 +1,10 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-}
+import { handleCORS } from '../_shared/cors.ts'
+import { jsonOk, jsonError, jsonResponse } from '../_shared/response.ts'
 
 serve(async (req) => {
-  if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders })
-  }
+  const corsResponse = handleCORS(req)
+  if (corsResponse) return corsResponse
 
   try {
     const { password } = await req.json()
@@ -16,29 +12,16 @@ serve(async (req) => {
     const adminPassword = Deno.env.get('ADMIN_PASSWORD')
 
     if (!adminPassword) {
-      return new Response(
-        JSON.stringify({ error: 'Admin not configured' }),
-        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      )
+      return jsonError('Admin not configured', 500)
     }
 
     if (password !== adminPassword) {
-      return new Response(
-        JSON.stringify({ success: false, error: 'Invalid password' }),
-        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      )
+      return jsonResponse({ success: false, error: 'Invalid password' }, 401)
     }
 
-    return new Response(
-      JSON.stringify({ success: true }),
-      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    )
-
+    return jsonOk({ success: true })
   } catch (error) {
     console.error('Error:', error)
-    return new Response(
-      JSON.stringify({ error: error.message }),
-      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    )
+    return jsonError((error as Error).message)
   }
 })

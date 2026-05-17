@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { Button } from '@/components/ui/button'
-import { supabase } from '@/lib/supabase'
+import { fortuneApi } from '@/api'
 import { Sun, Sparkles, ArrowLeft, MapPin } from 'lucide-react'
 import { useDailyBlessing } from '@/hooks/useDailyBlessing'
 
@@ -33,9 +33,7 @@ export default function DailyFortune() {
   const fetchAlmanacFortune = async () => {
     setAlmanacLoading(true)
     try {
-      const { data, error } = await supabase.functions.invoke('daily-almanac', {
-        body: { language },
-      })
+      const { data, error } = await fortuneApi.getDailyAlmanac(language)
       if (error) throw error
       if (data) {
         setAlmanac(data.almanac)
