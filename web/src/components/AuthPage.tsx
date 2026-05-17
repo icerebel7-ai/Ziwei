@@ -33,6 +33,7 @@ type RegisterFormData = z.infer<typeof registerSchema>
 export default function AuthPage() {
   const [searchParams] = useSearchParams()
   const mode = searchParams.get('mode') || 'login'
+  const redirectTo = searchParams.get('redirect') || '/'
   const navigate = useNavigate()
   const { user, signIn, signUp, signInWithOAuth, verifyOtp, resendOtp } = useAuth()
   const { t, language } = useLanguage()
@@ -64,9 +65,9 @@ export default function AuthPage() {
 
   useEffect(() => {
     if (user) {
-      navigate('/')
+      navigate(redirectTo)
     }
-  }, [user, navigate])
+  }, [user, navigate, redirectTo])
 
   // Resend cooldown timer
   useEffect(() => {
@@ -79,7 +80,7 @@ export default function AuthPage() {
     setIsLoading(true)
     try {
       await signIn(data.email, data.password)
-      navigate('/')
+      navigate(redirectTo)
     } catch (error) {
       console.error('Login error:', error)
     } finally {
@@ -107,7 +108,7 @@ export default function AuthPage() {
     setIsLoading(true)
     try {
       await verifyOtp(pendingVerificationEmail, otpCode)
-      navigate('/')
+      navigate(redirectTo)
     } catch (error) {
       console.error('Verify error:', error)
     } finally {
@@ -233,7 +234,7 @@ export default function AuthPage() {
             {/* Tab Switch */}
             <div className="flex mb-6 bg-white/5 rounded-lg p-1">
               <button
-                onClick={() => navigate('/auth?mode=login')}
+                onClick={() => navigate(`/auth?mode=login${redirectTo !== '/' ? `&redirect=${encodeURIComponent(redirectTo)}` : ''}`)}
                 className={cn(
                   'flex-1 py-2 px-4 rounded-md text-sm font-medium transition-all',
                   isLogin
@@ -244,7 +245,7 @@ export default function AuthPage() {
                 {t('auth.login')}
               </button>
               <button
-                onClick={() => navigate('/auth?mode=register')}
+                onClick={() => navigate(`/auth?mode=register${redirectTo !== '/' ? `&redirect=${encodeURIComponent(redirectTo)}` : ''}`)}
                 className={cn(
                   'flex-1 py-2 px-4 rounded-md text-sm font-medium transition-all',
                   !isLogin
@@ -461,7 +462,7 @@ export default function AuthPage() {
         <p className="text-center mt-6 text-gray-400 text-sm">
           {isLogin ? t('auth.noAccount') : t('auth.hasAccount')}{' '}
           <button
-            onClick={() => navigate(isLogin ? '/auth?mode=register' : '/auth?mode=login')}
+            onClick={() => navigate(isLogin ? `/auth?mode=register${redirectTo !== '/' ? `&redirect=${encodeURIComponent(redirectTo)}` : ''}` : `/auth?mode=login${redirectTo !== '/' ? `&redirect=${encodeURIComponent(redirectTo)}` : ''}`)}
             className="text-primary-400 hover:text-primary-300 font-medium"
           >
             {isLogin ? t('auth.register') : t('auth.login')}

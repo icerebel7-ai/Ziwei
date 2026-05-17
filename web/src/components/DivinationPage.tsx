@@ -39,7 +39,7 @@ export default function DivinationPage() {
 
   useEffect(() => {
     if (!user) {
-      navigate('/auth?mode=login')
+      navigate('/auth?mode=login&redirect=/divination')
     }
   }, [user, navigate])
 

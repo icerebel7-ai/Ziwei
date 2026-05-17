@@ -130,7 +130,7 @@ export default function HomePage() {
               {t('home.hero.subtitle')}
             </p>
 
-            <Link to={user ? '/divination' : '/auth?mode=register'}>
+            <Link to={user ? '/divination' : '/auth?mode=login&redirect=/divination'}>
               <Button variant="accent" size="xl" className="text-lg group">
                 {t('home.hero.cta')}
                 <ArrowRight className="ml-2 h-5 w-5 group-hover:translate-x-1 transition-transform" />
@@ -422,7 +422,7 @@ export default function HomePage() {
                 <p className="text-gray-300 mb-8">
                   {language === 'zh' ? '每一次占卜都是一次与命运对话的机会' : 'Each divination is an opportunity to converse with destiny'}
                 </p>
-                <Link to={user ? '/divination' : '/auth?mode=register'}>
+                <Link to={user ? '/divination' : '/auth?mode=login&redirect=/divination'}>
                   <Button variant="accent" size="xl">{t('home.hero.cta')}</Button>
                 </Link>
               </CardContent>
