@@ -426,11 +426,11 @@ export default function ProfilePage() {
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
-              className="w-full max-w-2xl max-h-[80vh] overflow-y-auto bg-gray-900 border border-purple-500/20 rounded-xl"
+              className="w-full max-w-2xl max-h-[80vh] overflow-y-auto bg-[#0D1E3C] border border-[#D4AF37]/20 rounded-2xl shadow-xl shadow-black/40"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="sticky top-0 bg-gray-900/95 backdrop-blur-sm p-4 border-b border-white/10 flex items-center justify-between">
-                <h2 className="text-lg font-semibold text-white">
+              <div className="sticky top-0 bg-[#0D1E3C]/95 backdrop-blur-sm p-4 border-b border-[#D4AF37]/10 flex items-center justify-between">
+                <h2 className="text-lg font-semibold text-[#F5ECC8]">
                   {language === 'zh' ? '占卜详情' : 'Divination Details'}
                 </h2>
                 <Button
@@ -443,12 +443,12 @@ export default function ProfilePage() {
               </div>
               <div className="p-6 space-y-6">
                 <div>
-                  <p className="text-sm text-gray-500">
+                  <p className="text-sm text-[#D4AF37]/60">
                     {formatDateTime(selectedRecord.created_at, language)}
                   </p>
                 </div>
                 <div>
-                  <h3 className="text-sm text-gray-400 mb-2">
+                  <h3 className="text-sm text-[#A8B8CC] mb-2">
                     {language === 'zh' ? '您的问题' : 'Your Question'}
                   </h3>
                   <p className="text-white text-lg">
@@ -456,7 +456,7 @@ export default function ProfilePage() {
                   </p>
                 </div>
                 <div>
-                  <h3 className="text-sm text-gray-400 mb-3">
+                  <h3 className="text-sm text-[#A8B8CC] mb-3">
                     {language === 'zh' ? '抽取的卡牌' : 'Drawn Cards'}
                   </h3>
                   <div className="grid grid-cols-3 gap-3">
@@ -469,27 +469,43 @@ export default function ProfilePage() {
                       return (
                         <div
                           key={raw}
-                          className={`p-3 rounded-lg bg-gradient-to-br ${card.gradient}`}
+                          className="relative rounded-xl overflow-hidden border border-yellow-400/20 shadow-lg"
                         >
-                          <p className="text-center text-sm font-medium text-white">
-                            {language === 'zh' ? card.nameZh : card.nameEn}
-                          </p>
-                          <p className="text-center text-xs text-white/70 mt-1">
-                            {position === 'reversed'
-                              ? (language === 'zh' ? '逆位' : 'Reversed')
-                              : (language === 'zh' ? '正位' : 'Upright')}
-                          </p>
+                          <div className="relative aspect-[9/16] overflow-hidden">
+                            <div className={`absolute inset-0 bg-gradient-to-br ${card.gradient}`} />
+                            <img
+                              src={card.image}
+                              alt=""
+                              className="absolute inset-0 w-full h-full object-cover opacity-80"
+                              onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }}
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
+                            <div className="absolute inset-0 flex flex-col items-center justify-end pb-3 px-2">
+                              <p className="text-sm font-bold text-white drop-shadow-lg">
+                                {language === 'zh' ? card.nameZh : card.nameEn}
+                              </p>
+                              <span className={`mt-1 px-2 py-0.5 text-[10px] font-medium rounded-full ${
+                                position === 'reversed'
+                                  ? 'bg-red-500/20 text-red-300 border border-red-500/30'
+                                  : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                              }`}>
+                                {position === 'reversed'
+                                  ? (language === 'zh' ? '逆位' : 'Reversed')
+                                  : (language === 'zh' ? '正位' : 'Upright')}
+                              </span>
+                            </div>
+                          </div>
                         </div>
                       )
                     })}
                   </div>
                 </div>
                 <div>
-                  <h3 className="text-sm text-gray-400 mb-2">
+                  <h3 className="text-sm text-[#A8B8CC] mb-2">
                     {language === 'zh' ? 'AI解读' : 'AI Interpretation'}
                   </h3>
-                  <div className="p-4 rounded-lg bg-gradient-to-br from-yellow-50 to-orange-50">
-                    <p className="text-gray-800 whitespace-pre-wrap leading-relaxed">
+                  <div className="p-4 rounded-xl bg-[#0A1628] border border-[#D4AF37]/10">
+                    <p className="text-gray-200 whitespace-pre-wrap leading-relaxed">
                       {selectedRecord.interpretation}
                     </p>
                   </div>

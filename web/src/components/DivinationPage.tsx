@@ -161,6 +161,12 @@ export default function DivinationPage() {
                         {...register('question', { required: true, minLength: 5 })}
                         placeholder={t('divination.inputPlaceholder')}
                         className="w-full h-32 px-4 py-3 bg-white/5 border border-white/20 rounded-lg text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500 resize-none"
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && !e.shiftKey) {
+                            e.preventDefault()
+                            handleSubmit(onSubmit)()
+                          }
+                        }}
                       />
                       {errors.question && (
                         <p className="text-red-500 text-sm mt-2">
@@ -217,135 +223,141 @@ export default function DivinationPage() {
             </motion.div>
           )}
 
-          {/* Drawing State */}
-          {(state === 'drawing' || state === 'revealing' || state === 'interpreting') && (
+          {/* Drawing / Interpreting / Result — unified layout */}
+          {(state === 'drawing' || state === 'revealing' || state === 'interpreting' || state === 'result') && (
             <motion.div
-              key="drawing"
+              key="divination-flow"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               className="space-y-6"
             >
-              <Card className="bg-gray-900/80 border-purple-500/20">
-                <CardContent className="p-4">
-                  <p className="text-gray-400 text-sm">{t('divination.yourQuestion')}</p>
-                  <p className="text-white text-lg mt-1">{question}</p>
-                </CardContent>
-              </Card>
-
-              <CardDeck
-                drawnCards={drawnCards.length > 0 ? drawnCards : drawCards()}
-                isDrawing={state === 'drawing'}
-                onDrawComplete={handleDrawComplete}
-              />
-
-              {state === 'interpreting' && (
-                <div className="flex flex-col items-center gap-4 py-8">
-                  <Loader2 className="h-12 w-12 text-yellow-400 animate-spin" />
-                  <p className="text-white text-lg">
-                    {t('divination.interpreting')}
-                  </p>
-                </div>
-              )}
-            </motion.div>
-          )}
-
-          {/* Result State */}
-          {state === 'result' && result && (
-            <motion.div
-              key="result"
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              className="space-y-6"
-            >
               {/* Question */}
-              <div className="rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 p-6">
-                <p className="text-sm text-purple-300/70 mb-2">
-                  {t('divination.yourQuestion')}
-                </p>
-                <p className="text-lg text-white/90 leading-relaxed">{result.question}</p>
-              </div>
-
-              {/* Drawn Cards - Mystical */}
-              <div className="rounded-2xl bg-gradient-to-br from-purple-900/60 via-indigo-900/40 to-violet-900/60 backdrop-blur-md border border-yellow-400/20 shadow-lg shadow-purple-900/30 overflow-hidden">
+              <motion.div layout className="rounded-2xl bg-[#0D1E3C] border border-[#D4AF37]/20 shadow-lg overflow-hidden">
                 <div className="px-6 pt-5 pb-4 flex items-center gap-3 border-b border-white/10">
-                  <Sparkles className="h-5 w-5 text-yellow-400" />
-                  <h3 className="text-lg font-bold text-yellow-100 tracking-wide">
-                    {t('divination.drawnCards')}
+                  <Sparkles className="h-5 w-5 text-[#D4AF37]" />
+                  <h3 className="text-lg font-bold text-[#F5ECC8] tracking-wide">
+                    {t('divination.yourQuestion')}
                   </h3>
                 </div>
-                <div className="p-4 md:p-6">
-                  <div className="grid grid-cols-3 gap-3 md:gap-4">
-                    {result.drawnCards.map((d) => (
-                      <div
-                        key={d.card.id}
-                        className="relative group rounded-xl overflow-hidden border border-yellow-400/20 shadow-lg shadow-purple-900/20"
-                      >
-                        <div className="relative aspect-[3/4] overflow-hidden">
-                          <div className={cn('absolute inset-0 bg-gradient-to-br', d.card.gradient)} />
-                          <img
-                            src={d.card.image}
-                            alt=""
-                            className="absolute inset-0 w-full h-full object-cover opacity-80"
-                            onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }}
-                          />
-                          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
-                          <div className="absolute inset-0 flex flex-col items-center justify-end pb-4 px-3">
-                            <span className="px-2 py-0.5 text-[10px] font-medium rounded-full bg-yellow-400/20 text-yellow-300 border border-yellow-400/30 mb-2">
-                              {{ main: '主星', auxiliary: '辅星', stage: '长生' }[d.card.layer]}
-                            </span>
-                            <p className="text-lg font-bold text-white drop-shadow-lg">
-                              {language === 'zh' ? d.card.nameZh : d.card.nameEn}
-                            </p>
-                            {d.card.layer !== 'stage' && (
+                <div className="px-6 py-5">
+                  <p className="text-lg text-white/90 leading-relaxed">{question || result?.question}</p>
+                </div>
+              </motion.div>
+
+              {/* Cards area */}
+              <motion.div layout>
+                {state !== 'result' ? (
+                  <CardDeck
+                    drawnCards={drawnCards.length > 0 ? drawnCards : drawCards()}
+                    isDrawing={state === 'drawing'}
+                    onDrawComplete={handleDrawComplete}
+                  />
+                ) : result && (
+                  <div className="rounded-2xl bg-[#0D1E3C] border border-[#D4AF37]/20 shadow-lg overflow-hidden">
+                    <div className="px-6 pt-5 pb-4 flex items-center gap-3 border-b border-white/10">
+                      <Sparkles className="h-5 w-5 text-[#D4AF37]" />
+                      <h3 className="text-lg font-bold text-[#F5ECC8] tracking-wide">
+                        {t('divination.drawnCards')}
+                      </h3>
+                    </div>
+                    <div className="p-4 md:p-6">
+                      <div className="flex items-center justify-center gap-4 md:gap-8">
+                        {result.drawnCards.map((d) => (
+                          <div
+                            key={d.card.id}
+                            className="relative rounded-2xl overflow-hidden border-2 border-yellow-400/50 shadow-xl w-40 md:w-52 h-80"
+                          >
+                            <div className={cn('absolute inset-0 bg-gradient-to-br', d.card.gradient)} />
+                            <img
+                              src={d.card.image}
+                              alt=""
+                              className="absolute inset-0 w-full h-full object-cover"
+                              onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }}
+                            />
+                            <div className="absolute inset-0 bg-black/30" />
+                            <div className="absolute inset-0 flex flex-col items-center justify-center p-4">
+                              <span className="px-3 py-1 text-xs font-medium rounded-full bg-yellow-400/20 text-yellow-400 mb-4">
+                                {{ main: '主星', auxiliary: '辅星', stage: '长生' }[d.card.layer]}
+                              </span>
+                              <p className="text-2xl font-bold text-white text-center drop-shadow-lg mb-3">
+                                {language === 'zh' ? d.card.nameZh : d.card.nameEn}
+                              </p>
                               <span className={cn(
-                                'mt-1.5 px-2.5 py-0.5 text-xs font-medium rounded-full',
+                                'px-4 py-1.5 text-sm font-medium rounded-full',
                                 d.isReversed
-                                  ? 'bg-red-500/20 text-red-300 border border-red-500/30'
-                                  : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                                  ? 'bg-red-500/20 text-red-400'
+                                  : 'bg-emerald-500/20 text-emerald-400'
                               )}>
                                 {d.isReversed
                                   ? (language === 'zh' ? '逆位' : 'Reversed')
                                   : (language === 'zh' ? '正位' : 'Upright')}
                               </span>
-                            )}
+                            </div>
                           </div>
-                        </div>
+                        ))}
                       </div>
-                    ))}
+                    </div>
                   </div>
-                </div>
-              </div>
+                )}
+              </motion.div>
 
-              {/* AI Interpretation - Mystical */}
-              <div className="rounded-2xl bg-gradient-to-br from-purple-900/60 via-indigo-900/40 to-violet-900/60 backdrop-blur-md border border-yellow-400/20 shadow-lg shadow-purple-900/30 overflow-hidden">
-                <div className="px-6 pt-5 pb-4 flex items-center gap-3 border-b border-white/10">
-                  <Sparkles className="h-5 w-5 text-yellow-400 animate-pulse" />
-                  <h3 className="text-lg font-bold text-yellow-100 tracking-wide">
-                    {t('divination.interpretation')}
-                  </h3>
-                </div>
-                <div className="px-6 py-5">
-                  <p className="text-gray-200 whitespace-pre-wrap leading-relaxed text-base font-display">
-                    {result.interpretation}
-                  </p>
-                </div>
-              </div>
+              {/* Interpreting loader */}
+              <AnimatePresence>
+                {state === 'interpreting' && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -10 }}
+                    className="flex flex-col items-center gap-4 py-8"
+                  >
+                    <Loader2 className="h-12 w-12 text-yellow-400 animate-spin" />
+                    <p className="text-white text-lg">
+                      {t('divination.interpreting')}
+                    </p>
+                  </motion.div>
+                )}
+              </AnimatePresence>
 
-              <div className="flex justify-center gap-4">
-                <Button variant="secondary" onClick={() => navigate('/')}>
-                  {t('nav.back')}
-                </Button>
-                <Button variant="secondary" onClick={() => setShareModalOpen(true)}>
-                  <Share2 className="h-5 w-5 mr-2" />
-                  {t('referral.share')}
-                </Button>
-                <Button variant="accent" onClick={resetDivination}>
-                  <Sparkles className="h-5 w-5 mr-2" />
-                  {t('divination.drawAgain')}
-                </Button>
-              </div>
+              {/* AI Interpretation — slides in */}
+              <AnimatePresence>
+                {state === 'result' && result && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.5 }}
+                    className="space-y-6"
+                  >
+                    <div className="rounded-2xl bg-[#0D1E3C] border border-[#D4AF37]/20 shadow-lg overflow-hidden">
+                      <div className="px-6 pt-5 pb-4 flex items-center gap-3 border-b border-white/10">
+                        <Sparkles className="h-5 w-5 text-[#D4AF37] animate-pulse" />
+                        <h3 className="text-lg font-bold text-[#F5ECC8] tracking-wide">
+                          {t('divination.interpretation')}
+                        </h3>
+                      </div>
+                      <div className="px-6 py-5">
+                        <p className="text-gray-200 whitespace-pre-wrap leading-relaxed text-base font-display">
+                          {result.interpretation}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex justify-center gap-4">
+                      <Button variant="secondary" onClick={() => navigate('/')}>
+                        {t('nav.back')}
+                      </Button>
+                      <Button variant="secondary" onClick={() => setShareModalOpen(true)}>
+                        <Share2 className="h-5 w-5 mr-2" />
+                        {t('referral.share')}
+                      </Button>
+                      <Button variant="accent" onClick={resetDivination}>
+                        <Sparkles className="h-5 w-5 mr-2" />
+                        {t('divination.drawAgain')}
+                      </Button>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </motion.div>
           )}
         </AnimatePresence>

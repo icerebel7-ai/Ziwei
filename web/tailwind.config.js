@@ -34,7 +34,8 @@ export default {
       },
       fontFamily: {
         sans: ['Inter', 'system-ui', 'sans-serif'],
-        display: ['Georgia', 'serif'],
+        display: ['"Playfair Display"', '"Noto Serif SC"', 'Georgia', 'serif'],
+        serif: ['"Noto Serif SC"', '"Playfair Display"', 'Georgia', 'serif'],
       },
       animation: {
         'float': 'float 3s ease-in-out infinite',
@@ -57,7 +58,7 @@ export default {
       },
       backgroundImage: {
         'gradient-radial': 'radial-gradient(var(--tw-gradient-stops))',
-        'hero-gradient': 'linear-gradient(to bottom right, #581c87, #312e81, #1e3a5f)',
+        'hero-gradient': 'linear-gradient(to bottom right, #0A1628, #0D1E3C, #091422)',
         'gold-gradient': 'linear-gradient(to right, #facc15, #f97316)',
         'card-gradient': 'linear-gradient(to bottom right, #fefce8, #fff7ed)',
       },

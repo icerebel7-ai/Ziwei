@@ -219,16 +219,32 @@ export default function DivinationHistory() {
                       return (
                         <div
                           key={raw}
-                          className={`p-3 rounded-lg bg-gradient-to-br ${card.gradient}`}
+                          className="relative rounded-xl overflow-hidden border border-yellow-400/20 shadow-lg"
                         >
-                          <p className="text-center text-sm font-medium text-white">
-                            {language === 'zh' ? card.nameZh : card.nameEn}
-                          </p>
-                          <p className="text-center text-xs text-white/70 mt-1">
-                            {position === 'reversed'
-                              ? (language === 'zh' ? '逆位' : 'Reversed')
-                              : (language === 'zh' ? '正位' : 'Upright')}
-                          </p>
+                          <div className="relative aspect-[9/16] overflow-hidden">
+                            <div className={`absolute inset-0 bg-gradient-to-br ${card.gradient}`} />
+                            <img
+                              src={card.image}
+                              alt=""
+                              className="absolute inset-0 w-full h-full object-cover opacity-80"
+                              onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }}
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
+                            <div className="absolute inset-0 flex flex-col items-center justify-end pb-3 px-2">
+                              <p className="text-sm font-bold text-white drop-shadow-lg">
+                                {language === 'zh' ? card.nameZh : card.nameEn}
+                              </p>
+                              <span className={`mt-1 px-2 py-0.5 text-[10px] font-medium rounded-full ${
+                                position === 'reversed'
+                                  ? 'bg-red-500/20 text-red-300 border border-red-500/30'
+                                  : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                              }`}>
+                                {position === 'reversed'
+                                  ? (language === 'zh' ? '逆位' : 'Reversed')
+                                  : (language === 'zh' ? '正位' : 'Upright')}
+                              </span>
+                            </div>
+                          </div>
                         </div>
                       )
                     })}

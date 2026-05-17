@@ -33,11 +33,13 @@ export default function CardDeck({ drawnCards, isDrawing, onDrawComplete }: Card
   const { language } = useLanguage()
   const [showCards, setShowCards] = useState(false)
   const [flippedCards, setFlippedCards] = useState<boolean[]>([false, false, false])
+  const [allRevealed, setAllRevealed] = useState(false)
 
   useEffect(() => {
     if (isDrawing) {
       setShowCards(false)
       setFlippedCards([false, false, false])
+      setAllRevealed(false)
     }
   }, [isDrawing])
 
@@ -51,18 +53,11 @@ export default function CardDeck({ drawnCards, isDrawing, onDrawComplete }: Card
   }, [drawnCards, isDrawing])
 
   useEffect(() => {
-    if (showCards && flippedCards.every((f) => !f)) {
-      const timers = [
-        setTimeout(() => setFlippedCards([true, false, false]), 800),
-        setTimeout(() => setFlippedCards([true, true, false]), 1400),
-        setTimeout(() => {
-          setFlippedCards([true, true, true])
-          setTimeout(onDrawComplete, 500)
-        }, 2000),
-      ]
-      return () => timers.forEach(clearTimeout)
+    if (flippedCards.every((f) => f) && !allRevealed) {
+      setAllRevealed(true)
+      setTimeout(onDrawComplete, 600)
     }
-  }, [showCards])
+  }, [flippedCards])
 
   const handleCardClick = (index: number) => {
     if (!flippedCards[index]) {
@@ -72,42 +67,65 @@ export default function CardDeck({ drawnCards, isDrawing, onDrawComplete }: Card
     }
   }
 
+  const handleRevealAll = () => {
+    setFlippedCards([true, false, false])
+    setTimeout(() => setFlippedCards([true, true, false]), 300)
+    setTimeout(() => setFlippedCards([true, true, true]), 600)
+  }
+
   if (!showCards || drawnCards.length !== 3) {
     return <MysticalDrawingAnimation language={language} />
   }
 
-  return (
-    <div className="relative h-96 flex items-center justify-center">
-      <div className="absolute inset-0 bg-gradient-radial from-yellow-400/10 via-transparent to-transparent" />
+  const hasUnflipped = flippedCards.some((f) => !f)
 
-      <div className="relative flex items-center justify-center gap-4 md:gap-8">
-        {drawnCards.map((drawnCard, index) => (
-          <motion.div
-            key={drawnCard.card.id}
-            initial={{ opacity: 0, x: -100, rotate: -10 }}
-            animate={{ opacity: 1, x: 0, rotate: 0 }}
-            transition={{
-              duration: 0.6,
-              delay: index * 0.15,
-              type: 'spring',
-              stiffness: 100,
-            }}
-            className="relative"
-            style={{
-              zIndex: drawnCards.length - index,
-              transform: `translateX(${index * 20}px) rotate(${(index - 1) * 5}deg)`,
-            }}
-          >
-            <DivinationCard
-              drawnCard={drawnCard}
-              index={index}
-              isFlipped={flippedCards[index]}
-              onClick={() => handleCardClick(index)}
-              className="w-40 md:w-52"
-            />
-          </motion.div>
-        ))}
+  return (
+    <div className="relative flex flex-col items-center justify-center">
+      <div className="relative h-96 w-full flex items-center justify-center">
+        <div className="absolute inset-0 bg-gradient-radial from-yellow-400/10 via-transparent to-transparent" />
+
+        <div className="relative flex items-center justify-center gap-4 md:gap-8">
+          {drawnCards.map((drawnCard, index) => (
+            <motion.div
+              key={drawnCard.card.id}
+              initial={{ opacity: 0, x: -100, rotate: -10 }}
+              animate={{ opacity: 1, x: 0, rotate: 0 }}
+              transition={{
+                duration: 0.6,
+                delay: index * 0.15,
+                type: 'spring',
+                stiffness: 100,
+              }}
+              className="relative"
+              style={{
+                zIndex: drawnCards.length - index,
+                transform: `translateX(${index * 20}px) rotate(${(index - 1) * 5}deg)`,
+              }}
+            >
+              <DivinationCard
+                drawnCard={drawnCard}
+                index={index}
+                isFlipped={flippedCards[index]}
+                onClick={() => handleCardClick(index)}
+                className="w-40 md:w-52"
+              />
+            </motion.div>
+          ))}
+        </div>
       </div>
+
+      {/* Reveal all button */}
+      {hasUnflipped && (
+        <motion.button
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.8 }}
+          onClick={handleRevealAll}
+          className="mt-4 px-6 py-2.5 rounded-full bg-[#D4AF37]/20 border border-[#D4AF37]/40 text-[#D4AF37] font-medium text-sm hover:bg-[#D4AF37]/30 transition-colors"
+        >
+          {language === 'zh' ? '一键翻牌' : 'Reveal All'}
+        </motion.button>
+      )}
 
       <AnimatePresence>
         {isDrawing && (
@@ -258,30 +276,43 @@ function MysticalDrawingAnimation({ language }: { language: 'zh' | 'en' }) {
         />
       ))}
 
-      {/* Center — "卦" with golden-purple gradient glow */}
+      {/* Center — Bagua (八卦) spinning diagram */}
       <motion.div
-        className="relative z-10 w-20 h-20 rounded-full flex items-center justify-center"
-        style={{
-          background: 'radial-gradient(circle, rgba(251,191,36,0.15) 0%, rgba(147,51,234,0.08) 60%, transparent 100%)',
-          boxShadow: '0 0 40px rgba(251,191,36,0.15), 0 0 80px rgba(147,51,234,0.1)',
-        }}
-        animate={{ scale: [1, 1.06, 1] }}
-        transition={{ duration: 2.5, repeat: Infinity, ease: 'easeInOut' }}
+        className="relative z-10 w-28 h-28 flex items-center justify-center"
+        animate={{ rotate: 360 }}
+        transition={{ duration: 20, repeat: Infinity, ease: 'linear' }}
       >
-        <motion.span
-          className="text-3xl font-bold font-display"
-          style={{
-            background: 'linear-gradient(135deg, #fbbf24, #f59e0b, #d8b4fe, #fbbf24)',
-            backgroundClip: 'text',
-            WebkitBackgroundClip: 'text',
-            WebkitTextFillColor: 'transparent',
-            filter: 'drop-shadow(0 0 8px rgba(251,191,36,0.4))',
-          }}
-          animate={{ rotate: [0, 5, -5, 0] }}
-          transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
-        >
-          卦
-        </motion.span>
+        <svg viewBox="0 0 200 200" className="w-full h-full" style={{ filter: 'drop-shadow(0 0 12px rgba(251,191,36,0.3))' }}>
+          {/* Outer bagua trigrams ring */}
+          {[0, 45, 90, 135, 180, 225, 270, 315].map((angle, i) => {
+            const rad = (angle * Math.PI) / 180
+            const x = 100 + 80 * Math.cos(rad)
+            const y = 100 + 80 * Math.sin(rad)
+            const trigrams = ['☰', '☱', '☲', '☳', '☴', '☵', '☶', '☷']
+            return (
+              <text
+                key={i}
+                x={x}
+                y={y}
+                textAnchor="middle"
+                dominantBaseline="central"
+                fill="#D4AF37"
+                fontSize="14"
+                opacity="0.8"
+              >
+                {trigrams[i]}
+              </text>
+            )
+          })}
+          {/* Yin-Yang (太极) */}
+          <circle cx="100" cy="100" r="35" fill="#D4AF37" opacity="0.15" />
+          <path d="M100 65 A35 35 0 0 1 100 135 A17.5 17.5 0 0 1 100 100 A17.5 17.5 0 0 0 100 65" fill="#D4AF37" opacity="0.9" />
+          <path d="M100 135 A35 35 0 0 1 100 65 A17.5 17.5 0 0 1 100 100 A17.5 17.5 0 0 0 100 135" fill="#0D1E3C" stroke="#D4AF37" strokeWidth="0.5" opacity="0.9" />
+          <circle cx="100" cy="82.5" r="5" fill="#0D1E3C" />
+          <circle cx="100" cy="117.5" r="5" fill="#D4AF37" />
+          {/* Outer circle border */}
+          <circle cx="100" cy="100" r="60" fill="none" stroke="#D4AF37" strokeWidth="0.8" opacity="0.4" />
+        </svg>
       </motion.div>
 
       {/* Phase text — golden-purple gradient */}

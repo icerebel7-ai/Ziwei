@@ -18,10 +18,14 @@ export function useDailyBlessing(): UseDailyBlessingReturn {
   const { language } = useLanguage()
   const navigate = useNavigate()
 
-  const [blessing, setBlessing] = useState('')
+  const [blessingBilingual, setBlessingBilingual] = useState<{ zh: string; en: string } | null>(null)
   const [isDrawing, setIsDrawing] = useState(false)
   const [hasDrawnToday, setHasDrawnToday] = useState(false)
   const [fortuneEnabled, setFortuneEnabled] = useState(true)
+
+  const blessing = blessingBilingual
+    ? (language === 'zh' ? blessingBilingual.zh : blessingBilingual.en)
+    : ''
 
   useEffect(() => {
     const checkEnabled = async () => {
@@ -54,7 +58,22 @@ export function useDailyBlessing(): UseDailyBlessingReturn {
         .limit(1)
         .single()
       if (data) {
-        setBlessing(data.message)
+        try {
+          const parsed = JSON.parse(data.message)
+          setBlessingBilingual({ zh: parsed.zh, en: parsed.en })
+        } catch {
+          const { data: match } = await supabase
+            .from('blessings')
+            .select('content_zh, content_en')
+            .eq('content_zh', data.message)
+            .limit(1)
+            .single()
+          if (match) {
+            setBlessingBilingual({ zh: match.content_zh, en: match.content_en })
+          } else {
+            setBlessingBilingual({ zh: data.message, en: data.message })
+          }
+        }
         setHasDrawnToday(true)
       }
     } catch {
@@ -80,7 +99,7 @@ export function useDailyBlessing(): UseDailyBlessingReturn {
       }
 
       const picked = allBlessings[Math.floor(Math.random() * allBlessings.length)]
-      const message = language === 'zh' ? picked.content_zh : picked.content_en
+      const message = JSON.stringify({ zh: picked.content_zh, en: picked.content_en })
 
       await supabase.from('daily_fortunes').insert({
         user_id: user.id,
@@ -88,7 +107,7 @@ export function useDailyBlessing(): UseDailyBlessingReturn {
         message,
       })
 
-      setBlessing(message)
+      setBlessingBilingual({ zh: picked.content_zh, en: picked.content_en })
       setHasDrawnToday(true)
       toast.success(language === 'zh' ? '寄语已抽取！' : 'Blessing drawn!')
     } catch (error) {

@@ -1,13 +1,14 @@
 import { Link } from 'react-router-dom'
-import { motion } from 'framer-motion'
+import { motion, AnimatePresence } from 'framer-motion'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useAuth } from '@/contexts/AuthContext'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { Sparkles, Compass, Shield, Sun, Star, ArrowRight, MapPin } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Sparkles, Compass, Shield, Sun, ArrowRight, MapPin, Star } from 'lucide-react'
+import { useEffect, useState, useMemo } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useDailyBlessing } from '@/hooks/useDailyBlessing'
+import { getCardById } from '@/lib/cards-data'
 
 interface AlmanacData {
   date: string
@@ -26,6 +27,15 @@ interface Example {
   stars: string[]
 }
 
+const PALACE_GRADIENTS = [
+  'from-purple-900/70 to-indigo-900/70',
+  'from-amber-900/70 to-yellow-900/70',
+  'from-teal-900/70 to-emerald-900/70',
+  'from-rose-900/70 to-pink-900/70',
+  'from-blue-900/70 to-sky-900/70',
+  'from-violet-900/70 to-purple-900/70',
+]
+
 export default function HomePage() {
   const { t, language } = useLanguage()
   const { user } = useAuth()
@@ -35,14 +45,55 @@ export default function HomePage() {
   const [almanac, setAlmanac] = useState<AlmanacData | null>(null)
   const [fortuneLoading, setFortuneLoading] = useState(true)
   const { blessing, isDrawing, hasDrawnToday, fortuneEnabled, drawBlessing } = useDailyBlessing()
+  const [showZwds, setShowZwds] = useState(false)
 
-  useEffect(() => {
-    fetchExamples()
+  /* Gold starfield — mix of tiny dots, medium dots, and cross-shaped bright stars */
+  const starParticles = useMemo(() => {
+    const particles: { x: number; y: number; type: 'dot' | 'bright' | 'cross'; opacity: number; duration: number; delay: number }[] = []
+    let s = 42
+    const rand = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff }
+    for (let i = 0; i < 600; i++) {
+      const x = rand() * 100
+      const y = rand() * 100
+      let type: 'dot' | 'bright' | 'cross' = 'dot'
+      if (i % 14 === 0) type = 'cross'
+      else if (i % 6 === 0) type = 'bright'
+      particles.push({
+        x, y, type,
+        opacity: type === 'cross' ? 0.3 : type === 'bright' ? 0.2 : 0.1 + rand() * 0.15,
+        duration: 3 + rand() * 4,
+        delay: rand() * 3,
+      })
+    }
+    return particles
   }, [])
 
-  useEffect(() => {
-    fetchTodayFortune()
-  }, [language])
+  /* Zodiac ring — deterministic golden-angle star distribution */
+  const zodiacSegments = useMemo(() =>
+    [...Array(12)].map((_, i) => {
+      const angle = (i * 30) * (Math.PI / 180)
+      return {
+        x1: 400 + 190 * Math.cos(angle),
+        y1: 400 + 190 * Math.sin(angle),
+        x2: 400 + 360 * Math.cos(angle),
+        y2: 400 + 360 * Math.sin(angle),
+      }
+    }), [])
+
+  const zodiacDots = useMemo(() =>
+    [...Array(48)].map((_, i) => {
+      const angle = i * (137.508 * Math.PI / 180)
+      const r = 70 + (i % 22) * 14
+      return {
+        cx: 400 + r * Math.cos(angle),
+        cy: 400 + r * Math.sin(angle),
+        r: i % 4 === 0 ? 1.8 : i % 2 === 0 ? 1.1 : 0.55,
+        opacity: 0.12 + (i % 6) * 0.07,
+      }
+    }), [])
+
+  useEffect(() => { fetchExamples() }, [])
+  useEffect(() => { fetchTodayFortune() }, [language])
 
   const fetchTodayFortune = async () => {
     setFortuneLoading(true)
@@ -97,150 +148,235 @@ export default function HomePage() {
   }
 
   return (
-    <div className="min-h-screen">
-      {/* Hero Section */}
-      <section className="relative py-10 md:py-14 px-4 overflow-hidden">
-        <div className="absolute inset-0 overflow-hidden">
-          {[...Array(20)].map((_, i) => (
-            <motion.div
-              key={i}
-              className="absolute text-yellow-400/20"
-              initial={{ x: Math.random() * 100 + '%', y: Math.random() * 100 + '%' }}
-              animate={{ opacity: [0.2, 0.5, 0.2], scale: [1, 1.2, 1] }}
-              transition={{ duration: 3 + Math.random() * 2, repeat: Infinity, delay: Math.random() * 2 }}
-            >
-              <Star className="h-4 w-4" />
-            </motion.div>
-          ))}
+    <div className="min-h-screen relative">
+
+      {/* Gold particle starfield — full page */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none z-0">
+        {starParticles.map((p, i) => (
+          <motion.div
+            key={i}
+            className="absolute"
+            style={{ left: `${p.x}%`, top: `${p.y}%` }}
+            animate={{ opacity: [p.opacity, p.opacity + 0.6, p.opacity] }}
+            transition={{ duration: p.duration, repeat: Infinity, delay: p.delay }}
+          >
+            {p.type === 'cross' ? (
+              <svg width="18" height="18" viewBox="0 0 18 18" className="text-[#D4AF37]">
+                <line x1="9" y1="0" x2="9" y2="18" stroke="currentColor" strokeWidth="1.2" opacity="0.8" />
+                <line x1="0" y1="9" x2="18" y2="9" stroke="currentColor" strokeWidth="1.2" opacity="0.8" />
+                <circle cx="9" cy="9" r="2.5" fill="currentColor" />
+              </svg>
+            ) : p.type === 'bright' ? (
+              <div className="w-[4px] h-[4px] rounded-full bg-[#D4AF37] shadow-[0_0_6px_#D4AF37]" />
+            ) : (
+              <div className="w-[2px] h-[2px] rounded-full bg-[#D4AF37]/70" />
+            )}
+          </motion.div>
+        ))}
+      </div>
+
+      {/* ── Hero Section ── */}
+      <section className="relative min-h-[50vh] flex items-center py-10 px-4 overflow-hidden">
+
+        {/* Zodiac ring background */}
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+          <svg
+            viewBox="0 0 800 800"
+            className="w-[min(100vw,780px)] h-[min(100vw,780px)] opacity-[0.13]"
+            aria-hidden="true"
+          >
+            <circle cx="400" cy="400" r="370" fill="none" stroke="#D4AF37" strokeWidth="0.9" />
+            <circle cx="400" cy="400" r="310" fill="none" stroke="#D4AF37" strokeWidth="0.5" />
+            <circle cx="400" cy="400" r="190" fill="none" stroke="#D4AF37" strokeWidth="0.5" />
+            <circle cx="400" cy="400" r="80"  fill="none" stroke="#D4AF37" strokeWidth="0.5" />
+            {zodiacSegments.map((seg, i) => (
+              <line
+                key={i}
+                x1={seg.x1} y1={seg.y1}
+                x2={seg.x2} y2={seg.y2}
+                stroke="#D4AF37" strokeWidth="0.6" opacity="0.7"
+              />
+            ))}
+            {zodiacDots.map((dot, i) => (
+              <circle key={i} cx={dot.cx} cy={dot.cy} r={dot.r} fill="#D4AF37" opacity={dot.opacity} />
+            ))}
+          </svg>
         </div>
 
-        <div className="container mx-auto text-center relative z-10">
+        {/* Centered content */}
+        <div className="container mx-auto relative z-10 text-center">
           <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8 }}>
-            <div className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-yellow-400/10 border border-yellow-400/20 mb-4">
-              <Sparkles className="h-4 w-4 text-yellow-400" />
-              <span className="text-sm text-yellow-300/90 tracking-wide">
-                {language === 'zh' ? 'AI智能解读' : 'AI-Powered Interpretation'}
+
+            {/* Badge */}
+            <div className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-[#D4AF37]/10 border border-[#D4AF37]/30 mb-6">
+              <Sparkles className="h-4 w-4 text-[#D4AF37]" />
+              <span className="text-sm text-[#D4AF37] tracking-wide font-medium">
+                {language === 'zh' ? '紫微斗数占卜' : 'Zi Wei Dou Shu Divination'}
               </span>
             </div>
 
-            <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-yellow-200 via-yellow-100 to-white mb-4 tracking-wide leading-tight">
+            {/* H1 */}
+            <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold font-display text-transparent bg-clip-text bg-gradient-to-r from-[#F5ECC8] via-[#E8D5A0] to-white mb-5 tracking-wide leading-tight max-w-3xl mx-auto">
               {t('home.hero.title')}
             </h1>
-            <p className="text-base md:text-lg text-purple-200/80 mb-6 max-w-xl mx-auto font-light tracking-wider leading-relaxed">
+
+            {/* Subtitle */}
+            <p className="text-base md:text-lg text-[#A8B8CC] mb-8 max-w-xl mx-auto font-light font-serif tracking-wider leading-relaxed">
               {t('home.hero.subtitle')}
             </p>
 
-            <Link to={user ? '/divination' : '/auth?mode=login&redirect=/divination'}>
-              <Button variant="accent" size="xl" className="text-lg group">
-                {t('home.hero.cta')}
-                <ArrowRight className="ml-2 h-5 w-5 group-hover:translate-x-1 transition-transform" />
+            {/* Dual CTA */}
+            <div className="flex flex-wrap gap-3 justify-center mb-4">
+              <Link to={user ? '/divination' : '/auth?mode=login&redirect=/divination'}>
+                <Button variant="accent" size="xl" className="text-lg group">
+                  {t('home.hero.cta')}
+                  <ArrowRight className="ml-2 h-5 w-5 group-hover:translate-x-1 transition-transform" />
+                </Button>
+              </Link>
+              <Button
+                variant="outline"
+                size="xl"
+                className="text-lg border-[#D4AF37]/30 text-[#E8D5A0] hover:bg-[#D4AF37]/10"
+                onClick={() => setShowZwds(!showZwds)}
+              >
+                {language === 'zh' ? '什么是紫微斗数？' : 'What is ZWDS?'}
               </Button>
-            </Link>
+            </div>
+
+            {/* ZWDS expandable */}
+            <AnimatePresence>
+              {showZwds && (
+                <motion.div
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: 'auto', opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  transition={{ duration: 0.3 }}
+                  className="overflow-hidden"
+                >
+                  <p className="text-[#A8B8CC]/80 text-sm leading-relaxed p-4 rounded-xl bg-[#0D1E3C] border border-[#D4AF37]/10 max-w-lg mx-auto mt-2">
+                    {language === 'zh'
+                      ? '紫微斗数诞生于宋朝，以出生时刻的星宿排布将人生划分为十二个宫位，涵盖财富、爱情、事业、健康、子嗣等各个维度，是中国最精密的命理体系之一。'
+                      : 'Born in the Song Dynasty, Zi Wei Dou Shu maps your birth moment onto 12 life palaces — governing wealth, love, career, health, and fate. It is one of the most precise destiny systems in Chinese astrology.'}
+                  </p>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
           </motion.div>
         </div>
       </section>
 
-      {/* Today's Fortune & Blessing - Unified */}
+      {/* ── Today's Fortune & Blessing ── */}
       {fortuneEnabled && (
       <section className="py-6 px-4">
-        <div className="container mx-auto max-w-3xl">
+        <div className="container mx-auto max-w-5xl">
+
+          {/* Section title */}
+          <div className="text-center mb-6">
+            <h2 className="text-2xl font-bold font-display text-white tracking-wide">
+              {language === 'zh' ? '今日运势 & 寄语' : "Today's Fortune & Message"}
+            </h2>
+          </div>
+
           {fortuneLoading ? (
-            <div className="rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 p-8">
-              <div className="animate-pulse space-y-4">
-                <div className="h-5 bg-white/10 rounded w-1/4 mx-auto" />
-                <div className="h-20 bg-white/5 rounded" />
-                <div className="h-4 bg-white/10 rounded w-2/3 mx-auto" />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="rounded-2xl bg-[#0D1E3C] border border-white/10 p-8">
+                <div className="animate-pulse space-y-4">
+                  <div className="h-5 bg-white/10 rounded w-1/3" />
+                  <div className="h-20 bg-white/10 rounded" />
+                  <div className="h-4 bg-white/10 rounded w-2/3" />
+                </div>
+              </div>
+              <div className="rounded-2xl bg-[#0D1E3C] border border-white/10 p-8">
+                <div className="animate-pulse space-y-4">
+                  <div className="h-5 bg-white/10 rounded w-1/3 mx-auto" />
+                  <div className="h-16 bg-white/10 rounded" />
+                </div>
               </div>
             </div>
           ) : (
-            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
-              <div className="rounded-2xl bg-white/5 backdrop-blur-md border border-yellow-400/20 shadow-lg shadow-yellow-900/10 overflow-hidden">
-                {/* Top Header Bar */}
-                <div className="px-6 pt-5 pb-3 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <Sun className="h-5 w-5 text-yellow-400" />
-                    <h2 className="text-xl font-bold text-yellow-100 tracking-wide">
-                      {language === 'zh' ? '今日运势' : "Today's Fortune"}
-                    </h2>
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="grid grid-cols-1 md:grid-cols-2 gap-4"
+            >
+              {/* Left card — Today's Fortune */}
+              <div className="rounded-2xl bg-[#0D1E3C] border border-[#D4AF37]/25 shadow-lg shadow-black/30 p-6 space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Sun className="h-4 w-4 text-[#D4AF37]" />
+                    <h3 className="text-base font-bold text-[#F5ECC8] tracking-wide">
+                      {language === 'zh' ? '今日运势 Today\'s Fortune' : "Today's Fortune"}
+                    </h3>
                   </div>
                   {almanac && (
-                    <span className="text-sm text-yellow-300/60 font-medium">
+                    <span className="text-xs text-[#D4AF37]/60 font-medium">
                       {almanac.date}
                     </span>
                   )}
                 </div>
 
-                {/* Main Content */}
-                <div className="px-6 pb-4 space-y-3">
-                  {/* Almanac Meta */}
-                  {almanac && (
-                    <div className="flex flex-wrap items-center gap-2 text-sm">
-                      <span className="px-3 py-1 rounded-full bg-yellow-400/10 border border-yellow-400/20 text-yellow-200 font-medium">
-                        {almanac.ganZhi} · {language === 'zh' ? `生肖属${almanac.animal}` : almanac.animal}
-                      </span>
-                      <span className="px-3 py-1 rounded-full bg-emerald-400/10 border border-emerald-400/20 text-emerald-300 flex items-center gap-1">
-                        <MapPin className="h-3 w-3" />
-                        {language === 'zh' ? `财神${almanac.wealthDir}` : `Wealth ${almanac.wealthDir}`}
-                      </span>
-                      <span className="px-3 py-1 rounded-full bg-red-400/10 border border-red-400/20 text-red-300">
-                        {almanac.clash}
-                      </span>
-                    </div>
-                  )}
+                {almanac && (
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="px-2.5 py-0.5 rounded-full bg-emerald-400/10 border border-emerald-400/20 text-emerald-300 flex items-center gap-1">
+                      <MapPin className="h-3 w-3" />
+                      {language === 'zh' ? `财神${almanac.wealthDir}` : `Wealth ${almanac.wealthDir}`}
+                    </span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-red-400/10 border border-red-400/20 text-red-300">
+                      {almanac.clash}
+                    </span>
+                  </div>
+                )}
 
-                  {/* AI Fortune Text */}
-                  {aiFortune && (
-                    <p className="text-gray-200 text-base leading-relaxed font-display">
-                      {aiFortune}
-                    </p>
-                  )}
+                {aiFortune && (
+                  <p className="text-gray-200 text-sm leading-relaxed font-display">
+                    {aiFortune}
+                  </p>
+                )}
 
-                  {/* Yi / Ji */}
-                  {almanac && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-white/10">
-                      <div className="flex items-start gap-2">
-                        <span className="shrink-0 mt-0.5 w-6 h-6 rounded flex items-center justify-center bg-emerald-500/20 text-emerald-300 text-xs font-bold">
-                          {language === 'zh' ? '宜' : '✓'}
-                        </span>
-                        <div className="flex flex-wrap gap-1.5">
-                          {almanac.yi.map((item) => (
-                            <span key={item} className="px-2 py-0.5 bg-emerald-500/10 text-emerald-200 rounded text-sm">
-                              {item}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                      <div className="flex items-start gap-2">
-                        <span className="shrink-0 mt-0.5 w-6 h-6 rounded flex items-center justify-center bg-red-500/20 text-red-300 text-xs font-bold">
-                          {language === 'zh' ? '忌' : '✗'}
-                        </span>
-                        <div className="flex flex-wrap gap-1.5">
-                          {almanac.ji.map((item) => (
-                            <span key={item} className="px-2 py-0.5 bg-red-500/10 text-red-200 rounded text-sm">
-                              {item}
-                            </span>
-                          ))}
-                        </div>
+                {almanac && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                    <div className="flex items-start gap-2">
+                      <span className="shrink-0 mt-0.5 w-6 h-6 rounded flex items-center justify-center bg-emerald-500/20 text-emerald-300 text-xs font-bold">
+                        {language === 'zh' ? '宜' : '✓'}
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {almanac.yi.map((item) => (
+                          <span key={item} className="px-2 py-0.5 bg-emerald-500/10 text-emerald-200 rounded text-sm">
+                            {item}
+                          </span>
+                        ))}
                       </div>
                     </div>
-                  )}
+                    <div className="flex items-start gap-2">
+                      <span className="shrink-0 mt-0.5 w-6 h-6 rounded flex items-center justify-center bg-red-500/20 text-red-300 text-xs font-bold">
+                        {language === 'zh' ? '忌' : '✗'}
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {almanac.ji.map((item) => (
+                          <span key={item} className="px-2 py-0.5 bg-red-500/10 text-red-200 rounded text-sm">
+                            {item}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Right card — Daily Blessing */}
+              <div className="rounded-2xl bg-[#0D1E3C] border border-[#D4AF37]/20 shadow-lg shadow-black/30 p-5 flex flex-col">
+                <div className="flex items-center gap-2 mb-3">
+                  <Sparkles className="h-4 w-4 text-[#D4AF37]" />
+                  <h3 className="text-base font-bold text-[#F5ECC8] tracking-wide">
+                    {language === 'zh' ? '每日寄语 Daily Oracle' : 'Daily Oracle'}
+                  </h3>
                 </div>
 
-                {/* Blessing Section - Integrated Bottom */}
-                <div className="border-t border-white/10 bg-white/[0.03] px-6 py-4">
+                <div className="flex-1 flex flex-col items-center justify-center text-center">
                   {hasDrawnToday && blessing ? (
-                    <motion.div
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      className="text-center"
-                    >
-                      <div className="flex items-center justify-center gap-2 mb-3">
-                        <Sparkles className="h-4 w-4 text-yellow-400" />
-                        <span className="text-sm font-medium text-yellow-300/80">
-                          {language === 'zh' ? '今日寄语' : 'Daily Blessing'}
-                        </span>
-                      </div>
-                      <p className="text-yellow-100 text-lg leading-relaxed italic font-display max-w-lg mx-auto">
+                    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+                      <p className="text-[#F5ECC8] text-2xl leading-relaxed italic font-serif max-w-lg">
                         {blessing}
                       </p>
                       <p className="text-gray-500 text-xs mt-3">
@@ -248,21 +384,15 @@ export default function HomePage() {
                       </p>
                     </motion.div>
                   ) : (
-                    <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-                      <div className="text-center sm:text-left">
-                        <p className="text-yellow-200 font-medium text-sm">
-                          {language === 'zh' ? '今日寄语' : 'Daily Blessing'}
-                        </p>
-                        <p className="text-gray-400 text-xs mt-0.5">
-                          {language === 'zh' ? '每天一句话，给今天加点能量' : 'A warm word to brighten your day'}
-                        </p>
-                      </div>
+                    <div className="flex flex-col items-center gap-4">
+                      <p className="text-gray-400 text-sm">
+                        {language === 'zh' ? '每天一句话，给今天加点能量' : 'A warm word to brighten your day'}
+                      </p>
                       <Button
                         variant="accent"
                         size="lg"
                         onClick={drawBlessing}
                         disabled={isDrawing}
-                        className="shrink-0"
                       >
                         {isDrawing ? (
                           <>
@@ -286,23 +416,32 @@ export default function HomePage() {
       </section>
       )}
 
-      {/* Examples Showcase */}
+      {/* ── Examples Showcase ── */}
       <section className="py-16 px-4">
         <div className="container mx-auto">
           <div className="text-center mb-8">
-            <h2 className="text-3xl font-bold text-white">
+            <h2 className="text-2xl font-bold font-display text-white tracking-wide">
               {t('home.examples.title')}
             </h2>
+            {examples.length > 0 && (
+              <p className="text-gray-400 text-sm mt-2">
+                {language === 'zh'
+                  ? '命盘改变了他们的认知 · Chart Readings That Hit Home'
+                  : 'Chart Readings That Hit Home'}
+              </p>
+            )}
           </div>
 
           {loading ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {[...Array(6)].map((_, i) => (
-                <Card key={i} className="animate-pulse">
-                  <CardContent className="p-6">
-                    <div className="h-4 bg-gray-200 rounded w-1/4 mb-4" />
-                    <div className="h-8 bg-gray-200 rounded mb-4" />
-                    <div className="h-20 bg-gray-200 rounded" />
+                <Card key={i} className="animate-pulse bg-[#0D1E3C] border border-white/10">
+                  <CardContent className="p-0">
+                    <div className="h-12 bg-white/10 rounded-t-xl" />
+                    <div className="p-6 space-y-3">
+                      <div className="h-4 bg-white/10 rounded w-3/4" />
+                      <div className="h-16 bg-white/10 rounded" />
+                    </div>
                   </CardContent>
                 </Card>
               ))}
@@ -315,29 +454,56 @@ export default function HomePage() {
               viewport={{ once: true }}
               className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
             >
-              {examples.map((example) => (
-                <motion.div key={example.id} variants={itemVariants}>
-                  <Card className="h-full bg-white/95 border-purple-500/20 hover:border-purple-500/40 transition-all hover:shadow-xl hover:-translate-y-1">
-                    <CardContent className="p-6">
-                      <div className="flex items-center gap-2 text-sm text-gray-500 mb-3">
-                        <Sparkles className="h-4 w-4 text-yellow-500" />
-                        {t('home.examples.question')}
+              {examples.map((example, idx) => {
+                const starId = example.stars[0] || ''
+                const card = getCardById(starId)
+                const palaceName = card
+                  ? (language === 'zh' ? card.nameZh : card.nameEn)
+                  : (language === 'zh' ? '命宫' : 'Life Palace')
+                const gradient = PALACE_GRADIENTS[idx % PALACE_GRADIENTS.length]
+                return (
+                  <motion.div key={example.id} variants={itemVariants}>
+                    <Card className="h-full bg-[#0D1E3C] border border-white/[0.08] hover:border-[#D4AF37]/30 transition-all hover:-translate-y-1 hover:shadow-xl overflow-hidden">
+                      {/* Palace header band */}
+                      <div className={`bg-gradient-to-r ${gradient} px-5 py-3`}>
+                        <span className="text-white font-semibold text-sm tracking-wide">
+                          {palaceName}
+                        </span>
                       </div>
-                      <h3 className="text-lg font-semibold text-gray-900 mb-3 line-clamp-2">
-                        {example.question}
-                      </h3>
-                      <p className="text-gray-600 text-sm line-clamp-3 mb-4">
-                        {example.interpretation_summary}
-                      </p>
-                      <div className="flex gap-1">
-                        {example.stars.slice(0, 3).map((_star, i) => (
-                          <span key={i} className="text-lg">⭐</span>
-                        ))}
-                      </div>
-                    </CardContent>
-                  </Card>
-                </motion.div>
-              ))}
+                      <CardContent className="p-5">
+                        <div className="flex items-center gap-2 text-sm text-[#D4AF37]/70 mb-3">
+                          <Sparkles className="h-4 w-4" />
+                          {t('home.examples.question')}
+                        </div>
+                        <h3 className="text-base font-semibold text-white mb-3 line-clamp-2">
+                          {example.question}
+                        </h3>
+                        <p className="text-gray-300 text-sm line-clamp-3 mb-4">
+                          {example.interpretation_summary}
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {(example.stars.length > 1
+                            ? example.stars.slice(1, 4).map(id => {
+                                const c = getCardById(id)
+                                return c ? (language === 'zh' ? c.nameZh : c.nameEn) : id
+                              })
+                            : language === 'zh'
+                              ? ['财帛宫', '官禄宫']
+                              : ['Wealth', 'Career']
+                          ).map((tag, i) => (
+                            <span
+                              key={i}
+                              className="px-2 py-0.5 rounded text-xs bg-purple-500/20 text-purple-200 border border-purple-500/20"
+                            >
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </motion.div>
+                )
+              })}
             </motion.div>
           )}
 
@@ -351,12 +517,44 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Features */}
+      {/* ── Palace Preview ── */}
+      <section className="py-8 px-4">
+        <div className="container mx-auto">
+          <div className="flex justify-center gap-3 flex-wrap">
+            {[
+              { zh: '命宫',  en: 'Life Palace'   },
+              { zh: '财帛宫', en: 'Wealth Palace' },
+              { zh: '夫妻宫', en: 'Love Palace'   },
+            ].map((palace) => (
+              <div
+                key={palace.en}
+                className="bg-black/40 backdrop-blur-sm border border-[#D4AF37]/30 rounded-xl px-6 py-4 text-center min-w-[110px] cursor-default hover:border-[#D4AF37]/60 transition-colors"
+              >
+                <div className="text-[#E8D5A0] text-sm font-medium">[{palace.zh}]</div>
+                <div className="text-[#D4AF37] text-xl my-2">✦</div>
+                <div className="text-[#E8D5A0]/60 text-xs">[{palace.zh} {palace.en}]</div>
+              </div>
+            ))}
+          </div>
+          <p className="text-gray-500 text-xs mt-3 text-center">
+            {language === 'zh' ? '宫位预览' : 'Live preview'}
+          </p>
+        </div>
+      </section>
+
+      {/* ── Features ── */}
       <section className="py-16 px-4">
         <div className="container mx-auto">
-          <h2 className="text-3xl font-bold text-white text-center mb-12">
-            {t('home.features.title')}
-          </h2>
+          <div className="text-center mb-12">
+            <h2 className="text-2xl font-bold font-display text-white tracking-wide">
+              {t('home.features.title')}
+            </h2>
+            <p className="text-gray-400 text-base mt-3 max-w-xl mx-auto font-serif">
+              {language === 'zh'
+                ? '超过1000年的命理智慧，现在以AI的方式触手可及'
+                : 'Over 1,000 years of destiny wisdom, now accessible through AI'}
+            </p>
+          </div>
           <motion.div
             variants={containerVariants}
             initial="hidden"
@@ -365,43 +563,46 @@ export default function HomePage() {
             className="grid grid-cols-1 md:grid-cols-3 gap-8"
           >
             <motion.div variants={itemVariants}>
-              <Card className="h-full bg-white/95 border-purple-500/20 hover:border-purple-500/40 transition-colors">
+              <Card className="h-full bg-[#0D1E3C] border border-white/10 hover:border-[#D4AF37]/30 transition-all hover:-translate-y-1">
                 <CardContent className="p-6 text-center">
-                  <div className="inline-flex p-4 rounded-full bg-gradient-to-br from-purple-100 to-indigo-100 mb-4">
-                    <Compass className="h-8 w-8 text-purple-600" />
+                  <div className="text-[#D4AF37]/40 text-xs font-mono mb-2">01</div>
+                  <div className="inline-flex p-4 rounded-full bg-gradient-to-br from-[#D4AF37]/10 to-purple-600/10 mb-4">
+                    <Compass className="h-8 w-8 text-[#D4AF37]" />
                   </div>
-                  <h3 className="text-xl font-semibold text-gray-900 mb-2">
+                  <h3 className="text-xl font-semibold text-white mb-2">
                     {t('home.features.aiInterpretation')}
                   </h3>
-                  <p className="text-gray-600">{t('home.features.aiInterpretationDesc')}</p>
+                  <p className="text-gray-300">{t('home.features.aiInterpretationDesc')}</p>
                 </CardContent>
               </Card>
             </motion.div>
 
             <motion.div variants={itemVariants}>
-              <Card className="h-full bg-white/95 border-purple-500/20 hover:border-purple-500/40 transition-colors">
+              <Card className="h-full bg-[#0D1E3C] border border-white/10 hover:border-[#D4AF37]/30 transition-all hover:-translate-y-1">
                 <CardContent className="p-6 text-center">
-                  <div className="inline-flex p-4 rounded-full bg-gradient-to-br from-yellow-100 to-orange-100 mb-4">
-                    <Sun className="h-8 w-8 text-orange-600" />
+                  <div className="text-[#D4AF37]/40 text-xs font-mono mb-2">02</div>
+                  <div className="inline-flex p-4 rounded-full bg-gradient-to-br from-[#D4AF37]/10 to-purple-600/10 mb-4">
+                    <Sun className="h-8 w-8 text-[#D4AF37]" />
                   </div>
-                  <h3 className="text-xl font-semibold text-gray-900 mb-2">
+                  <h3 className="text-xl font-semibold text-white mb-2">
                     {t('home.features.dailyLuck')}
                   </h3>
-                  <p className="text-gray-600">{t('home.features.dailyLuckDesc')}</p>
+                  <p className="text-gray-300">{t('home.features.dailyLuckDesc')}</p>
                 </CardContent>
               </Card>
             </motion.div>
 
             <motion.div variants={itemVariants}>
-              <Card className="h-full bg-white/95 border-purple-500/20 hover:border-purple-500/40 transition-colors">
+              <Card className="h-full bg-[#0D1E3C] border border-white/10 hover:border-[#D4AF37]/30 transition-all hover:-translate-y-1">
                 <CardContent className="p-6 text-center">
-                  <div className="inline-flex p-4 rounded-full bg-gradient-to-br from-green-100 to-emerald-100 mb-4">
-                    <Shield className="h-8 w-8 text-emerald-600" />
+                  <div className="text-[#D4AF37]/40 text-xs font-mono mb-2">03</div>
+                  <div className="inline-flex p-4 rounded-full bg-gradient-to-br from-[#D4AF37]/10 to-purple-600/10 mb-4">
+                    <Shield className="h-8 w-8 text-[#D4AF37]" />
                   </div>
-                  <h3 className="text-xl font-semibold text-gray-900 mb-2">
+                  <h3 className="text-xl font-semibold text-white mb-2">
                     {t('home.features.privacyFirst')}
                   </h3>
-                  <p className="text-gray-600">{t('home.features.privacyFirstDesc')}</p>
+                  <p className="text-gray-300">{t('home.features.privacyFirstDesc')}</p>
                 </CardContent>
               </Card>
             </motion.div>
@@ -409,38 +610,40 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* CTA Section */}
+      {/* ── CTA Section ── */}
       <section className="py-20 px-4">
         <div className="container mx-auto max-w-3xl text-center">
           <motion.div initial={{ opacity: 0, scale: 0.9 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: true }}>
-            <Card className="bg-gradient-to-br from-purple-900/80 to-indigo-900/80 border-purple-500/30">
+            <Card className="bg-gradient-to-br from-[#0D1E3C] to-[#0A1628] border border-[#D4AF37]/20">
               <CardContent className="p-12">
-                <div className="text-6xl mb-6">🔮</div>
-                <h2 className="text-3xl font-bold text-white mb-4">
-                  {language === 'zh' ? '准备好探索你的命运了吗？' : 'Ready to explore your destiny?'}
+                <Star className="h-12 w-12 text-[#D4AF37] mb-6 mx-auto" />
+                <h2 className="text-2xl font-bold font-display text-white tracking-wide mb-4">
+                  {language === 'zh' ? '你的命盘，正在等待被解读' : 'Your destiny chart is waiting to be read'}
                 </h2>
-                <p className="text-gray-300 mb-8">
-                  {language === 'zh' ? '每一次占卜都是一次与命运对话的机会' : 'Each divination is an opportunity to converse with destiny'}
+                <p className="text-gray-300 font-serif mb-8">
+                  {language === 'zh' ? '每一次占卜，都是与星宿的一次对话' : 'Every reading is a conversation with the stars'}
                 </p>
                 <Link to={user ? '/divination' : '/auth?mode=login&redirect=/divination'}>
                   <Button variant="accent" size="xl">{t('home.hero.cta')}</Button>
                 </Link>
+                <p className="text-gray-400 text-sm mt-4">
+                  {language === 'zh'
+                    ? '✦ 每次占卜消耗 10 积分  ✦ 新用户赠送 20 积分'
+                    : '✦ 10 credits per reading  ✦ 20 free credits for new users'}
+                </p>
               </CardContent>
             </Card>
           </motion.div>
         </div>
       </section>
 
-      {/* Bottom Bar */}
-      <div className="border-t border-white/10 py-8 px-4">
-        <div className="container mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2 text-gray-400 text-sm">
-            <Star className="h-4 w-4 text-purple-400" />
-            <span>{language === 'zh' ? '紫微斗数 · 卡牌占卜' : 'Ziwei Doushu · Card Divination'}</span>
-          </div>
-          <p className="text-gray-500 text-sm">© {new Date().getFullYear()} WhatsFate.net</p>
-        </div>
+      {/* ── Bottom Bar ── */}
+      <div className="border-t border-white/10 bg-[#091422]">
+        <p className="text-gray-500 text-sm text-center py-6">
+          © {new Date().getFullYear()} WhatsFate.net · Zi Wei Dou Shu · All rights reserved
+        </p>
       </div>
+
     </div>
   )
 }

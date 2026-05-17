@@ -375,9 +375,9 @@ const zh: Translations = {
   
   home: {
     hero: {
-      title: '探索命运，洞察未来',
-      subtitle: '紫微斗数，中国古老的命理学系统，通过星宿排布解读人生运势',
-      cta: '开始占卜',
+      title: '解锁你的命运地图',
+      subtitle: '紫微斗数将你的人生划分为十二宫命盘——财富、爱情、事业、健康，每次占卜揭示一个来自星宿的真相',
+      cta: '问问星宿',
     },
     dailyFortune: {
       title: '今日运势',
@@ -387,16 +387,16 @@ const zh: Translations = {
       claimedMessage: '明天再来看看运势吧',
     },
     features: {
-      title: '为什么选择我们',
-      aiInterpretation: 'AI智能解读',
-      aiInterpretationDesc: '基于DeepSeek V4大模型，结合千年紫微斗数知识库',
-      dailyLuck: '每日免费运势',
-      dailyLuckDesc: '每日可免费抽取今日运势，了解今日星曜指引',
-      privacyFirst: '隐私优先',
-      privacyFirstDesc: '你的问题仅用于本次占卜，绝不泄露',
+      title: '为什么是紫微斗数',
+      aiInterpretation: 'AI 深度解读',
+      aiInterpretationDesc: '基于 DeepSeek 大模型与千年紫微知识库，每次解读都精准回应你的问题',
+      dailyLuck: '每日天干地支运势',
+      dailyLuckDesc: '根据当日干支历法生成专属建议，宜忌、财神方位、每日寄语一览无余',
+      privacyFirst: '隐私保护',
+      privacyFirstDesc: '你的提问仅用于本次占卜，绝不存储或对外共享',
     },
     examples: {
-      title: '占卜案例',
+      title: '真实问题 · 真实天机',
       viewMore: '查看更多',
       question: '问题',
       likes: '点赞',
@@ -679,9 +679,9 @@ const en: Translations = {
   
   home: {
     hero: {
-      title: 'Explore Destiny, Unveil the Future',
-      subtitle: 'Zi Wei Dou Shu — an ancient Chinese astrology system that interprets life through star placements',
-      cta: 'Start Divination',
+      title: 'Unlock the Map of Your Life',
+      subtitle: 'Zi Wei Dou Shu divides your existence into 12 life palaces — Wealth. Love. Career. Health. Ask one question. Get one truth.',
+      cta: 'Ask the Stars',
     },
     dailyFortune: {
       title: "Today's Fortune",
@@ -691,16 +691,16 @@ const en: Translations = {
       claimedMessage: 'Come back tomorrow for your fortune',
     },
     features: {
-      title: 'Why Choose Us',
-      aiInterpretation: 'AI Interpretation',
-      aiInterpretationDesc: 'Powered by DeepSeek V4 with thousands of years of Ziwei knowledge',
-      dailyLuck: 'Daily Fortune',
-      dailyLuckDesc: 'Free daily star draw to know your daily guidance',
+      title: 'Why Zi Wei Dou Shu',
+      aiInterpretation: 'Deep AI Interpretation',
+      aiInterpretationDesc: 'Powered by DeepSeek with a thousand-year Ziwei knowledge base — precise answers to your real questions',
+      dailyLuck: 'Daily Gan-Zhi Almanac',
+      dailyLuckDesc: "Fortune guidance generated from today's heavenly stems and earthly branches — auspicious acts, wealth direction, and a daily blessing",
       privacyFirst: 'Privacy First',
-      privacyFirstDesc: 'Your questions are only used for this divination, never shared',
+      privacyFirstDesc: 'Your question is used only for this reading and never stored or shared',
     },
     examples: {
-      title: 'Divination Cases',
+      title: 'Real Readings. Real Revelations.',
       viewMore: 'View More',
       question: 'Question',
       likes: 'Likes',
