@@ -262,7 +262,7 @@ export default function HomePage() {
             <div className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-[#D4AF37]/10 border border-[#D4AF37]/30 mb-6">
               <Sparkles className="h-4 w-4 text-[#D4AF37]" />
               <span className="text-sm text-[#D4AF37] tracking-wide font-medium">
-                {language === 'zh' ? '紫微斗数占卜' : 'Zi Wei Dou Shu Divination'}
+                {language === 'zh' ? '紫微斗数占卜' : 'Zi Wei Oracle'}
               </span>
             </div>
 
@@ -568,31 +568,6 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* ── Palace Preview ── */}
-      <section className="py-8 px-4">
-        <div className="container mx-auto">
-          <div className="flex justify-center gap-3 flex-wrap">
-            {[
-              { zh: '命宫',  en: 'Life Palace'   },
-              { zh: '财帛宫', en: 'Wealth Palace' },
-              { zh: '夫妻宫', en: 'Love Palace'   },
-            ].map((palace) => (
-              <div
-                key={palace.en}
-                className="bg-black/40 backdrop-blur-sm border border-[#D4AF37]/30 rounded-xl px-6 py-4 text-center min-w-[110px] cursor-default hover:border-[#D4AF37]/60 transition-colors"
-              >
-                <div className="text-[#E8D5A0] text-sm font-medium">[{palace.zh}]</div>
-                <div className="text-[#D4AF37] text-xl my-2">✦</div>
-                <div className="text-[#E8D5A0]/60 text-xs">[{palace.zh} {palace.en}]</div>
-              </div>
-            ))}
-          </div>
-          <p className="text-gray-500 text-xs mt-3 text-center">
-            {language === 'zh' ? '宫位预览' : 'Live preview'}
-          </p>
-        </div>
-      </section>
-
       {/* ── Features ── */}
       <section className="py-16 px-4">
         <div className="container mx-auto">
@@ -679,8 +654,8 @@ export default function HomePage() {
                 </Link>
                 <p className="text-gray-400 text-sm mt-4">
                   {language === 'zh'
-                    ? '✦ 每次占卜消耗 10 积分  ✦ 新用户赠送 20 积分'
-                    : '✦ 10 credits per reading  ✦ 20 free credits for new users'}
+                    ? '✦ 每次占卜消耗 10 积分'
+                    : '✦ 10 credits per reading'}
                 </p>
               </CardContent>
             </Card>

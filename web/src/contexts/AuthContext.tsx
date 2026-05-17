@@ -74,7 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           id: user.id,
           email: user.email || '',
           full_name: user.user_metadata?.full_name || user.user_metadata?.name || null,
-          credits: 100, // Welcome bonus
+          credits: 0,
           language: 'zh',
         })
         .select()

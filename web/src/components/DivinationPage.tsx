@@ -278,7 +278,7 @@ export default function DivinationPage() {
                             <div className="absolute inset-0 bg-black/30" />
                             <div className="absolute inset-0 flex flex-col items-center justify-center p-4">
                               <span className="px-3 py-1 text-xs font-medium rounded-full bg-yellow-400/20 text-yellow-400 mb-4">
-                                {{ main: '主星', auxiliary: '辅星', stage: '长生' }[d.card.layer]}
+                                {{ main: language === 'zh' ? '主星' : 'Main Star', auxiliary: language === 'zh' ? '辅星' : 'Support Star', stage: language === 'zh' ? '十二长生' : 'Life Stage' }[d.card.layer]}
                               </span>
                               <p className="text-2xl font-bold text-white text-center drop-shadow-lg mb-3">
                                 {language === 'zh' ? d.card.nameZh : d.card.nameEn}

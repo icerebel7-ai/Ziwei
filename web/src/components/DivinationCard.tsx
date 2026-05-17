@@ -15,8 +15,8 @@ interface DivinationCardProps {
 }
 
 const layerLabel = {
-  zh: { main: '主星', auxiliary: '辅星', stage: '长生' },
-  en: { main: 'Core', auxiliary: 'Trend', stage: 'Stage' },
+  zh: { main: '主星', auxiliary: '辅星', stage: '十二长生' },
+  en: { main: 'Main Star', auxiliary: 'Support Star', stage: 'Life Stage' },
 }
 
 export default function DivinationCard({

@@ -417,8 +417,8 @@ const zh: Translations = {
   
   home: {
     hero: {
-      title: '解锁你的命运地图',
-      subtitle: '紫微斗数将你的人生划分为十二宫命盘——财富、爱情、事业、健康，每次占卜揭示一个来自星宿的真相',
+      title: '向星盘提问，抽牌见答案',
+      subtitle: '紫微斗数占卜将千年古法命理中的星曜与宫位智慧，浓缩进一套占卜牌阵——每一张牌都承载着星盘的能量与指引。无需生辰，无需推算，只要你带着一个真诚的问题，一次抽牌，星盘自会开口。',
       cta: '问问星宿',
     },
     dailyFortune: {
@@ -762,8 +762,8 @@ const en: Translations = {
   
   home: {
     hero: {
-      title: 'Unlock the Map of Your Life',
-      subtitle: 'Zi Wei Dou Shu divides your existence into 12 life palaces — Wealth. Love. Career. Health. Ask one question. Get one truth.',
+      title: 'Bring a Question, Draw Your Answer',
+      subtitle: 'Zi Wei Dou Shu Oracle distills a thousand years of Chinese star wisdom into a card-based divination system — each card carries the energy and guidance of an ancient palace or star. No birth date, no calculations. Just one honest question and one draw — and the stars will speak.',
       cta: 'Ask the Stars',
     },
     dailyFortune: {

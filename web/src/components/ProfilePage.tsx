@@ -22,10 +22,66 @@ interface DivinationRecord {
   created_at: string
 }
 
+const profileTranslations: Record<string, Record<string, string>> = {
+  'zh': {
+    'profile.title': '个人中心',
+    'profile.credits': '积分余额',
+    'profile.personalInfo': '个人信息',
+    'profile.divinationHistory': '占卜记录',
+    'profile.settings': '设置',
+    'profile.email': '邮箱',
+    'profile.name': '姓名',
+    'profile.memberSince': '注册时间',
+    'profile.language': '语言',
+    'profile.about': '关于我们',
+    'profile.help': '帮助支持',
+    'profile.logout': '退出登录',
+    'profile.recharge': '充值',
+    'recharge.credits': '积分',
+    'referral.myReferrals': '我的邀请',
+    'referral.inviteCode': '邀请码',
+    'referral.copyLink': '复制链接',
+    'referral.copied': '已复制！',
+    'referral.totalReferrals': '成功邀请',
+    'referral.creditsEarned': '获得积分',
+    'referral.referralHistory': '邀请记录',
+    'referral.noReferrals': '还没有邀请记录，分享链接给好友吧！',
+    'referral.inviteFriend': '邀请好友',
+    'referral.perReferralReward': '每次邀请奖励10积分',
+  },
+  'en': {
+    'profile.title': 'Profile',
+    'profile.credits': 'Credits Balance',
+    'profile.personalInfo': 'Personal Info',
+    'profile.divinationHistory': 'Divination History',
+    'profile.settings': 'Settings',
+    'profile.email': 'Email',
+    'profile.name': 'Name',
+    'profile.memberSince': 'Member Since',
+    'profile.language': 'Language',
+    'profile.about': 'About Us',
+    'profile.help': 'Help & Support',
+    'profile.logout': 'Logout',
+    'profile.recharge': 'Recharge',
+    'recharge.credits': 'credits',
+    'referral.myReferrals': 'My Referrals',
+    'referral.inviteCode': 'Invite Code',
+    'referral.copyLink': 'Copy Link',
+    'referral.copied': 'Copied!',
+    'referral.totalReferrals': 'Successful Referrals',
+    'referral.creditsEarned': 'Credits Earned',
+    'referral.referralHistory': 'Referral History',
+    'referral.noReferrals': 'No referrals yet. Share your link with friends!',
+    'referral.inviteFriend': 'Invite Friends',
+    'referral.perReferralReward': '10 credits per referral',
+  }
+}
+
 export default function ProfilePage() {
   const navigate = useNavigate()
   const { user, profile, signOut, updateProfile } = useAuth()
   const { language, setLanguage } = useLanguage()
+  const t = (key: string) => profileTranslations[language]?.[key] || profileTranslations['en'][key] || key
 
   const [records, setRecords] = useState<DivinationRecord[]>([])
   const [historyLoading, setHistoryLoading] = useState(true)
@@ -518,64 +574,4 @@ export default function ProfilePage() {
       <ShareModal open={shareModalOpen} onOpenChange={setShareModalOpen} />
     </div>
   )
-}
-
-// Helper function
-function t(key: string): string {
-  // This would normally come from context, but for simplicity using a simple switch
-  const translations: Record<string, Record<string, string>> = {
-    'zh': {
-      'profile.title': '个人中心',
-      'profile.credits': '积分余额',
-      'profile.personalInfo': '个人信息',
-      'profile.divinationHistory': '占卜记录',
-      'profile.settings': '设置',
-      'profile.email': '邮箱',
-      'profile.name': '姓名',
-      'profile.memberSince': '注册时间',
-      'profile.language': '语言',
-      'profile.about': '关于我们',
-      'profile.help': '帮助支持',
-      'profile.logout': '退出登录',
-      'profile.recharge': '充值',
-      'recharge.credits': '积分',
-      'referral.myReferrals': '我的邀请',
-      'referral.inviteCode': '邀请码',
-      'referral.copyLink': '复制链接',
-      'referral.copied': '已复制！',
-      'referral.totalReferrals': '成功邀请',
-      'referral.creditsEarned': '获得积分',
-      'referral.referralHistory': '邀请记录',
-      'referral.noReferrals': '还没有邀请记录，分享链接给好友吧！',
-      'referral.inviteFriend': '邀请好友',
-      'referral.perReferralReward': '每次邀请奖励10积分',
-    },
-    'en': {
-      'profile.title': 'Profile',
-      'profile.credits': 'Credits Balance',
-      'profile.personalInfo': 'Personal Info',
-      'profile.divinationHistory': 'Divination History',
-      'profile.settings': 'Settings',
-      'profile.email': 'Email',
-      'profile.name': 'Name',
-      'profile.memberSince': 'Member Since',
-      'profile.language': 'Language',
-      'profile.about': 'About Us',
-      'profile.help': 'Help & Support',
-      'profile.logout': 'Logout',
-      'profile.recharge': 'Recharge',
-      'recharge.credits': 'credits',
-      'referral.myReferrals': 'My Referrals',
-      'referral.inviteCode': 'Invite Code',
-      'referral.copyLink': 'Copy Link',
-      'referral.copied': 'Copied!',
-      'referral.totalReferrals': 'Successful Referrals',
-      'referral.creditsEarned': 'Credits Earned',
-      'referral.referralHistory': 'Referral History',
-      'referral.noReferrals': 'No referrals yet. Share your link with friends!',
-      'referral.inviteFriend': 'Invite Friends',
-      'referral.perReferralReward': '10 credits per referral',
-    }
-  }
-  return translations['zh'][key] || translations['en'][key] || key
 }

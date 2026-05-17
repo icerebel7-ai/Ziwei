@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS public.profiles (
   id UUID REFERENCES auth.users ON DELETE CASCADE PRIMARY KEY,
   email TEXT NOT NULL,
   full_name TEXT,
-  credits INTEGER DEFAULT 20,
+  credits INTEGER DEFAULT 0,
   language TEXT DEFAULT 'zh' CHECK (language IN ('zh', 'en')),
   role TEXT DEFAULT 'user' CHECK (role IN ('user', 'admin')),
   daily_fortune_claimed_at TIMESTAMPTZ,
