@@ -65,6 +65,10 @@ cd server/supabase && supabase start && supabase functions serve
 
 `AuthContext` (`web/src/contexts/AuthContext.tsx`) exposes: `user`, `session`, `profile`, `loading`, `isAdmin`, `signUp`, `signIn`, `signInWithOAuth`, `signOut`, `resetPassword`, `verifyOtp`, `resendOtp`, `updateProfile`, `refreshProfile`, `deductCredits`, `addCredits`. On new profile creation it automatically binds any pending referral cookie.
 
+## Centralized Config
+
+`project.config.ts` at repo root holds all business configuration: app name/domain, auth providers, Paddle payment plans (credits/pricing/product IDs), credit costs, AI provider settings, theme colors, Supabase project ref, and referral settings. Frontend code imports this directly.
+
 ## Key Conventions
 
 - Path alias `@/` maps to `web/src/` (configured in vite.config.ts and tsconfig.json)
@@ -72,7 +76,7 @@ cd server/supabase && supabase start && supabase functions serve
 - UI primitives in `web/src/components/ui/` follow shadcn/ui pattern: `cva` for variants, `cn()` for class merging, `forwardRef`
 - Bilingual support: all user-facing strings go through `web/src/lib/i18n.ts` (single file with both `zh` and `en` objects); accessed via `t('dot.path.key')` from `useLanguage()` hook. New strings must be added to BOTH language objects
 - Card names use separate `nameZh`/`nameEn` fields in `web/src/lib/cards-data.ts` (not the i18n system)
-- Edge Functions all follow the same pattern: CORS preflight handler → Supabase client init with service role key → auth token verification → business logic. Each function independently defines its own CORS headers and client init (no shared utility)
+- Edge Functions all follow the same pattern: CORS preflight handler → Supabase client init with service role key → auth token verification → business logic. Shared utilities (CORS, auth, client init, response helpers) live in `server/supabase/functions/_shared/`
 - Edge Functions are deployed with `--no-verify-jwt` (auth is handled manually inside each function)
 - Database types are manually defined in `web/src/lib/supabase.ts` (not auto-generated via `supabase gen types`)
 - Tests use Vitest (globals: true) + Testing Library + jsdom; setup file at `web/src/test/setup.ts`

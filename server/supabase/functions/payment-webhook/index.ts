@@ -48,12 +48,13 @@ export interface FulfillmentParams {
   paymentId: string
   userId: string
   packageId: string
+  quantity?: number
 }
 
 export async function fulfillCredits(params: FulfillmentParams): Promise<{ totalCredits: number }> {
-  const { supabase, paymentId, userId, packageId } = params
+  const { supabase, paymentId, userId, packageId, quantity = 1 } = params
   const pkg = PACKAGES[packageId] || { credits: 0, bonus: 0 }
-  const totalCredits = pkg.credits + pkg.bonus
+  const totalCredits = (pkg.credits + pkg.bonus) * quantity
 
   await supabase
     .from('payment_logs')
@@ -133,11 +134,14 @@ async function handlePaddleWebhook(
       return new Response('OK', { headers: corsHeaders })
     }
 
+    const quantity = payload.data?.items?.[0]?.quantity ?? 1
+
     const { totalCredits } = await fulfillCredits({
       supabase,
       paymentId: payment.id,
       userId: payment.user_id,
       packageId: payment.package_id,
+      quantity,
     })
 
     console.log(`Added ${totalCredits} credits to user ${payment.user_id}`)
