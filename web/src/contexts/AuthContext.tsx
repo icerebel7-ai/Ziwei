@@ -241,7 +241,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signInWithOAuth = async (provider: string) => {
     try {
       const { error } = await supabase.auth.signInWithOAuth({
-        provider: provider as 'google' | 'apple' | 'facebook',
+        provider: provider as 'google' | 'apple' | 'facebook' | 'x',
         options: {
           redirectTo: `${window.location.origin}/auth/callback`,
         },

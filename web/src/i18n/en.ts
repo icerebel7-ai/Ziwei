@@ -294,7 +294,7 @@ export const en: Translations = {
     shareDescription: 'Earn 10 credits (1 free reading) for each friend who signs up',
     copyLink: 'Copy Link',
     copied: 'Copied!',
-    shareTwitter: 'Share on Twitter',
+    shareTwitter: 'Share on X',
     shareWhatsApp: 'Share on WhatsApp',
     shareFacebook: 'Share on Facebook',
     myReferrals: 'My Referrals',

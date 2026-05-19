@@ -294,7 +294,7 @@ export const zh: Translations = {
     shareDescription: '每成功邀请一位好友注册，获得10积分（1次免费占卜）',
     copyLink: '复制链接',
     copied: '已复制！',
-    shareTwitter: '分享到 Twitter',
+    shareTwitter: '分享到 X',
     shareWhatsApp: '分享到 WhatsApp',
     shareFacebook: '分享到 Facebook',
     myReferrals: '我的邀请',

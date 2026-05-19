@@ -9,7 +9,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useReferral } from '@/hooks/useReferral'
-import { Copy, Check, Twitter, MessageCircle, Share2 } from 'lucide-react'
+import { Copy, Check, X, MessageCircle } from 'lucide-react'
 import { toast } from 'sonner'
 
 interface ShareModalProps {
@@ -18,7 +18,7 @@ interface ShareModalProps {
 }
 
 export default function ShareModal({ open, onOpenChange }: ShareModalProps) {
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   const { inviteUrl, loading, fetchInviteCode } = useReferral()
   const [copied, setCopied] = useState(false)
 
@@ -40,20 +40,17 @@ export default function ShareModal({ open, onOpenChange }: ShareModalProps) {
     }
   }
 
-  const shareText = 'Just discovered my fate through ancient Chinese Purple Star Astrology ✨ Try yours:'
+  const shareText = language === 'zh'
+    ? '刚刚用紫微斗数探索了我的命运 ✨ 快来试试：'
+    : 'Just discovered my fate through ancient Chinese Purple Star Astrology ✨ Try yours:'
 
   const handleTwitter = () => {
-    const url = `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(inviteUrl || '')}`
+    const url = `https://x.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(inviteUrl || '')}`
     window.open(url, '_blank', 'noopener,noreferrer')
   }
 
   const handleWhatsApp = () => {
     const url = `https://wa.me/?text=${encodeURIComponent(`${shareText} ${inviteUrl}`)}`
-    window.open(url, '_blank', 'noopener,noreferrer')
-  }
-
-  const handleFacebook = () => {
-    const url = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(inviteUrl || '')}`
     window.open(url, '_blank', 'noopener,noreferrer')
   }
 
@@ -93,36 +90,26 @@ export default function ShareModal({ open, onOpenChange }: ShareModalProps) {
           </div>
 
           {/* Social Share Buttons */}
-          <div className="grid grid-cols-3 gap-2">
+          <div className="flex justify-center gap-3">
             <Button
               variant="outline"
               size="sm"
               onClick={handleTwitter}
               disabled={!inviteUrl}
-              className="gap-1.5"
+              className="gap-1.5 w-32"
             >
-              <Twitter className="h-4 w-4" />
-              <span className="text-xs">Twitter</span>
+              <X className="h-4 w-4" />
+              <span className="text-xs">X</span>
             </Button>
             <Button
               variant="outline"
               size="sm"
               onClick={handleWhatsApp}
               disabled={!inviteUrl}
-              className="gap-1.5"
+              className="gap-1.5 w-32"
             >
               <MessageCircle className="h-4 w-4" />
               <span className="text-xs">WhatsApp</span>
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleFacebook}
-              disabled={!inviteUrl}
-              className="gap-1.5"
-            >
-              <Share2 className="h-4 w-4" />
-              <span className="text-xs">Facebook</span>
             </Button>
           </div>
 
