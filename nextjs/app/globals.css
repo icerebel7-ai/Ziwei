@@ -1,0 +1,194 @@
+@import "tailwindcss";
+
+@theme {
+  /* Colors */
+  --color-primary-50: #faf5ff;
+  --color-primary-100: #f3e8ff;
+  --color-primary-200: #e9d5ff;
+  --color-primary-300: #d8b4fe;
+  --color-primary-400: #c084fc;
+  --color-primary-500: #a855f7;
+  --color-primary-600: #9333ea;
+  --color-primary-700: #7c3aed;
+  --color-primary-800: #6b21a8;
+  --color-primary-900: #581c87;
+
+  --color-accent-50: #fffbeb;
+  --color-accent-100: #fef3c7;
+  --color-accent-200: #fde68a;
+  --color-accent-300: #fcd34d;
+  --color-accent-400: #fbbf24;
+  --color-accent-500: #f59e0b;
+  --color-accent-600: #d97706;
+  --color-accent-700: #b45309;
+  --color-accent-800: #92400e;
+  --color-accent-900: #78350f;
+
+  /* Font Families */
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-display: "Playfair Display", "Noto Serif SC", Georgia, serif;
+  --font-serif: "Noto Serif SC", "Playfair Display", Georgia, serif;
+
+  /* Animations */
+  --animate-float: float 3s ease-in-out infinite;
+  --animate-glow: glow 2s ease-in-out infinite alternate;
+  --animate-shimmer: shimmer 2s linear infinite;
+
+  /* Background Images */
+  --background-image-gradient-radial: radial-gradient(var(--tw-gradient-stops));
+  --background-image-hero-gradient: linear-gradient(to bottom right, #0A1628, #0D1E3C, #091422);
+  --background-image-gold-gradient: linear-gradient(to right, #facc15, #f97316);
+  --background-image-card-gradient: linear-gradient(to bottom right, #fefce8, #fff7ed);
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+
+@keyframes glow {
+  0% { box-shadow: 0 0 5px rgba(251, 191, 36, 0.5); }
+  100% { box-shadow: 0 0 20px rgba(251, 191, 36, 0.8); }
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-hero-gradient min-h-screen text-gray-900;
+    font-family: "Inter", system-ui, sans-serif;
+  }
+
+  ::selection {
+    @apply bg-primary-500/30 text-primary-900;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-semibold
+           py-3 px-6 rounded-lg shadow-lg shadow-purple-500/30
+           hover:from-purple-500 hover:to-indigo-500
+           active:scale-95 transition-all duration-200;
+  }
+
+  .btn-accent {
+    @apply bg-gradient-to-r from-yellow-400 to-orange-500 text-black font-semibold
+           py-3 px-6 rounded-lg shadow-lg shadow-orange-500/30
+           hover:from-yellow-300 hover:to-orange-400
+           active:scale-95 transition-all duration-200;
+  }
+
+  .btn-secondary {
+    @apply bg-white/10 backdrop-blur-sm border border-white/20 text-white font-medium
+           py-2 px-4 rounded-lg
+           hover:bg-white/20 active:scale-95 transition-all duration-200;
+  }
+
+  .card-glass {
+    @apply bg-white/95 backdrop-blur-md border border-purple-500/20 rounded-xl shadow-xl;
+  }
+
+  .card-dark {
+    @apply bg-gray-900/80 backdrop-blur-md border border-white/10 rounded-xl shadow-xl;
+  }
+
+  .input-field {
+    @apply w-full px-4 py-3 bg-white/5 border border-white/20 rounded-lg
+           text-white placeholder:text-gray-400
+           focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent
+           transition-all duration-200;
+  }
+
+  .label-text {
+    @apply block text-sm font-medium text-gray-300 mb-2;
+  }
+
+  .gradient-text {
+    @apply bg-gradient-to-r from-yellow-400 via-orange-400 to-yellow-400
+           bg-clip-text text-transparent;
+  }
+
+  .star-icon {
+    @apply inline-block;
+  }
+
+  .card-border-glow {
+    @apply border-2 border-yellow-400/50 shadow-lg;
+  }
+}
+
+@layer utilities {
+  .text-shadow {
+    text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+  }
+
+  .text-shadow-lg {
+    text-shadow: 0 4px 8px rgba(0, 0, 0, 0.4);
+  }
+
+  .animate-fade-in {
+    animation: fadeIn 0.5s ease-out;
+  }
+
+  .animate-slide-up {
+    animation: slideUp 0.5s ease-out;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Paddle Overlay Styles */
+.paddle-overlay {
+  @apply fixed inset-0 z-50;
+}
+
+/* Custom scrollbar for card content */
+.card-content-scroll {
+  max-height: calc(100vh - 200px);
+  overflow-y: auto;
+}
+
+.card-content-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.card-content-scroll::-webkit-scrollbar-track {
+  @apply bg-transparent;
+}
+
+.card-content-scroll::-webkit-scrollbar-thumb {
+  @apply bg-purple-500/50 rounded-full;
+}
+
+.card-content-scroll::-webkit-scrollbar-thumb:hover {
+  @apply bg-purple-500/70;
+}

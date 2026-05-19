@@ -1,0 +1,210 @@
+import { supabase, queryTable } from './client'
+import type { ApiResponse } from './types'
+import type { Database } from '@/lib/supabase/types'
+
+type ExamplesRow = Database['public']['Tables']['examples']['Row']
+type ExamplesInsert = Database['public']['Tables']['examples']['Insert']
+type ExamplesUpdate = Database['public']['Tables']['examples']['Update']
+type KnowledgeInsert = Database['public']['Tables']['knowledge_base']['Insert']
+type KnowledgeUpdate = Database['public']['Tables']['knowledge_base']['Update']
+type PromptUpdate = Database['public']['Tables']['prompts']['Update']
+type BlessingInsert = Database['public']['Tables']['blessings']['Insert']
+type BlessingUpdate = Database['public']['Tables']['blessings']['Update']
+
+// ---- Overview ----
+
+export interface OverviewStats {
+  casesCount: number
+  usersCount: number
+  knowledgeCount: number
+  promptsCount: number
+  fortuneToday: number
+}
+
+export async function getOverviewStats(): Promise<OverviewStats> {
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+
+  const [cases, users, knowledge, prompts, fortune] = await Promise.all([
+    supabase.from('examples').select('*', { count: 'exact', head: true }),
+    supabase.from('profiles').select('*', { count: 'exact', head: true }),
+    supabase.from('knowledge_base').select('*', { count: 'exact', head: true }),
+    supabase.from('prompts').select('*', { count: 'exact', head: true }),
+    supabase
+      .from('daily_fortunes')
+      .select('*', { count: 'exact', head: true })
+      .gte('claimed_at', today.toISOString()),
+  ])
+
+  return {
+    casesCount: cases.count || 0,
+    usersCount: users.count || 0,
+    knowledgeCount: knowledge.count || 0,
+    promptsCount: prompts.count || 0,
+    fortuneToday: fortune.count || 0,
+  }
+}
+
+// ---- Users ----
+
+export async function getUsers(options: {
+  page: number
+  pageSize: number
+  search?: string
+}) {
+  const { page, pageSize, search } = options
+  let query = supabase
+    .from('profiles')
+    .select('*', { count: 'exact' })
+    .order('created_at', { ascending: false })
+    .range(page * pageSize, (page + 1) * pageSize - 1)
+
+  if (search) {
+    query = query.ilike('email', `%${search}%`)
+  }
+
+  return query
+}
+
+export async function updateUserCredits(userId: string, credits: number): Promise<ApiResponse<null>> {
+  return queryTable(() =>
+    supabase.from('profiles').update({ credits }).eq('id', userId),
+  )
+}
+
+export async function toggleUserRole(userId: string, role: 'user' | 'admin'): Promise<ApiResponse<null>> {
+  return queryTable(() =>
+    supabase.from('profiles').update({ role }).eq('id', userId),
+  )
+}
+
+// ---- Cases (Examples) ----
+
+export async function getCases(): Promise<ApiResponse<ExamplesRow[]>> {
+  return queryTable(() =>
+    supabase.from('examples').select('*').order('display_order', { ascending: true }),
+  )
+}
+
+export async function getCasesFallback(): Promise<ApiResponse<ExamplesRow[]>> {
+  return queryTable(() =>
+    supabase.from('examples').select('*').order('created_at', { ascending: false }),
+  )
+}
+
+export async function createCase(data: ExamplesInsert): Promise<ApiResponse<ExamplesRow>> {
+  return queryTable(() => supabase.from('examples').insert(data).select().single())
+}
+
+export async function updateCase(id: string, data: ExamplesUpdate): Promise<ApiResponse<null>> {
+  return queryTable(() => supabase.from('examples').update(data).eq('id', id))
+}
+
+export async function deleteCase(id: string): Promise<ApiResponse<null>> {
+  return queryTable(() => supabase.from('examples').delete().eq('id', id))
+}
+
+export async function reorderCases(
+  id1: string,
+  order1: number,
+  id2: string,
+  order2: number,
+): Promise<void> {
+  await Promise.all([
+    supabase.from('examples').update({ display_order: order1 }).eq('id', id1),
+    supabase.from('examples').update({ display_order: order2 }).eq('id', id2),
+  ])
+}
+
+// ---- Knowledge Base ----
+
+export async function getKnowledgeItems(): Promise<ApiResponse<any[]>> {
+  return queryTable(() =>
+    supabase.from('knowledge_base').select('*').order('created_at', { ascending: false }),
+  )
+}
+
+export async function createKnowledgeItem(data: KnowledgeInsert): Promise<ApiResponse<any>> {
+  return queryTable(() => supabase.from('knowledge_base').insert(data).select().single())
+}
+
+export async function updateKnowledgeItem(id: string, data: KnowledgeUpdate): Promise<ApiResponse<null>> {
+  return queryTable(() => supabase.from('knowledge_base').update(data).eq('id', id))
+}
+
+export async function deleteKnowledgeItem(id: string): Promise<ApiResponse<null>> {
+  return queryTable(() => supabase.from('knowledge_base').delete().eq('id', id))
+}
+
+// ---- Prompts ----
+
+export async function getPrompts(): Promise<ApiResponse<any[]>> {
+  return queryTable(() =>
+    supabase.from('prompts').select('*').order('version', { ascending: false }),
+  )
+}
+
+export async function createPrompt(data: { name: string; content: string }): Promise<ApiResponse<any>> {
+  return queryTable(() =>
+    supabase.from('prompts').insert({ ...data, version: 1, is_active: true }).select().single(),
+  )
+}
+
+export async function updatePrompt(id: string, data: PromptUpdate): Promise<ApiResponse<null>> {
+  return queryTable(() => supabase.from('prompts').update(data).eq('id', id))
+}
+
+export async function deletePrompt(id: string): Promise<ApiResponse<null>> {
+  return queryTable(() => supabase.from('prompts').delete().eq('id', id))
+}
+
+// ---- AI Configs ----
+
+export async function getAIConfigs(): Promise<ApiResponse<any[]>> {
+  return queryTable(() => supabase.from('ai_configs').select('*'))
+}
+
+export async function upsertAIConfig(key: string, value: string): Promise<ApiResponse<null>> {
+  return queryTable(() =>
+    supabase.from('ai_configs').upsert({ key, value }, { onConflict: 'key' }),
+  )
+}
+
+// ---- Blessings ----
+
+export async function getBlessings(): Promise<ApiResponse<any[]>> {
+  return queryTable(() =>
+    supabase.from('blessings').select('*').order('created_at', { ascending: true }),
+  )
+}
+
+export async function createBlessing(data: BlessingInsert): Promise<ApiResponse<any>> {
+  return queryTable(() => supabase.from('blessings').insert(data).select().single())
+}
+
+export async function updateBlessing(id: string, data: BlessingUpdate): Promise<ApiResponse<null>> {
+  return queryTable(() => supabase.from('blessings').update(data).eq('id', id))
+}
+
+export async function deleteBlessing(id: string): Promise<ApiResponse<null>> {
+  return queryTable(() => supabase.from('blessings').delete().eq('id', id))
+}
+
+// ---- Fortune Stats ----
+
+export async function getFortuneClaimedToday(): Promise<number> {
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const { count } = await supabase
+    .from('daily_fortunes')
+    .select('*', { count: 'exact', head: true })
+    .gte('claimed_at', today.toISOString())
+  return count || 0
+}
+
+export async function getTotalFortuneClaims(): Promise<number> {
+  const { count } = await supabase
+    .from('daily_fortunes')
+    .select('*', { count: 'exact', head: true })
+  return count || 0
+}

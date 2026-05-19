@@ -61,9 +61,19 @@ cd server/supabase && supabase start && supabase functions serve
 | `/recharge/success` | `RechargePage` | Post-payment return |
 | `/admin` | `AdminPage` | Admin-only; dual-gated |
 
+## Frontend API Layer
+
+All Edge Function calls and direct DB queries go through `web/src/api/`. Domain modules (`divination.ts`, `fortune.ts`, `admin.ts`, `payment.ts`, `referral.ts`) are re-exported from `index.ts`. Two base helpers in `client.ts`:
+- `invokeFunction(name, body)` — wraps `supabase.functions.invoke`, emits a global auth-error event on 401
+- `queryTable(queryFn)` — wraps raw Supabase table queries
+
+Both return `ApiResponse<T>` (`{ data, error }`) from `types.ts`. Components should call these API modules, not `supabase.functions.invoke` directly.
+
 ## `useAuth()` API
 
-`AuthContext` (`web/src/contexts/AuthContext.tsx`) exposes: `user`, `session`, `profile`, `loading`, `isAdmin`, `signUp`, `signIn`, `signInWithOAuth`, `signOut`, `resetPassword`, `verifyOtp`, `resendOtp`, `updateProfile`, `refreshProfile`, `deductCredits`, `addCredits`. On new profile creation it automatically binds any pending referral cookie.
+`AuthContext` (`web/src/contexts/AuthContext.tsx`) exposes: `user`, `session`, `profile`, `loading`, `isAdmin`, `signUp`, `signIn`, `signInWithOAuth`, `signOut`, `resetPassword`, `verifyOtp`, `resendOtp`, `updateProfile`, `updateProfileLocal`, `refreshProfile`. On new profile creation it automatically binds any pending referral cookie via `authConfig.onNewUser` (`web/src/lib/auth-config.ts`).
+
+Credits operations (`deductCredits`, `addCredits`, `credits`) are in the separate `useCredits()` hook (`web/src/hooks/useCredits.ts`), which updates both the DB and local profile state optimistically.
 
 ## Centralized Config
 
@@ -74,7 +84,7 @@ cd server/supabase && supabase start && supabase functions serve
 - Path alias `@/` maps to `web/src/` (configured in vite.config.ts and tsconfig.json)
 - Tailwind CSS with custom purple (`primary-*`) and amber (`accent-*`) color palette; custom component classes (`btn-primary`, `btn-accent`, `card-glass`, `card-dark`, etc.) defined in `web/src/index.css`
 - UI primitives in `web/src/components/ui/` follow shadcn/ui pattern: `cva` for variants, `cn()` for class merging, `forwardRef`
-- Bilingual support: all user-facing strings go through `web/src/lib/i18n.ts` (single file with both `zh` and `en` objects); accessed via `t('dot.path.key')` from `useLanguage()` hook. New strings must be added to BOTH language objects
+- Bilingual support: all user-facing strings live in `web/src/i18n/` (split into `zh.ts` and `en.ts`; `types.ts` exports `TranslationKey`; `index.ts` re-exports all); accessed via `t('dot.path.key')` from `useLanguage()` hook. New strings must be added to BOTH language files
 - Card names use separate `nameZh`/`nameEn` fields in `web/src/lib/cards-data.ts` (not the i18n system)
 - Edge Functions all follow the same pattern: CORS preflight handler → Supabase client init with service role key → auth token verification → business logic. Shared utilities (CORS, auth, client init, response helpers) live in `server/supabase/functions/_shared/`
 - Edge Functions are deployed with `--no-verify-jwt` (auth is handled manually inside each function)
@@ -120,5 +130,5 @@ cd server/supabase && supabase start && supabase functions serve
 ## Known Gotchas
 
 - **`deploy.sh --all` is incomplete**: The function list in `deploy.sh` hardcodes 6 functions and is missing `daily-almanac` and `referral`. Deploy those two manually: `supabase functions deploy daily-almanac --no-verify-jwt` and `supabase functions deploy referral --no-verify-jwt`.
-- **`config.toml` missing `referral` entry**: `server/supabase/config.toml` doesn't declare `[functions.referral]` with `verify_jwt = false`, so `supabase functions serve` will JWT-verify that function in local dev. Add the entry if testing referral locally.
+- **`config.toml` missing `referral` entry**: `server/supabase/config.toml` doesn't declare `[functions.referral]` with `verify_jwt = false`, so `supabase functions serve` will JWT-verify that function in local dev. Add the entry manually if testing referral locally.
 - **Database types are manual**: `web/src/lib/supabase.ts` defines `Database` types by hand. After schema changes, update this file manually — do not run `supabase gen types` and overwrite it.

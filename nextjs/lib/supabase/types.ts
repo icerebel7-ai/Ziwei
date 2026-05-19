@@ -1,0 +1,303 @@
+export type Database = {
+  public: {
+    Tables: {
+      profiles: {
+        Row: {
+          id: string
+          email: string
+          full_name: string | null
+          credits: number
+          language: 'zh' | 'en'
+          role: 'user' | 'admin'
+          daily_fortune_claimed_at: string | null
+          invite_code: string | null
+          invited_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id: string
+          email: string
+          full_name?: string | null
+          credits?: number
+          language?: 'zh' | 'en'
+          role?: 'user' | 'admin'
+          daily_fortune_claimed_at?: string | null
+          invite_code?: string | null
+          invited_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          email?: string
+          full_name?: string | null
+          credits?: number
+          language?: 'zh' | 'en'
+          role?: 'user' | 'admin'
+          daily_fortune_claimed_at?: string | null
+          invite_code?: string | null
+          invited_by?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      divinations: {
+        Row: {
+          id: string
+          user_id: string
+          question: string
+          cards: string[]
+          interpretation: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          question: string
+          cards: string[]
+          interpretation: string
+          created_at?: string
+        }
+        Update: {
+          question?: string
+          cards?: string[]
+          interpretation?: string
+        }
+        Relationships: []
+      }
+      daily_fortunes: {
+        Row: {
+          id: string
+          user_id: string
+          stars: string[]
+          message: string
+          claimed_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          stars: string[]
+          message: string
+          claimed_at?: string
+        }
+        Update: {
+          stars?: string[]
+          message?: string
+          claimed_at?: string
+        }
+        Relationships: []
+      }
+      examples: {
+        Row: {
+          id: string
+          question: string
+          interpretation_summary: string
+          stars: string[]
+          likes: number
+          display_order: number
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          question: string
+          interpretation_summary: string
+          stars: string[]
+          likes?: number
+          display_order?: number
+          created_at?: string
+        }
+        Update: {
+          question?: string
+          interpretation_summary?: string
+          stars?: string[]
+          likes?: number
+          display_order?: number
+        }
+        Relationships: []
+      }
+      payment_logs: {
+        Row: {
+          id: string
+          user_id: string
+          package_id: string
+          amount: number
+          credits: number
+          status: string
+          paddle_transaction_id: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          package_id: string
+          amount: number
+          credits: number
+          status: string
+          paddle_transaction_id: string
+          created_at?: string
+        }
+        Update: {
+          status?: string
+        }
+        Relationships: []
+      }
+      knowledge_base: {
+        Row: {
+          id: string
+          title: string
+          content: string
+          embedding: string
+          metadata: Record<string, unknown>
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          title: string
+          content: string
+          embedding?: string
+          metadata?: Record<string, unknown>
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          title?: string
+          content?: string
+          embedding?: string
+          metadata?: Record<string, unknown>
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      prompts: {
+        Row: {
+          id: string
+          name: string
+          content: string
+          version: number
+          is_active: boolean
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          name: string
+          content: string
+          version?: number
+          is_active?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          name?: string
+          content?: string
+          version?: number
+          is_active?: boolean
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      ai_configs: {
+        Row: {
+          id: string
+          key: string
+          value: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          key: string
+          value: string
+          updated_at?: string
+        }
+        Update: {
+          value?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      blessings: {
+        Row: {
+          id: string
+          content_zh: string
+          content_en: string
+          is_active: boolean
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          content_zh: string
+          content_en: string
+          is_active?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          content_zh?: string
+          content_en?: string
+          is_active?: boolean
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      referrals: {
+        Row: {
+          id: string
+          inviter_id: string
+          invitee_id: string
+          credits_awarded: number
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          inviter_id: string
+          invitee_id: string
+          credits_awarded?: number
+          created_at?: string
+        }
+        Update: {
+          credits_awarded?: number
+        }
+        Relationships: []
+      }
+      almanac_cache: {
+        Row: {
+          id: string
+          date: string
+          language: string
+          data: Record<string, unknown>
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          date: string
+          language: string
+          data: Record<string, unknown>
+          created_at?: string
+        }
+        Update: {
+          data?: Record<string, unknown>
+        }
+        Relationships: []
+      }
+    }
+    Views: Record<string, never>
+    Functions: {
+      generate_invite_code: {
+        Args: { p_user_id: string }
+        Returns: string
+      }
+      complete_referral: {
+        Args: { p_invite_code: string; p_invitee_id: string }
+        Returns: boolean
+      }
+      is_admin: {
+        Args: Record<string, never>
+        Returns: boolean
+      }
+    }
+    Enums: Record<string, never>
+    CompositeTypes: Record<string, never>
+  }
+}
