@@ -302,7 +302,7 @@ export default function AuthPage() {
                     <Input
                       id="login-email"
                       type="email"
-                      placeholder="email@example.com"
+                      placeholder={t('auth.emailPlaceholder')}
                       className="pl-10"
                       {...loginForm.register('email')}
                     />
@@ -330,6 +330,7 @@ export default function AuthPage() {
                     <Input
                       id="login-password"
                       type={showPassword ? 'text' : 'password'}
+                      placeholder={t('auth.passwordPlaceholder')}
                       className="pl-10 pr-10"
                       {...loginForm.register('password')}
                     />
@@ -375,7 +376,7 @@ export default function AuthPage() {
                     <User className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
                     <Input
                       id="register-name"
-                      placeholder={language === 'zh' ? '您的姓名' : 'Your name'}
+                      placeholder={t('auth.fullNamePlaceholder')}
                       className="pl-10"
                       {...registerForm.register('fullName')}
                     />
@@ -389,7 +390,7 @@ export default function AuthPage() {
                     <Input
                       id="register-email"
                       type="email"
-                      placeholder="email@example.com"
+                      placeholder={t('auth.emailPlaceholder')}
                       className="pl-10"
                       {...registerForm.register('email')}
                     />
@@ -408,6 +409,7 @@ export default function AuthPage() {
                     <Input
                       id="register-password"
                       type={showPassword ? 'text' : 'password'}
+                      placeholder={t('auth.passwordRegisterPlaceholder')}
                       className="pl-10 pr-10"
                       {...registerForm.register('password')}
                     />
@@ -437,6 +439,7 @@ export default function AuthPage() {
                     <Input
                       id="register-confirm"
                       type={showPassword ? 'text' : 'password'}
+                      placeholder={t('auth.confirmPasswordPlaceholder')}
                       className="pl-10"
                       {...registerForm.register('confirmPassword')}
                     />

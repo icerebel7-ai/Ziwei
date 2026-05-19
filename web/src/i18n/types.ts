@@ -44,6 +44,11 @@ export interface Translations {
     updatePassword: string
     verifyEmail: string
     verifyCode: string
+    emailPlaceholder: string
+    fullNamePlaceholder: string
+    passwordPlaceholder: string
+    passwordRegisterPlaceholder: string
+    confirmPasswordPlaceholder: string
     verifyCodePlaceholder: string
     verifyCodeSent: string
     verify: string
