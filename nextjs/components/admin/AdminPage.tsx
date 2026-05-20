@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -27,9 +27,15 @@ import ArticlesTab from './ArticlesTab'
 
 export default function AdminPage() {
   const router = useRouter()
-  const { isAdmin, loading: authLoading } = useAuth()
+  const { isAdmin, loading: authLoading, user } = useAuth()
   const { t } = useLanguage()
   const [activeTab, setActiveTab] = useState('overview')
+
+  useEffect(() => {
+    if (!authLoading && !user) {
+      router.push('/auth?mode=login&redirect=/admin')
+    }
+  }, [user, authLoading, router])
 
   if (authLoading) {
     return (
@@ -37,6 +43,10 @@ export default function AdminPage() {
         <div className="text-gray-400">{t('common.loading')}</div>
       </div>
     )
+  }
+
+  if (!user) {
+    return null
   }
 
   if (!isAdmin) {

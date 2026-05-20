@@ -31,7 +31,7 @@ export default function RechargePage() {
 
   useEffect(() => {
     if (!user) {
-      router.push('/auth?mode=login')
+      router.push('/auth?mode=login&redirect=/recharge')
       return
     }
 

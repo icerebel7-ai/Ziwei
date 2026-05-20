@@ -31,7 +31,7 @@ export default function DivinationHistory() {
 
   useEffect(() => {
     if (!user) {
-      router.push('/auth?mode=login')
+      router.push('/auth?mode=login&redirect=/history')
       return
     }
 

@@ -58,7 +58,7 @@ interface AuthContextType {
   isAdmin: boolean
   signUp: (email: string, password: string, fullName?: string) => Promise<{ needsVerification: boolean }>
   signIn: (email: string, password: string) => Promise<void>
-  signInWithOAuth: (provider: string) => Promise<void>
+  signInWithOAuth: (provider: string, redirectPath?: string) => Promise<void>
   signOut: () => Promise<void>
   resetPassword: (email: string) => Promise<void>
   verifyOtp: (email: string, token: string) => Promise<void>
@@ -308,12 +308,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  const signInWithOAuth = async (provider: string) => {
+  const signInWithOAuth = async (provider: string, redirectPath?: string) => {
     try {
+      const callbackUrl = redirectPath && redirectPath !== '/'
+        ? `${window.location.origin}/auth/callback?redirect=${encodeURIComponent(redirectPath)}`
+        : `${window.location.origin}/auth/callback`
       const { error } = await supabase.auth.signInWithOAuth({
         provider: provider as 'google' | 'apple' | 'facebook' | 'x',
         options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
+          redirectTo: callbackUrl,
         },
       })
 
@@ -347,11 +350,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     toast.success(t('toast.logoutSuccess'))
 
-    try {
-      await supabase.auth.signOut()
-    } catch (error) {
+    // Fire-and-forget: local state is already cleared; no need to block on network
+    supabase.auth.signOut().catch((error) => {
       console.error('Sign out error:', error)
-    }
+    })
   }
 
   const resetPassword = async (email: string) => {

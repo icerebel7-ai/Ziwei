@@ -12,18 +12,28 @@ import {
 import { adminApi } from '@/api'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { toast } from 'sonner'
-import { Plus, Edit2, Trash2, Eye, EyeOff } from 'lucide-react'
+import { Plus, Edit2, Trash2, Eye, EyeOff, Settings, ChevronDown, ChevronUp } from 'lucide-react'
 
-type ArticleCategory = 'basics' | 'main-stars' | 'aux-stars' | 'palaces' | 'four-trans' | 'formations'
+interface CategoryConfig {
+  id: string
+  label_zh: string
+  label_en: string
+  desc_zh: string
+  desc_en: string
+}
 
-const CATEGORIES: { id: ArticleCategory; label: string }[] = [
-  { id: 'basics',      label: '基础入门' },
-  { id: 'main-stars',  label: '主星' },
-  { id: 'aux-stars',   label: '辅星化曜' },
-  { id: 'palaces',     label: '十二宫' },
-  { id: 'four-trans',  label: '四化' },
-  { id: 'formations',  label: '格局' },
+const DEFAULT_CATEGORIES: CategoryConfig[] = [
+  { id: 'basics',     label_zh: '基础入门', label_en: 'Foundations',          desc_zh: '紫微斗数起源、命盘解读与大运流年基础知识', desc_en: 'Origins, chart basics, major cycles and annual luck' },
+  { id: 'main-stars', label_zh: '主星',     label_en: 'Main Stars',           desc_zh: '十四颗主星的性格特质、五行属性与命盘影响详解', desc_en: 'Detailed profiles of all 14 main stars and their chart influence' },
+  { id: 'aux-stars',  label_zh: '辅星化曜', label_en: 'Auxiliary Stars',      desc_zh: '辅星与化曜的能量特性及其对命盘的修饰作用', desc_en: 'How auxiliary stars and transformations modify the chart' },
+  { id: 'palaces',    label_zh: '十二宫',   label_en: 'Twelve Palaces',       desc_zh: '十二宫位的含义、对应领域与解读要点', desc_en: 'Meanings, life domains, and interpretation of all 12 palaces' },
+  { id: 'four-trans', label_zh: '四化',     label_en: 'Four Transformations', desc_zh: '化禄化权化科化忌四化飞星的机制与应用', desc_en: 'How Hua Lu, Quan, Ke, and Ji transform the chart' },
+  { id: 'formations', label_zh: '格局',     label_en: 'Formations',           desc_zh: '十大格局与特殊星象组合的判断与解析', desc_en: 'Identifying and interpreting the Ten Great Formations' },
 ]
+
+const EMPTY_CATEGORY_FORM: CategoryConfig = {
+  id: '', label_zh: '', label_en: '', desc_zh: '', desc_en: '',
+}
 
 interface Article {
   id: string
@@ -42,7 +52,7 @@ interface Article {
 }
 
 const EMPTY_FORM = {
-  category: 'basics' as ArticleCategory,
+  category: '',
   slug: '',
   title_zh: '',
   title_en: '',
@@ -58,29 +68,53 @@ const EMPTY_FORM = {
 export default function ArticlesTab() {
   const { t } = useLanguage()
   const [articles, setArticles] = useState<Article[]>([])
+  const [categories, setCategories] = useState<CategoryConfig[]>(DEFAULT_CATEGORIES)
   const [filterCategory, setFilterCategory] = useState<string>('all')
+  const [showCategoryPanel, setShowCategoryPanel] = useState(false)
+
+  // article dialog
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
-  const [form, setForm] = useState(EMPTY_FORM)
+  const [form, setForm] = useState({ ...EMPTY_FORM, category: DEFAULT_CATEGORIES[0]?.id || '' })
   const [saving, setSaving] = useState(false)
+
+  // category dialog
+  const [isCatDialogOpen, setIsCatDialogOpen] = useState(false)
+  const [editingCatId, setEditingCatId] = useState<string | null>(null)
+  const [catForm, setCatForm] = useState<CategoryConfig>(EMPTY_CATEGORY_FORM)
+  const [savingCat, setSavingCat] = useState(false)
 
   useEffect(() => { loadData() }, [])
 
   const loadData = async () => {
-    const { data } = await adminApi.getArticles()
-    setArticles(data || [])
+    const [articlesRes, configsRes] = await Promise.all([
+      adminApi.getArticles(),
+      adminApi.getAIConfigs(),
+    ])
+    setArticles(articlesRes.data || [])
+    if (configsRes.data) {
+      const entry = configsRes.data.find((c: any) => c.key === 'article_categories')
+      if (entry) {
+        try {
+          const parsed = JSON.parse(entry.value)
+          if (Array.isArray(parsed) && parsed.length > 0) setCategories(parsed)
+        } catch {/* ignore malformed */}
+      }
+    }
   }
+
+  // ---- article dialog ----
 
   const openCreate = () => {
     setEditingId(null)
-    setForm(EMPTY_FORM)
+    setForm({ ...EMPTY_FORM, category: categories[0]?.id || '' })
     setIsDialogOpen(true)
   }
 
   const openEdit = (a: Article) => {
     setEditingId(a.id)
     setForm({
-      category: a.category as ArticleCategory,
+      category: a.category,
       slug: a.slug,
       title_zh: a.title_zh,
       title_en: a.title_en,
@@ -138,15 +172,129 @@ export default function ArticlesTab() {
     loadData()
   }
 
+  // ---- category management ----
+
+  const persistCategories = async (list: CategoryConfig[]) => {
+    const { error } = await adminApi.upsertAIConfig('article_categories', JSON.stringify(list))
+    if (error) throw new Error(error.message)
+  }
+
+  const openAddCategory = () => {
+    setEditingCatId(null)
+    setCatForm(EMPTY_CATEGORY_FORM)
+    setIsCatDialogOpen(true)
+  }
+
+  const openEditCategory = (cat: CategoryConfig) => {
+    setEditingCatId(cat.id)
+    setCatForm({ ...cat })
+    setIsCatDialogOpen(true)
+  }
+
+  const handleSaveCategory = async () => {
+    const { id, label_zh, label_en } = catForm
+    if (!id || !label_zh || !label_en) {
+      toast.error('请填写分类 ID、中文名称和英文名称')
+      return
+    }
+    if (!/^[a-z0-9-]+$/.test(id)) {
+      toast.error('分类 ID 只能包含小写字母、数字和连字符')
+      return
+    }
+    if (!editingCatId && categories.some((c) => c.id === id)) {
+      toast.error('该分类 ID 已存在')
+      return
+    }
+    setSavingCat(true)
+    try {
+      const newList = editingCatId
+        ? categories.map((c) => (c.id === editingCatId ? catForm : c))
+        : [...categories, catForm]
+      await persistCategories(newList)
+      setCategories(newList)
+      setIsCatDialogOpen(false)
+      toast.success(editingCatId ? t('toast.updated') : t('toast.added'))
+    } catch (e: any) {
+      toast.error(e.message || t('toast.saveFailed'))
+    } finally {
+      setSavingCat(false)
+    }
+  }
+
+  const handleDeleteCategory = async (id: string) => {
+    if (!confirm('确认删除该分类？已有文章的分类字段不会改变。')) return
+    try {
+      const newList = categories.filter((c) => c.id !== id)
+      await persistCategories(newList)
+      setCategories(newList)
+      if (filterCategory === id) setFilterCategory('all')
+      toast.success(t('toast.deleted'))
+    } catch (e: any) {
+      toast.error(e.message || t('toast.deleteFailed'))
+    }
+  }
+
+  // ---- derived ----
+
   const filtered = filterCategory === 'all'
     ? articles
     : articles.filter((a) => a.category === filterCategory)
 
   const categoryLabel = (cat: string) =>
-    CATEGORIES.find((c) => c.id === cat)?.label ?? cat
+    categories.find((c) => c.id === cat)?.label_zh ?? cat
 
   return (
     <div className="space-y-4">
+      {/* Category Config Panel */}
+      <div className="rounded-lg border border-white/10 overflow-hidden">
+        <button
+          onClick={() => setShowCategoryPanel((v) => !v)}
+          className="w-full flex items-center justify-between px-4 py-3 bg-white/5 hover:bg-white/10 transition-colors text-sm font-medium text-gray-300"
+        >
+          <span className="flex items-center gap-2">
+            <Settings className="h-4 w-4" />
+            分类配置
+            <span className="text-xs text-gray-500 font-normal">（{categories.length} 个分类）</span>
+          </span>
+          {showCategoryPanel ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+        </button>
+
+        {showCategoryPanel && (
+          <div className="p-4 space-y-2">
+            {categories.map((cat) => (
+              <div key={cat.id} className="flex items-center gap-3 px-3 py-2.5 rounded-lg bg-white/5">
+                <code className="text-xs text-purple-300 bg-purple-500/10 px-2 py-0.5 rounded shrink-0">{cat.id}</code>
+                <div className="flex-1 min-w-0">
+                  <span className="text-sm text-white mr-2">{cat.label_zh}</span>
+                  <span className="text-xs text-gray-500">{cat.label_en}</span>
+                  {cat.desc_zh && (
+                    <p className="text-xs text-gray-500 truncate mt-0.5">{cat.desc_zh}</p>
+                  )}
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    onClick={() => openEditCategory(cat)}
+                    className="p-1.5 rounded hover:bg-white/10 transition-colors"
+                  >
+                    <Edit2 className="h-3.5 w-3.5 text-blue-400" />
+                  </button>
+                  <button
+                    onClick={() => handleDeleteCategory(cat.id)}
+                    className="p-1.5 rounded hover:bg-white/10 transition-colors"
+                  >
+                    <Trash2 className="h-3.5 w-3.5 text-red-400" />
+                  </button>
+                </div>
+              </div>
+            ))}
+            <Button variant="ghost" size="sm" onClick={openAddCategory} className="w-full border border-dashed border-white/20 mt-1">
+              <Plus className="h-3.5 w-3.5 mr-1.5" />
+              新增分类
+            </Button>
+          </div>
+        )}
+      </div>
+
       {/* Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">
@@ -160,7 +308,7 @@ export default function ArticlesTab() {
           >
             全部 ({articles.length})
           </button>
-          {CATEGORIES.map((cat) => (
+          {categories.map((cat) => (
             <button
               key={cat.id}
               onClick={() => setFilterCategory(cat.id)}
@@ -170,7 +318,7 @@ export default function ArticlesTab() {
                   : 'bg-white/5 text-gray-400 hover:bg-white/10'
               }`}
             >
-              {cat.label} ({articles.filter((a) => a.category === cat.id).length})
+              {cat.label_zh} ({articles.filter((a) => a.category === cat.id).length})
             </button>
           ))}
         </div>
@@ -234,7 +382,7 @@ export default function ArticlesTab() {
         ))}
       </div>
 
-      {/* Dialog */}
+      {/* Article Dialog */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="bg-gray-900 border-purple-500/20 text-white max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
@@ -248,11 +396,11 @@ export default function ArticlesTab() {
                 <label className="text-xs text-gray-400">分类</label>
                 <select
                   value={form.category}
-                  onChange={(e) => setForm({ ...form, category: e.target.value as ArticleCategory })}
+                  onChange={(e) => setForm({ ...form, category: e.target.value })}
                   className="w-full px-3 py-2 bg-white/5 border border-white/20 rounded-lg text-white text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
                 >
-                  {CATEGORIES.map((c) => (
-                    <option key={c.id} value={c.id} className="bg-gray-900">{c.label}</option>
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id} className="bg-gray-900">{c.label_zh}</option>
                   ))}
                 </select>
               </div>
@@ -370,6 +518,71 @@ export default function ArticlesTab() {
             <Button variant="ghost" onClick={() => setIsDialogOpen(false)}>取消</Button>
             <Button onClick={handleSave} disabled={saving}>
               {saving ? '保存中...' : '保存'}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Category Dialog */}
+      <Dialog open={isCatDialogOpen} onOpenChange={setIsCatDialogOpen}>
+        <DialogContent className="bg-gray-900 border-purple-500/20 text-white max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{editingCatId ? '编辑分类' : '新增分类'}</DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-3 py-2">
+            <div className="space-y-1">
+              <label className="text-xs text-gray-400">
+                分类 ID（URL 路径，只能含小写字母/数字/连字符）{editingCatId && <span className="text-yellow-500 ml-1">— 不可修改</span>}
+              </label>
+              <Input
+                placeholder="main-stars"
+                value={catForm.id}
+                disabled={!!editingCatId}
+                onChange={(e) => setCatForm({ ...catForm, id: e.target.value })}
+                className={editingCatId ? 'opacity-50' : ''}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="text-xs text-gray-400">中文名称 *</label>
+                <Input
+                  placeholder="主星"
+                  value={catForm.label_zh}
+                  onChange={(e) => setCatForm({ ...catForm, label_zh: e.target.value })}
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs text-gray-400">英文名称 *</label>
+                <Input
+                  placeholder="Main Stars"
+                  value={catForm.label_en}
+                  onChange={(e) => setCatForm({ ...catForm, label_en: e.target.value })}
+                />
+              </div>
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs text-gray-400">中文描述（用于 SEO 和分类页标题）</label>
+              <Input
+                placeholder="十四颗主星的性格特质..."
+                value={catForm.desc_zh}
+                onChange={(e) => setCatForm({ ...catForm, desc_zh: e.target.value })}
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs text-gray-400">英文描述</label>
+              <Input
+                placeholder="Detailed profiles of all 14 main stars..."
+                value={catForm.desc_en}
+                onChange={(e) => setCatForm({ ...catForm, desc_en: e.target.value })}
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2 border-t border-white/10">
+            <Button variant="ghost" onClick={() => setIsCatDialogOpen(false)}>取消</Button>
+            <Button onClick={handleSaveCategory} disabled={savingCat}>
+              {savingCat ? '保存中...' : '保存'}
             </Button>
           </div>
         </DialogContent>

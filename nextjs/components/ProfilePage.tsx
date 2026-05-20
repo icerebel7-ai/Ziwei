@@ -81,7 +81,7 @@ const profileTranslations: Record<string, Record<string, string>> = {
 
 export default function ProfilePage() {
   const router = useRouter()
-  const { user, profile, signOut, updateProfile } = useAuth()
+  const { user, profile, signOut, updateProfile, loading } = useAuth()
   const { language, setLanguage } = useLanguage()
   const t = (key: string) => profileTranslations[language]?.[key] || profileTranslations['en'][key] || key
 
@@ -96,6 +96,12 @@ export default function ProfilePage() {
     if (user) fetchHistory()
   }, [user])
 
+  useEffect(() => {
+    if (!loading && !user) {
+      router.push('/auth?mode=login&redirect=/profile')
+    }
+  }, [user, loading, router])
+
   const fetchHistory = async () => {
     if (!user) return
     try {
@@ -109,9 +115,9 @@ export default function ProfilePage() {
     }
   }
 
-  const handleLogout = async () => {
-    await signOut()
+  const handleLogout = () => {
     router.push('/')
+    signOut()
   }
 
   const handleLanguageChange = async (lang: 'zh' | 'en') => {

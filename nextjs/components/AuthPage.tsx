@@ -67,7 +67,7 @@ export default function AuthPage() {
 
   useEffect(() => {
     if (user) {
-      router.push(redirectTo)
+      router.replace(redirectTo)
     }
   }, [user, router, redirectTo])
 
@@ -81,10 +81,9 @@ export default function AuthPage() {
     setIsLoading(true)
     try {
       await signIn(data.email, data.password)
-      router.push(redirectTo)
+      // Navigation is handled by the useEffect watching user state
     } catch (error) {
       console.error('Login error:', error)
-    } finally {
       setIsLoading(false)
     }
   }
@@ -96,10 +95,11 @@ export default function AuthPage() {
       if (result.needsVerification) {
         setPendingVerificationEmail(data.email)
         setResendCooldown(60)
+        setIsLoading(false)
       }
+      // If registration auto-signs in, keep isLoading=true during navigation
     } catch (error) {
       console.error('Register error:', error)
-    } finally {
       setIsLoading(false)
     }
   }
@@ -109,13 +109,12 @@ export default function AuthPage() {
     setIsLoading(true)
     try {
       await verifyOtp(pendingVerificationEmail, otpCode)
-      router.push(redirectTo)
+      // Navigation is handled by the useEffect watching user state
     } catch (error) {
       console.error('Verify error:', error)
-    } finally {
       setIsLoading(false)
     }
-  }, [pendingVerificationEmail, otpCode, verifyOtp, router])
+  }, [pendingVerificationEmail, otpCode, verifyOtp])
 
   const handleResendOtp = useCallback(async () => {
     if (!pendingVerificationEmail || resendCooldown > 0) return
@@ -130,7 +129,7 @@ export default function AuthPage() {
   const handleOAuthLogin = async (provider: 'google' | 'apple' | 'facebook' | 'x') => {
     setIsLoading(true)
     try {
-      await signInWithOAuth(provider)
+      await signInWithOAuth(provider, redirectTo)
     } catch (error) {
       console.error('OAuth error:', error)
       setIsLoading(false)
