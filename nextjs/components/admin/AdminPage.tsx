@@ -15,6 +15,7 @@ import {
   BookOpen,
   MessageSquare,
   ShieldX,
+  Newspaper,
 } from 'lucide-react'
 import OverviewTab from './OverviewTab'
 import CasesTab from './CasesTab'
@@ -22,6 +23,7 @@ import FortuneTab from './FortuneTab'
 import UsersTab from './UsersTab'
 import KnowledgeTab from './KnowledgeTab'
 import PromptsTab from './PromptsTab'
+import ArticlesTab from './ArticlesTab'
 
 export default function AdminPage() {
   const router = useRouter()
@@ -94,6 +96,10 @@ export default function AdminPage() {
               <MessageSquare className="h-4 w-4" />
               {t('admin.prompts')}
             </TabsTrigger>
+            <TabsTrigger value="articles" className="flex items-center gap-2">
+              <Newspaper className="h-4 w-4" />
+              文章管理
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="overview">
@@ -113,6 +119,9 @@ export default function AdminPage() {
           </TabsContent>
           <TabsContent value="prompts">
             <PromptsTab />
+          </TabsContent>
+          <TabsContent value="articles">
+            <ArticlesTab />
           </TabsContent>
         </Tabs>
       </div>

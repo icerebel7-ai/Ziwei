@@ -10,6 +10,9 @@ type KnowledgeUpdate = Database['public']['Tables']['knowledge_base']['Update']
 type PromptUpdate = Database['public']['Tables']['prompts']['Update']
 type BlessingInsert = Database['public']['Tables']['blessings']['Insert']
 type BlessingUpdate = Database['public']['Tables']['blessings']['Update']
+type ArticleRow = Database['public']['Tables']['articles']['Row']
+type ArticleInsert = Database['public']['Tables']['articles']['Insert']
+type ArticleUpdate = Database['public']['Tables']['articles']['Update']
 
 // ---- Overview ----
 
@@ -207,4 +210,28 @@ export async function getTotalFortuneClaims(): Promise<number> {
     .from('daily_fortunes')
     .select('*', { count: 'exact', head: true })
   return count || 0
+}
+
+// ---- Articles ----
+
+export async function getArticles(category?: string): Promise<ApiResponse<ArticleRow[]>> {
+  return queryTable(() => {
+    let q = supabase.from('articles').select('*').order('display_order', { ascending: true })
+    if (category) q = q.eq('category', category)
+    return q
+  })
+}
+
+export async function createArticle(data: ArticleInsert): Promise<ApiResponse<ArticleRow>> {
+  return queryTable(() => supabase.from('articles').insert(data).select().single())
+}
+
+export async function updateArticle(id: string, data: ArticleUpdate): Promise<ApiResponse<null>> {
+  return queryTable(() =>
+    supabase.from('articles').update({ ...data, updated_at: new Date().toISOString() }).eq('id', id),
+  )
+}
+
+export async function deleteArticle(id: string): Promise<ApiResponse<null>> {
+  return queryTable(() => supabase.from('articles').delete().eq('id', id))
 }

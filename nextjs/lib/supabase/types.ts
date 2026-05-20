@@ -281,6 +281,55 @@ export type Database = {
         }
         Relationships: []
       }
+      articles: {
+        Row: {
+          id: string
+          category: string
+          slug: string
+          title_zh: string
+          title_en: string
+          summary_zh: string
+          summary_en: string
+          content_zh: string
+          content_en: string
+          tags: string[]
+          is_published: boolean
+          display_order: number
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          category: string
+          slug: string
+          title_zh: string
+          title_en: string
+          summary_zh?: string
+          summary_en?: string
+          content_zh?: string
+          content_en?: string
+          tags?: string[]
+          is_published?: boolean
+          display_order?: number
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          category?: string
+          slug?: string
+          title_zh?: string
+          title_en?: string
+          summary_zh?: string
+          summary_en?: string
+          content_zh?: string
+          content_en?: string
+          tags?: string[]
+          is_published?: boolean
+          display_order?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: Record<string, never>
     Functions: {

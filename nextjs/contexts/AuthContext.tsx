@@ -1,13 +1,52 @@
 'use client'
 
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react'
-import { User, Session } from '@supabase/supabase-js'
+import { createContext, useContext, useState, useEffect, useLayoutEffect, useRef, ReactNode } from 'react'
+import { User, Session, AuthChangeEvent } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/client'
 import { toast } from 'sonner'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { onAuthError } from '@/api'
 import { authConfig } from '@/lib/auth-config'
 import type { AppProfile } from '@/types/profile'
+
+// useLayoutEffect causes a server warning; fall back to useEffect on SSR
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect
+
+const PROFILE_CACHE_KEY = (id: string) => `app-profile-${id}`
+
+function readCachedProfile(userId: string): AppProfile | null {
+  try {
+    const raw = localStorage.getItem(PROFILE_CACHE_KEY(userId))
+    return raw ? (JSON.parse(raw) as AppProfile) : null
+  } catch { return null }
+}
+
+function writeCachedProfile(userId: string, profile: AppProfile): void {
+  try {
+    localStorage.setItem(PROFILE_CACHE_KEY(userId), JSON.stringify(profile))
+  } catch { /* storage full or unavailable */ }
+}
+
+function clearCachedProfile(userId: string): void {
+  try { localStorage.removeItem(PROFILE_CACHE_KEY(userId)) } catch { /* ignore */ }
+}
+
+// Read Supabase's own session from localStorage to bootstrap state before any network call
+function readCachedSession(): { user: User; session: Session } | null {
+  try {
+    const key = Object.keys(localStorage).find(
+      k => k.startsWith('sb-') && k.endsWith('-auth-token')
+    )
+    if (!key) return null
+    const parsed = JSON.parse(localStorage.getItem(key)!)
+    // Supabase v2 stores session directly; older format wraps it in currentSession
+    const s = parsed?.currentSession ?? parsed
+    if (!s?.access_token || !s?.user) return null
+    // Reject expired tokens (expires_at is Unix seconds)
+    if (s.expires_at && s.expires_at * 1000 < Date.now()) return null
+    return { user: s.user as User, session: s as Session }
+  } catch { return null }
+}
 
 export type { BaseProfile, AppProfile, Profile } from '@/types/profile'
 
@@ -38,6 +77,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<AppProfile | null>(null)
   const [loading, setLoading] = useState(true)
   const { t } = useLanguage()
+  // Ref tracks current profile value inside async callbacks without stale closures
+  const profileRef = useRef<AppProfile | null>(null)
+
+  // Keep ref in sync with state
+  useEffect(() => { profileRef.current = profile }, [profile])
+
+  // Bootstrap from localStorage cache synchronously before first paint,
+  // so the user never sees a loading flash when they have a valid session.
+  useIsomorphicLayoutEffect(() => {
+    const cached = readCachedSession()
+    if (!cached) return
+    setUser(cached.user)
+    setSession(cached.session)
+    const cachedProfile = readCachedProfile(cached.user.id)
+    if (cachedProfile) {
+      setProfile(cachedProfile)
+      profileRef.current = cachedProfile
+    }
+    setLoading(false)
+  }, [])
 
   const fetchProfile = async (userId: string): Promise<AppProfile | null> => {
     try {
@@ -91,18 +150,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const newProfile = await fetchProfile(user.id)
     if (newProfile) {
       setProfile(newProfile)
+      profileRef.current = newProfile
+      writeCachedProfile(user.id, newProfile)
     }
   }
 
   useEffect(() => {
     let profileFetchId = 0
 
-    const handleSession = async (session: Session | null) => {
+    const handleSession = async (session: Session | null, event?: AuthChangeEvent) => {
       setSession(session)
       setUser(session?.user || null)
       setLoading(false)
 
       if (session?.user) {
+        // Token refresh (auto-refresh every ~1h, tab focus) — skip re-fetching profile
+        // if we already have this user's data to avoid unnecessary network calls.
+        if (event === 'TOKEN_REFRESHED' && profileRef.current?.id === session.user.id) {
+          return
+        }
+
         const currentFetchId = ++profileFetchId
         let userProfile = await fetchProfile(session.user.id)
 
@@ -112,13 +179,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         if (currentFetchId === profileFetchId) {
           setProfile(userProfile)
+          profileRef.current = userProfile
 
           if (userProfile) {
+            writeCachedProfile(session.user.id, userProfile)
             authConfig.onNewUser?.(session.user.id, userProfile)
           }
         }
       } else {
         setProfile(null)
+        profileRef.current = null
       }
     }
 
@@ -128,8 +198,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(false)
     })
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      handleSession(session)
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      handleSession(session, event)
     })
 
     return () => {
@@ -261,15 +331,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   const signOut = async () => {
+    const userId = user?.id
     setUser(null)
     setSession(null)
     setProfile(null)
+    profileRef.current = null
 
     Object.keys(localStorage).forEach(key => {
       if (key.startsWith('sb-') && key.endsWith('-auth-token')) {
         localStorage.removeItem(key)
       }
     })
+    if (userId) clearCachedProfile(userId)
     localStorage.removeItem('language')
 
     toast.success(t('toast.logoutSuccess'))

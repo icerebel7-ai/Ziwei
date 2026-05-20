@@ -15,8 +15,19 @@ import {
   X,
   LogOut,
   Gift,
+  BookOpen,
+  ChevronDown,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useState, useRef } from 'react'
+
+const KNOWLEDGE_NAV = [
+  { id: 'basics',     nameZh: '基础入门', nameEn: 'Foundations',    descZh: '起源、命盘解读与大运流年', descEn: 'Origins, chart basics & cycles' },
+  { id: 'main-stars', nameZh: '主星',     nameEn: 'Main Stars',      descZh: '十四颗主星逐一详解',       descEn: '14 main stars explained' },
+  { id: 'aux-stars',  nameZh: '辅星化曜', nameEn: 'Auxiliary Stars', descZh: '文昌文曲、左辅右弼等',     descEn: 'Wenchang, Zuofu & more' },
+  { id: 'palaces',    nameZh: '十二宫',   nameEn: 'Twelve Palaces',  descZh: '命宫财帛宫等宫位详解',     descEn: 'Life, Wealth, Career & more' },
+  { id: 'four-trans', nameZh: '四化',     nameEn: 'Four Trans.',     descZh: '化禄化权化科化忌飞星',     descEn: 'Lu, Quan, Ke & Ji' },
+  { id: 'formations', nameZh: '格局',     nameEn: 'Formations',      descZh: '十大格局与特殊星象组合',   descEn: 'Ten Great Formations' },
+]
 
 export default function Header() {
   const { user, profile, signOut } = useAuth()
@@ -24,6 +35,9 @@ export default function Header() {
   const router = useRouter()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [shareModalOpen, setShareModalOpen] = useState(false)
+  const [knowledgeOpen, setKnowledgeOpen] = useState(false)
+  const [mobileKnowledgeOpen, setMobileKnowledgeOpen] = useState(false)
+  const hoverTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const toggleLanguage = () => {
     setLanguage(language === 'zh' ? 'en' : 'zh')
@@ -57,6 +71,52 @@ export default function Header() {
               <span className="text-sm">{language === 'zh' ? 'EN' : '中'}</span>
             </Button>
 
+            {/* Knowledge dropdown */}
+            <div
+              className="relative"
+              onMouseEnter={() => {
+                if (hoverTimeout.current) clearTimeout(hoverTimeout.current)
+                setKnowledgeOpen(true)
+              }}
+              onMouseLeave={() => {
+                hoverTimeout.current = setTimeout(() => setKnowledgeOpen(false), 120)
+              }}
+            >
+              <button className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+                knowledgeOpen ? 'text-[#D4AF37] bg-[#D4AF37]/8' : 'text-gray-300 hover:text-[#D4AF37] hover:bg-[#D4AF37]/5'
+              }`}>
+                <BookOpen className="h-4 w-4" />
+                {language === 'zh' ? '紫微知识' : 'Knowledge'}
+                <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${knowledgeOpen ? 'rotate-180' : ''}`} />
+              </button>
+
+              {knowledgeOpen && (
+                <div className="absolute top-full right-0 mt-1 w-[420px] rounded-xl bg-[#0D1E3C]/95 backdrop-blur-md border border-[#D4AF37]/20 shadow-2xl shadow-black/50 overflow-hidden z-50">
+                  <div className="p-3 border-b border-[#D4AF37]/10">
+                    <p className="text-xs text-[#D4AF37]/60 text-center tracking-wider">
+                      {language === 'zh' ? '紫微斗数知识库' : 'Zi Wei Dou Shu Knowledge Base'}
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1 p-2">
+                    {KNOWLEDGE_NAV.map((item) => (
+                      <Link
+                        key={item.id}
+                        href={`/knowledge/${item.id}`}
+                        onClick={() => setKnowledgeOpen(false)}
+                        className="flex flex-col gap-0.5 px-3 py-2.5 rounded-lg hover:bg-[#D4AF37]/8 transition-colors group"
+                      >
+                        <span className="text-sm font-medium text-[#F5ECC8] group-hover:text-[#D4AF37] transition-colors">
+                          {language === 'zh' ? item.nameZh : item.nameEn}
+                        </span>
+                        <span className="text-xs text-gray-500 group-hover:text-gray-400 transition-colors">
+                          {language === 'zh' ? item.descZh : item.descEn}
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
             {/* Credits Display */}
             {user && profile && (
               <Link
@@ -140,6 +200,32 @@ export default function Header() {
                 <Globe className="h-5 w-5" />
                 {language === 'zh' ? 'Switch to English' : '切换为中文'}
               </button>
+
+              {/* Knowledge */}
+              <div>
+                <button
+                  onClick={() => setMobileKnowledgeOpen(!mobileKnowledgeOpen)}
+                  className="flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium text-gray-300 hover:text-white hover:bg-white/5 w-full"
+                >
+                  <BookOpen className="h-5 w-5 text-[#D4AF37]" />
+                  {language === 'zh' ? '紫微知识' : 'Knowledge'}
+                  <ChevronDown className={`h-4 w-4 ml-auto transition-transform ${mobileKnowledgeOpen ? 'rotate-180' : ''}`} />
+                </button>
+                {mobileKnowledgeOpen && (
+                  <div className="ml-4 flex flex-col gap-0.5 mb-1">
+                    {KNOWLEDGE_NAV.map((item) => (
+                      <Link
+                        key={item.id}
+                        href={`/knowledge/${item.id}`}
+                        onClick={() => setMobileMenuOpen(false)}
+                        className="flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm text-gray-400 hover:text-[#D4AF37] hover:bg-[#D4AF37]/5 transition-colors"
+                      >
+                        {language === 'zh' ? item.nameZh : item.nameEn}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
 
               {user && profile && (
                 <>
