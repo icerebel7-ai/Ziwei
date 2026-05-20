@@ -569,7 +569,6 @@ export default function HomePageClient({ examples: initialExamples }: HomePageCl
             <motion.div variants={itemVariants}>
               <Card className="h-full bg-[#0D1E3C] border border-white/10 hover:border-[#D4AF37]/30 transition-all hover:-translate-y-1">
                 <CardContent className="p-6 text-center">
-                  <div className="text-[#D4AF37]/40 text-xs font-mono mb-2">01</div>
                   <div className="inline-flex p-4 rounded-full bg-gradient-to-br from-[#D4AF37]/10 to-purple-600/10 mb-4">
                     <Compass className="h-8 w-8 text-[#D4AF37]" />
                   </div>
@@ -584,7 +583,6 @@ export default function HomePageClient({ examples: initialExamples }: HomePageCl
             <motion.div variants={itemVariants}>
               <Card className="h-full bg-[#0D1E3C] border border-white/10 hover:border-[#D4AF37]/30 transition-all hover:-translate-y-1">
                 <CardContent className="p-6 text-center">
-                  <div className="text-[#D4AF37]/40 text-xs font-mono mb-2">02</div>
                   <div className="inline-flex p-4 rounded-full bg-gradient-to-br from-[#D4AF37]/10 to-purple-600/10 mb-4">
                     <Sun className="h-8 w-8 text-[#D4AF37]" />
                   </div>
@@ -599,7 +597,6 @@ export default function HomePageClient({ examples: initialExamples }: HomePageCl
             <motion.div variants={itemVariants}>
               <Card className="h-full bg-[#0D1E3C] border border-white/10 hover:border-[#D4AF37]/30 transition-all hover:-translate-y-1">
                 <CardContent className="p-6 text-center">
-                  <div className="text-[#D4AF37]/40 text-xs font-mono mb-2">03</div>
                   <div className="inline-flex p-4 rounded-full bg-gradient-to-br from-[#D4AF37]/10 to-purple-600/10 mb-4">
                     <Shield className="h-8 w-8 text-[#D4AF37]" />
                   </div>

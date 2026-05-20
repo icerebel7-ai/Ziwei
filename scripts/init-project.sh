@@ -42,7 +42,8 @@ sed -i '' \
 
 # --- Step 2: Replace package names ---
 echo "▶ [2/7] Updating package.json files..."
-sed -i '' "s/ziwei-divination-frontend/${KEBAB_CASE}-frontend/" "$ROOT_DIR/web/package.json"
+# nextjs/package.json uses "nextjs" as name — replace with kebab project name
+sed -i '' "s/\"name\": \"nextjs\"/\"name\": \"${KEBAB_CASE}-frontend\"/" "$ROOT_DIR/nextjs/package.json"
 if [ -f "$ROOT_DIR/server/package.json" ]; then
   sed -i '' "s/ziwei-divination-backend/${KEBAB_CASE}-backend/" "$ROOT_DIR/server/package.json"
 fi
@@ -55,6 +56,7 @@ find "$ROOT_DIR" \
   -not -path "*/.git/*" \
   -not -path "*/dist/*" \
   -not -path "*/.next/*" \
+  -not -path "*/.vite/*" \
   -not -path "*/scripts/init-project.sh" \
   -not -name "package-lock.json" \
   -not -name "skills-lock.json" | while read -r file; do
@@ -89,10 +91,10 @@ done
 # --- Step 5: Generate .env.example files ---
 echo "▶ [5/7] Generating .env.example files..."
 
-cat > "$ROOT_DIR/web/.env.example" << 'ENVEOF'
+cat > "$ROOT_DIR/nextjs/.env.example" << 'ENVEOF'
 # Supabase
-VITE_SUPABASE_URL=https://YOUR_SUPABASE_PROJECT_REF.supabase.co
-VITE_SUPABASE_ANON_KEY=your-supabase-anon-key
+NEXT_PUBLIC_SUPABASE_URL=https://YOUR_SUPABASE_PROJECT_REF.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your-supabase-anon-key
 ENVEOF
 
 cat > "$ROOT_DIR/.env.example" << 'ENVEOF'
@@ -144,9 +146,10 @@ echo "     □ Apply migrations in server/supabase/migrations/"
 echo "     □ Link: cd server/supabase && supabase link --project-ref <ref>"
 echo "     □ Upload card images to Storage bucket 'cards'"
 echo "     □ Update supabase.projectRef in project.config.ts"
+echo "     □ Update nextjs/vercel.json rewrite URL with new project ref"
 echo ""
 echo "  2. ENVIRONMENT"
-echo "     □ Copy web/.env.example → web/.env and fill in values"
+echo "     □ Copy nextjs/.env.example → nextjs/.env.local and fill in values"
 echo "     □ Set Edge Function secrets: supabase secrets set ..."
 echo ""
 echo "  3. AI PROVIDER (DeepSeek)"
@@ -167,14 +170,16 @@ echo "     □ Set redirect URL: https://${DOMAIN}/auth/callback"
 echo ""
 echo "  6. DEPLOYMENT"
 echo "     □ Install Vercel CLI: npm i -g vercel"
-echo "     □ Link project: cd web && vercel link"
+echo "     □ Link project: cd nextjs && vercel link"
 echo "     □ Add custom domain in Vercel dashboard"
 echo "     □ Point DNS to Vercel"
+echo "     □ Deploy: ./deploy-nextjs.sh"
+echo "     □ Deploy all (incl. Edge Functions): ./deploy-nextjs.sh --all"
 echo ""
 echo "  7. BRANDING"
-echo "     □ Update i18n strings in web/src/i18n/{zh,en}.ts"
+echo "     □ Update i18n strings in nextjs/i18n/{zh,en}.ts"
 echo "     □ Replace card images in Supabase Storage"
-echo "     □ Customize colors in tailwind.config.js"
+echo "     □ Customize colors in nextjs/app/globals.css"
 echo "     □ Update homepage hero content"
 echo ""
-echo "Ready! Run: cd web && npm install && npm run dev"
+echo "Ready! Run: cd nextjs && npm install && npm run dev"
