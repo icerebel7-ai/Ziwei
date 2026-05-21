@@ -192,3 +192,15 @@
 .card-content-scroll::-webkit-scrollbar-thumb:hover {
   @apply bg-purple-500/70;
 }
+
+/* Sonner toast close button: right-aligned, bold × */
+[data-sonner-toast][data-styled=true] [data-close-button] {
+  left: unset !important;
+  right: 12px !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+}
+
+[data-sonner-toast][data-styled=true] [data-close-button] svg {
+  stroke-width: 2.5 !important;
+}

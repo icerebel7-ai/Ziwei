@@ -32,11 +32,15 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             {children}
             <Toaster
               position="bottom-center"
+              closeButton
               toastOptions={{
                 style: {
                   background: 'rgba(15, 15, 15, 0.95)',
                   border: '1px solid rgba(147, 51, 234, 0.3)',
                   color: '#fff',
+                },
+                classNames: {
+                  closeButton: '!bg-transparent !border-transparent !text-white/50 hover:!text-white hover:!bg-white/10 !transition-colors !rounded-full',
                 },
               }}
             />
