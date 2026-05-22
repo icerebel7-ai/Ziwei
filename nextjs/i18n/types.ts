@@ -39,6 +39,7 @@ export interface Translations {
     passwordMinLength: string
     passwordsDoNotMatch: string
     invalidCredentials: string
+    emailAlreadyRegistered: string
     resetPasswordSent: string
     resetPassword: string
     updatePassword: string
@@ -306,6 +307,9 @@ export interface Translations {
     inviteFriend: string
     perReferralReward: string
     friendJoined: string
+    inviteBannerInvited: string
+    inviteBannerText: string
+    claimBonus: string
   }
 
   toast: {

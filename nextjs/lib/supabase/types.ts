@@ -345,6 +345,10 @@ export type Database = {
         Args: Record<string, never>
         Returns: boolean
       }
+      get_inviter_name: {
+        Args: { p_invite_code: string }
+        Returns: string | null
+      }
     }
     Enums: Record<string, never>
     CompositeTypes: Record<string, never>

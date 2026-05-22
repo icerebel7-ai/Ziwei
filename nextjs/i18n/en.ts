@@ -39,6 +39,7 @@ export const en: Translations = {
     passwordMinLength: 'Password must be at least 6 characters',
     passwordsDoNotMatch: 'Passwords do not match',
     invalidCredentials: 'Invalid email or password',
+    emailAlreadyRegistered: 'This email is already registered',
     resetPasswordSent: 'Password reset link sent to your email',
     resetPassword: 'Reset Password',
     updatePassword: 'Update Password',
@@ -306,6 +307,9 @@ export const en: Translations = {
     inviteFriend: 'Invite Friends',
     perReferralReward: '10 credits per referral',
     friendJoined: 'Your friend joined WhatsFate! +10 credits added',
+    inviteBannerInvited: 'invited you ·',
+    inviteBannerText: 'Get 10 bonus credits when you sign up',
+    claimBonus: 'Sign Up Free',
   },
 
   toast: {

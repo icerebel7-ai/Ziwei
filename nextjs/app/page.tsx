@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { Suspense } from 'react'
 import { createClient } from '@/lib/supabase/server'
 import HomePageClient from '@/components/HomePageClient'
 
@@ -33,5 +34,9 @@ async function getHomeData() {
 
 export default async function HomePage() {
   const { examples } = await getHomeData()
-  return <HomePageClient examples={examples} />
+  return (
+    <Suspense>
+      <HomePageClient examples={examples} />
+    </Suspense>
+  )
 }

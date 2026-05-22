@@ -44,3 +44,15 @@ export async function getReferralHistory(
       .order('created_at', { ascending: false }),
   )
 }
+
+export async function getInviterByCode(
+  inviteCode: string,
+): Promise<ApiResponse<string | null>> {
+  try {
+    const { data, error } = await supabase.rpc('get_inviter_name', { p_invite_code: inviteCode })
+    if (error) return { data: null, error: { message: error.message } }
+    return { data: data as string | null, error: null }
+  } catch (err: any) {
+    return { data: null, error: { message: err.message || 'Unknown error' } }
+  }
+}

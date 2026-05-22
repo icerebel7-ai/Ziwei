@@ -39,6 +39,7 @@ export const zh: Translations = {
     passwordMinLength: '密码至少6位',
     passwordsDoNotMatch: '两次密码不一致',
     invalidCredentials: '邮箱或密码错误',
+    emailAlreadyRegistered: '该邮箱已注册',
     resetPasswordSent: '重置密码链接已发送到邮箱',
     resetPassword: '重置密码',
     updatePassword: '更新密码',
@@ -306,6 +307,9 @@ export const zh: Translations = {
     inviteFriend: '邀请好友',
     perReferralReward: '每次邀请奖励10积分',
     friendJoined: '你的好友加入了 WhatsFate！+10积分已到账',
+    inviteBannerInvited: '邀请你加入 ·',
+    inviteBannerText: '注册即送 10 积分，开启你的命运之旅',
+    claimBonus: '立即注册',
   },
 
   toast: {

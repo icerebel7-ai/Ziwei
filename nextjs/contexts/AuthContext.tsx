@@ -98,6 +98,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setLoading(false)
   }, [])
 
+  const checkNewReferrals = async (userId: string) => {
+    try {
+      const cacheKey = `wf_ref_count_${userId}`
+      const { count } = await supabase
+        .from('referrals')
+        .select('*', { count: 'exact', head: true })
+        .eq('inviter_id', userId)
+
+      const currentCount = count ?? 0
+      const cachedStr = localStorage.getItem(cacheKey)
+
+      if (cachedStr === null) {
+        // First login: cache current count without toasting
+        localStorage.setItem(cacheKey, String(currentCount))
+        return
+      }
+
+      const cachedCount = parseInt(cachedStr, 10)
+      if (currentCount > cachedCount) {
+        toast.success(t('referral.friendJoined'))
+        localStorage.setItem(cacheKey, String(currentCount))
+      }
+    } catch {
+      // Non-critical: silently ignore
+    }
+  }
+
   const fetchProfile = async (userId: string): Promise<AppProfile | null> => {
     try {
       const { data, error } = await supabase
@@ -158,34 +185,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let profileFetchId = 0
 
-    const handleSession = async (session: Session | null, event?: AuthChangeEvent) => {
+    // Loads profile in the background — called without await so setUser flushes
+    // immediately and navigation triggers before the DB round-trip completes.
+    const loadProfile = async (user: User) => {
+      const currentFetchId = ++profileFetchId
+      let userProfile = await fetchProfile(user.id)
+      if (!userProfile) userProfile = await createProfile(user)
+      if (currentFetchId === profileFetchId) {
+        setProfile(userProfile)
+        profileRef.current = userProfile
+        if (userProfile) {
+          writeCachedProfile(user.id, userProfile)
+          authConfig.onNewUser?.(user.id, userProfile)
+          checkNewReferrals(user.id)
+        }
+      }
+    }
+
+    // Synchronous — setUser/setLoading flush in their own batch so the
+    // AuthPage useEffect fires (and navigates) before profile loading finishes.
+    const handleSession = (session: Session | null, event?: AuthChangeEvent) => {
       setSession(session)
       setUser(session?.user || null)
       setLoading(false)
 
       if (session?.user) {
-        // Token refresh (auto-refresh every ~1h, tab focus) — skip re-fetching profile
-        // if we already have this user's data to avoid unnecessary network calls.
+        // Token refresh — skip re-fetching if we already have this user's profile.
         if (event === 'TOKEN_REFRESHED' && profileRef.current?.id === session.user.id) {
           return
         }
-
-        const currentFetchId = ++profileFetchId
-        let userProfile = await fetchProfile(session.user.id)
-
-        if (!userProfile) {
-          userProfile = await createProfile(session.user)
-        }
-
-        if (currentFetchId === profileFetchId) {
-          setProfile(userProfile)
-          profileRef.current = userProfile
-
-          if (userProfile) {
-            writeCachedProfile(session.user.id, userProfile)
-            authConfig.onNewUser?.(session.user.id, userProfile)
-          }
-        }
+        loadProfile(session.user)
       } else {
         setProfile(null)
         profileRef.current = null
@@ -237,8 +266,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       if (data.user && data.session) {
         toast.success(t('toast.registrationSuccess'))
+        return { needsVerification: false }
       }
-      return { needsVerification: false }
+      // data.user is null — Supabase hides whether the email exists (enumeration protection).
+      // Show the OTP screen regardless; if no email arrives the user can go back and sign in.
+      toast.success(t('toast.otpSent'))
+      return { needsVerification: true }
     } catch (error: any) {
       console.error('Sign up error:', error)
       throw error
@@ -345,7 +378,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         localStorage.removeItem(key)
       }
     })
-    if (userId) clearCachedProfile(userId)
+    if (userId) {
+      clearCachedProfile(userId)
+      localStorage.removeItem(`wf_ref_count_${userId}`)
+    }
     localStorage.removeItem('language')
 
     toast.success(t('toast.logoutSuccess'))

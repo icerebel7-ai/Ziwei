@@ -95,9 +95,8 @@ export default function AuthPage() {
       if (result.needsVerification) {
         setPendingVerificationEmail(data.email)
         setResendCooldown(60)
-        setIsLoading(false)
       }
-      // If registration auto-signs in, keep isLoading=true during navigation
+      setIsLoading(false)
     } catch (error) {
       console.error('Register error:', error)
       setIsLoading(false)

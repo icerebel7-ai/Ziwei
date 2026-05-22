@@ -1,16 +1,18 @@
 'use client'
 
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useAuth } from '@/contexts/AuthContext'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Sparkles, Compass, Shield, Sun, ArrowRight, MapPin, Star } from 'lucide-react'
-import { useEffect, useState, useMemo } from 'react'
-import { fortuneApi } from '@/api'
+import { useEffect, useState, useMemo, useRef } from 'react'
+import { fortuneApi, referralApi } from '@/api'
 import { useDailyBlessing } from '@/hooks/useDailyBlessing'
 import { getCardById } from '@/lib/cards-data'
+import { setRefCookie } from '@/lib/referral'
 
 interface AlmanacData {
   date: string
@@ -44,7 +46,9 @@ const PALACE_GRADIENTS = [
 
 export default function HomePageClient({ examples: initialExamples }: HomePageClientProps) {
   const { t, language } = useLanguage()
-  const { user } = useAuth()
+  const { user, loading: authLoading } = useAuth()
+  const searchParams = useSearchParams()
+  const ref = searchParams.get('ref')
   const [examples] = useState<Example[]>(initialExamples)
   const [loading] = useState(false)
   const [aiFortune, setAiFortune] = useState<string>('')
@@ -52,6 +56,22 @@ export default function HomePageClient({ examples: initialExamples }: HomePageCl
   const [fortuneLoading, setFortuneLoading] = useState(true)
   const { blessing, isDrawing, hasDrawnToday, fortuneEnabled, drawBlessing } = useDailyBlessing()
   const [showZwds, setShowZwds] = useState(false)
+  const [inviterName, setInviterName] = useState<string | null>(null)
+  const [bannerDismissed, setBannerDismissed] = useState(false)
+  const refHandledRef = useRef(false)
+
+  // Save referral cookie and fetch inviter name — only for unauthenticated visitors
+  useEffect(() => {
+    if (!ref || refHandledRef.current) return
+    if (authLoading) return  // wait for auth state to resolve
+    if (user) return         // already logged in: no action (PRD §2.2)
+
+    refHandledRef.current = true
+    setRefCookie(ref)
+    referralApi.getInviterByCode(ref).then(result => {
+      if (result.data) setInviterName(result.data as string)
+    })
+  }, [ref, user, authLoading])
 
   /* Gold starfield — Poisson disk sampling ensures no two stars overlap */
   const starParticles = useMemo(() => {
@@ -203,6 +223,34 @@ export default function HomePageClient({ examples: initialExamples }: HomePageCl
           </motion.div>
         ))}
       </div>
+
+      {/* Referral invite banner — shown to unauthenticated visitors arriving via a ref link */}
+      {ref && !user && !authLoading && !bannerDismissed && (
+        <div className="relative z-10 w-full bg-amber-500/95 backdrop-blur-sm px-4 py-2.5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-amber-950 min-w-0">
+            <span className="text-base shrink-0">🎁</span>
+            <span className="text-sm font-medium truncate">
+              {inviterName ? `${inviterName} ${t('referral.inviteBannerInvited')} ` : ''}
+              {t('referral.inviteBannerText')}
+            </span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Link
+              href="/auth?mode=register"
+              className="px-3 py-1.5 bg-amber-950 text-amber-50 text-xs font-semibold rounded-full hover:bg-amber-900 transition-colors whitespace-nowrap"
+            >
+              {t('referral.claimBonus')}
+            </Link>
+            <button
+              onClick={() => setBannerDismissed(true)}
+              className="text-amber-800 hover:text-amber-950 text-xl leading-none"
+              aria-label="Close"
+            >
+              ×
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* ── Hero Section ── */}
       <section className="relative min-h-[50vh] flex items-center py-10 px-4 overflow-hidden">
