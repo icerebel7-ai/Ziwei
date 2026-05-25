@@ -50,6 +50,8 @@ cd server/supabase && supabase start && supabase functions serve
 | `/profile` | `app/profile/page.tsx` → `ProfilePage` | Credits, settings, referral stats |
 | `/recharge` | `app/recharge/page.tsx` → `RechargePage` | Paddle.js payment flow |
 | `/admin` | `app/admin/page.tsx` | Admin-only; dual-gated |
+| `/knowledge/[category]` | `app/knowledge/[category]/page.tsx` → `KnowledgeCategoryClient` | Public article listing by category |
+| `/knowledge/[category]/[slug]` | `app/knowledge/[category]/[slug]/page.tsx` → `KnowledgeArticleClient` | Individual article page |
 
 ## Supabase Client Split
 
@@ -107,14 +109,14 @@ Profile type is `AppProfile` from `nextjs/types/profile.ts`.
 2. **Daily Fortune**: `daily-almanac` function computes Gan-Zhi calendar data via Julian Day Number algorithm → calls DeepSeek to generate bilingual daily advice → caches in `almanac_cache` table
 3. **Daily Blessing**: Random bilingual blessing displayed on homepage, fetched from `blessings` table (admin-configurable), managed by `useDailyBlessing` hook
 4. **Referral**: Invite code system — users get unique 8-char codes, invitees earn both parties 10 credits. Cookie-based tracking, handled by `referral` edge function and `useReferral` hook
-5. **Admin**: Dual-gated access — DB-level `is_admin()` function + client-side `profile.role === 'admin'` check; manages knowledge base (RAG corpus), prompt templates, AI configs, example cases, daily fortune content, users
+5. **Admin**: Dual-gated access — DB-level `is_admin()` function + client-side `profile.role === 'admin'` check; manages knowledge base (RAG corpus), prompt templates, AI configs, example cases, daily fortune content, users, and public articles (knowledge base articles in `articles` table, served at `/knowledge/*`)
 
 ## Supabase Project
 
 - Project ref: `mpcrbdljwxnpqlddhdbn`
 - Edge Functions (8): `admin-auth`, `daily-almanac`, `divination-draw`, `divination-history`, `examples`, `payment-checkout`, `payment-webhook`, `referral`
 - All tables use Row Level Security (RLS)
-- 11 tables: `profiles`, `divinations`, `referrals`, `daily_fortunes`, `examples`, `payment_logs`, `knowledge_base`, `prompts`, `ai_configs`, `blessings`, `almanac_cache`
+- 12 tables: `profiles`, `divinations`, `referrals`, `daily_fortunes`, `examples`, `payment_logs`, `knowledge_base`, `prompts`, `ai_configs`, `blessings`, `almanac_cache`, `articles`
 - Key DB functions: `is_admin()`, `handle_new_user()` (trigger), `generate_invite_code()`, `complete_referral()`
 
 ## Environment Variables
@@ -129,6 +131,7 @@ Profile type is `AppProfile` from `nextjs/types/profile.ts`.
 
 ## Known Gotchas
 
+- **`utils.ts` vs `project.config.ts` duplication**: `nextjs/lib/utils.ts` contains `CREDITS_PER_DIVINATION` and `RECHARGE_PACKAGES` constants that overlap with `project.config.ts`. `project.config.ts` is the intended single source of truth for business config; prefer it for any new references.
 - **`config.toml` missing `referral` entry**: `server/supabase/config.toml` doesn't declare `[functions.referral]` with `verify_jwt = false`, so `supabase functions serve` will JWT-verify that function in local dev. Add the entry manually if testing referral locally.
 - **Database types are manual**: `nextjs/lib/supabase/types.ts` defines `Database` types by hand. After schema changes, update this file manually — do not run `supabase gen types` and overwrite it.
 - **Next.js 16 breaking changes**: APIs and conventions may differ from Next.js 13-15. Read `node_modules/next/dist/docs/` before writing any App Router code and heed deprecation notices.

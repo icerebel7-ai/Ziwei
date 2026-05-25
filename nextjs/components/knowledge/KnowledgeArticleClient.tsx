@@ -140,6 +140,26 @@ export default function KnowledgeArticleClient({ article, related }: { article: 
               a: ({ href, children }) => (
                 <a href={href} className="text-[#D4AF37] underline underline-offset-2 hover:text-amber-400 transition-colors">{children}</a>
               ),
+              table: ({ children }) => (
+                <div className="overflow-x-auto my-6 rounded-lg border border-[#D4AF37]/15">
+                  <table className="w-full text-sm">{children}</table>
+                </div>
+              ),
+              thead: ({ children }) => (
+                <thead className="bg-[#D4AF37]/10 border-b border-[#D4AF37]/20">{children}</thead>
+              ),
+              tbody: ({ children }) => (
+                <tbody className="divide-y divide-white/5">{children}</tbody>
+              ),
+              tr: ({ children }) => (
+                <tr className="hover:bg-white/5 transition-colors">{children}</tr>
+              ),
+              th: ({ children }) => (
+                <th className="px-4 py-2.5 text-left text-[#F5ECC8] font-semibold text-sm">{children}</th>
+              ),
+              td: ({ children }) => (
+                <td className="px-4 py-2.5 text-gray-300 font-serif text-[14px] leading-relaxed">{children}</td>
+              ),
             }}
           >
             {content}
