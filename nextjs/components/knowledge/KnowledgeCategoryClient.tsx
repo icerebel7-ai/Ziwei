@@ -13,6 +13,7 @@ interface Article {
   summary_zh: string
   summary_en: string
   tags: string[]
+  tags_en: string[]
   display_order: number
   created_at: string
 }
@@ -132,7 +133,7 @@ export default function KnowledgeCategoryClient({ category, categoryMeta, articl
                     )}
                     <div className="flex items-center justify-between">
                       <div className="flex flex-wrap gap-1.5">
-                        {(article.tags || []).slice(0, 4).map((tag) => (
+                        {((language === 'zh' ? article.tags : article.tags_en) || []).slice(0, 4).map((tag) => (
                           <span key={tag} className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-[#D4AF37]/10 text-[#D4AF37]/70">
                             <Tag className="h-2.5 w-2.5" />
                             {tag}

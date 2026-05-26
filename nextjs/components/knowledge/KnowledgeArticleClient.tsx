@@ -18,6 +18,7 @@ interface Article {
   content_zh: string
   content_en: string
   tags: string[]
+  tags_en: string[]
   created_at: string
 }
 
@@ -30,6 +31,7 @@ interface RelatedArticle {
   summary_zh: string
   summary_en: string
   tags: string[]
+  tags_en: string[]
 }
 
 const CATEGORY_LABEL: Record<string, { zh: string; en: string }> = {
@@ -81,9 +83,9 @@ export default function KnowledgeArticleClient({ article, related }: { article: 
               {language === 'zh' ? article.summary_zh : article.summary_en}
             </p>
           )}
-          {(article.tags || []).length > 0 && (
+          {((language === 'zh' ? article.tags : article.tags_en) || []).length > 0 && (
             <div className="flex flex-wrap gap-2 mt-4">
-              {article.tags.map((tag) => (
+              {(language === 'zh' ? article.tags : article.tags_en).map((tag) => (
                 <span key={tag} className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-full bg-[#D4AF37]/10 text-[#D4AF37]/80 border border-[#D4AF37]/15">
                   <Tag className="h-2.5 w-2.5" />
                   {tag}

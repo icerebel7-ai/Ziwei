@@ -293,6 +293,7 @@ export type Database = {
           content_zh: string
           content_en: string
           tags: string[]
+          tags_en: string[]
           is_published: boolean
           display_order: number
           created_at: string
@@ -309,6 +310,7 @@ export type Database = {
           content_zh?: string
           content_en?: string
           tags?: string[]
+          tags_en?: string[]
           is_published?: boolean
           display_order?: number
           created_at?: string
@@ -324,6 +326,7 @@ export type Database = {
           content_zh?: string
           content_en?: string
           tags?: string[]
+          tags_en?: string[]
           is_published?: boolean
           display_order?: number
           updated_at?: string

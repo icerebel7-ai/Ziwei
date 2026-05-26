@@ -47,6 +47,19 @@ export default function AuthPage() {
 
   const isLogin = mode === 'login'
 
+  // If returned from a failed OAuth flow, the URL may contain a `code` param
+  // that Supabase SDK picks up and tries to exchange repeatedly. Strip it.
+  useEffect(() => {
+    if (searchParams.get('code') || searchParams.get('error')) {
+      const params = new URLSearchParams(searchParams.toString())
+      params.delete('code')
+      params.delete('error')
+      params.delete('error_description')
+      const clean = params.toString()
+      router.replace(`/auth${clean ? `?${clean}` : ''}`)
+    }
+  }, [searchParams, router])
+
   const loginForm = useForm<LoginFormData>({
     resolver: zodResolver(loginSchema),
     defaultValues: {

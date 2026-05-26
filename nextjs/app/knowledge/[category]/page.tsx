@@ -71,7 +71,7 @@ async function getArticles(category: string) {
   const supabase = await createClient()
   const { data } = await supabase
     .from('articles')
-    .select('id, slug, category, title_zh, title_en, summary_zh, summary_en, tags, display_order, created_at')
+    .select('id, slug, category, title_zh, title_en, summary_zh, summary_en, tags, tags_en, display_order, created_at')
     .eq('category', category)
     .eq('is_published', true)
     .order('display_order', { ascending: true })

@@ -46,6 +46,7 @@ interface Article {
   content_zh: string
   content_en: string
   tags: string[]
+  tags_en: string[]
   is_published: boolean
   display_order: number
   created_at: string
@@ -61,6 +62,7 @@ const EMPTY_FORM = {
   content_zh: '',
   content_en: '',
   tags: '',
+  tags_en: '',
   is_published: true,
   display_order: 0,
 }
@@ -123,6 +125,7 @@ export default function ArticlesTab() {
       content_zh: a.content_zh,
       content_en: a.content_en,
       tags: (a.tags || []).join(', '),
+      tags_en: (a.tags_en || []).join(', '),
       is_published: a.is_published,
       display_order: a.display_order,
     })
@@ -139,6 +142,7 @@ export default function ArticlesTab() {
       const payload = {
         ...form,
         tags: form.tags ? form.tags.split(',').map((t) => t.trim()).filter(Boolean) : [],
+        tags_en: form.tags_en ? form.tags_en.split(',').map((t) => t.trim()).filter(Boolean) : [],
       }
       if (editingId) {
         const { error } = await adminApi.updateArticle(editingId, payload)
@@ -481,15 +485,25 @@ export default function ArticlesTab() {
             </div>
 
             {/* Tags + order + publish */}
-            <div className="grid grid-cols-3 gap-3">
-              <div className="space-y-1 col-span-2">
-                <label className="text-xs text-gray-400">标签（逗号分隔）</label>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="text-xs text-gray-400">中文标签（逗号分隔）</label>
                 <Input
                   placeholder="紫微星, 主星, 帝王"
                   value={form.tags}
                   onChange={(e) => setForm({ ...form, tags: e.target.value })}
                 />
               </div>
+              <div className="space-y-1">
+                <label className="text-xs text-gray-400">英文标签（逗号分隔）</label>
+                <Input
+                  placeholder="Purple Star, Main Star, Emperor"
+                  value={form.tags_en}
+                  onChange={(e) => setForm({ ...form, tags_en: e.target.value })}
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-3">
               <div className="space-y-1">
                 <label className="text-xs text-gray-400">排序</label>
                 <Input

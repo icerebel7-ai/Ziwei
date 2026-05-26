@@ -44,7 +44,7 @@ async function getRelated(category: string, currentSlug: string) {
   const supabase = await createClient()
   const { data } = await supabase
     .from('articles')
-    .select('id, slug, category, title_zh, title_en, summary_zh, summary_en, tags')
+    .select('id, slug, category, title_zh, title_en, summary_zh, summary_en, tags, tags_en')
     .eq('category', category)
     .eq('is_published', true)
     .neq('slug', currentSlug)
