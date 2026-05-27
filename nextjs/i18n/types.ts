@@ -270,6 +270,7 @@ export interface Translations {
     copyright: string
     terms: string
     privacy: string
+    refund: string
     contact: string
   }
 

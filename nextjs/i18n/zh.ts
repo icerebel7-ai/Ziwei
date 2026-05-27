@@ -270,6 +270,7 @@ export const zh: Translations = {
     copyright: '© 紫微斗数占卜. 保留所有权利.',
     terms: '服务条款',
     privacy: '隐私政策',
+    refund: '退款政策',
     contact: '联系我们',
   },
 

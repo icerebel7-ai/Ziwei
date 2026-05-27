@@ -3,10 +3,10 @@ export const projectConfig = {
     name: 'WhatsFate',
     internalName: 'ziwei-divination',
     domain: 'whatsfate.net',
-    description: 'AI-powered Zi Wei Dou Shu (Purple Star Astrology) divination platform',
+    description: 'AI-powered cultural personality insights and self-discovery platform',
     defaultLanguage: 'zh' as 'zh' | 'en',
     supportedLanguages: ['zh', 'en'] as const,
-    supportEmail: 'support@ziwei-divination.com',
+    supportEmail: 'whatsfate@yeah.net',
   },
 
   auth: {

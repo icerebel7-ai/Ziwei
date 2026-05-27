@@ -360,8 +360,8 @@ export default function ProfilePage() {
                   <h3 className="text-white font-medium mb-3">{t('profile.help')}</h3>
                   <p className="text-gray-400 text-sm">
                     {language === 'zh'
-                      ? '如有问题，请联系 support@ziwei-divination.com'
-                      : 'For questions, please contact support@ziwei-divination.com'}
+                      ? '如有问题，请联系 whatsfate@yeah.net'
+                      : 'For questions, please contact whatsfate@yeah.net'}
                   </p>
                 </div>
               </CardContent>

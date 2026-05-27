@@ -242,8 +242,8 @@ export default function RechargePage() {
 
         <p className="text-center text-gray-500 text-sm mt-8">
           {language === 'zh'
-            ? '支付问题？请联系 support@ziwei-divination.com'
-            : 'Payment issues? Contact support@ziwei-divination.com'}
+            ? '支付问题？请联系 whatsfate@yeah.net'
+            : 'Payment issues? Contact whatsfate@yeah.net'}
         </p>
 
         {isAdmin && (

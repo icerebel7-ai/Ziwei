@@ -22,8 +22,8 @@ export default function Footer() {
             </Link>
             <p className="text-gray-400 text-sm max-w-md">
               {language === 'zh'
-                ? '紫微斗数卡牌占卜，结合千年智慧与现代AI技术，为您提供精准的命运指引。'
-                : 'Ziwei Card Divination combines thousands of years of wisdom with modern AI technology to provide you with precise destiny guidance.'}
+                ? '紫微斗数文化与现代AI技术的完美结合，为您提供个性化的性格洞察与生活灵感。'
+                : 'Combining traditional Zi Wei Dou Shu cultural wisdom with modern AI technology to deliver personalized personality insights and lifestyle inspiration.'}
             </p>
           </div>
 
@@ -64,11 +64,11 @@ export default function Footer() {
             <ul className="space-y-2">
               <li>
                 <a
-                  href="mailto:support@ziwei-divination.com"
+                  href="mailto:whatsfate@yeah.net"
                   className="flex items-center gap-2 text-gray-400 hover:text-white transition-colors text-sm"
                 >
                   <Mail className="h-4 w-4" />
-                  support@ziwei-divination.com
+                  whatsfate@yeah.net
                 </a>
               </li>
             </ul>
@@ -81,12 +81,15 @@ export default function Footer() {
             {t('footer.copyright')}
           </p>
           <div className="flex items-center gap-4 text-sm">
-            <a href="#" className="text-gray-400 hover:text-white transition-colors">
+            <Link href="/terms" className="text-gray-400 hover:text-white transition-colors">
               {t('footer.terms')}
-            </a>
-            <a href="#" className="text-gray-400 hover:text-white transition-colors">
+            </Link>
+            <Link href="/privacy" className="text-gray-400 hover:text-white transition-colors">
               {t('footer.privacy')}
-            </a>
+            </Link>
+            <Link href="/refund" className="text-gray-400 hover:text-white transition-colors">
+              {t('footer.refund')}
+            </Link>
           </div>
           <p className="text-gray-500 text-sm flex items-center gap-1">
             {language === 'zh' ? 'Made with' : 'Made with'}

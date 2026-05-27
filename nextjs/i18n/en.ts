@@ -270,6 +270,7 @@ export const en: Translations = {
     copyright: '© 2024 Ziwei Divination. All rights reserved.',
     terms: 'Terms of Service',
     privacy: 'Privacy Policy',
+    refund: 'Refund Policy',
     contact: 'Contact Us',
   },
 
