@@ -15,13 +15,13 @@ export const projectConfig = {
   },
 
   payment: {
-    provider: 'paddle' as const,
+    provider: 'dodo' as const,
     currency: 'USD',
     plans: [
-      { id: 'basic', credits: 10, price: 3.99, bonus: 0, popular: false, paddleProductId: 'pri_01krtr4st3kw4tyqdj71rvkptt' },
-      { id: 'standard', credits: 30, price: 9.99, bonus: 0, popular: false, paddleProductId: 'pri_01krtr78vyftt7d0e617qf6zpk' },
-      { id: 'premium', credits: 50, price: 15.99, bonus: 0, popular: true, paddleProductId: 'pri_01krtr7sfz0c7gb38cmjthpvyd' },
-      { id: 'ultimate', credits: 100, price: 31.99, bonus: 0, popular: false, paddleProductId: 'pri_01krtr8v89aar054sypbpdjw2p' },
+      { id: 'basic', credits: 10, price: 3.99, bonus: 0, popular: false, dodoProductId: 'DODO_PRODUCT_ID_BASIC' },
+      { id: 'standard', credits: 30, price: 9.99, bonus: 0, popular: false, dodoProductId: 'DODO_PRODUCT_ID_STANDARD' },
+      { id: 'premium', credits: 50, price: 15.99, bonus: 0, popular: true, dodoProductId: 'DODO_PRODUCT_ID_PREMIUM' },
+      { id: 'ultimate', credits: 100, price: 31.99, bonus: 0, popular: false, dodoProductId: 'DODO_PRODUCT_ID_ULTIMATE' },
     ],
   },
 

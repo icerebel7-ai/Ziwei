@@ -166,11 +166,6 @@
   }
 }
 
-/* Paddle Overlay Styles */
-.paddle-overlay {
-  @apply fixed inset-0 z-50;
-}
-
 /* Custom scrollbar for card content */
 .card-content-scroll {
   max-height: calc(100vh - 200px);

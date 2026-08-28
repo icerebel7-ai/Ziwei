@@ -32,8 +32,8 @@ const content: Record<LegalPage, { zh: string; en: string; titleZh: string; titl
 ## 3. 积分与付费服务
 
 - 本平台使用积分（Credits）系统，用户通过消耗积分获取 AI 生成的个性化内容
-- 所有支付交易由我们的授权支付合作伙伴 Paddle.com（作为官方记录商户 Merchant of Record）处理
-- Paddle.com 负责处理所有付款、开具发票及处理退款
+- 所有支付交易通过我们的支付服务提供商 Dodo Payments 的托管收银台处理
+- 支付、账单及退款相关数据受 Dodo Payments 自身的服务条款和隐私政策约束
 - 积分可通过充值获得，充值后不可转让
 - 积分无有效期限制，但账户注销后积分将失效
 - 具体价格以充值页面展示为准
@@ -102,8 +102,8 @@ All content provided on this platform is AI-generated digital entertainment and 
 ## 3. Credits and Paid Services
 
 - WhatsFate uses a credit-based system; credits are consumed to access AI-generated personalized content
-- All payment transactions are processed by Paddle.com, our authorized Merchant of Record
-- Paddle.com handles all billing, invoicing, sales tax, and refund processing on our behalf
+- All payment transactions are processed through the hosted checkout provided by Dodo Payments
+- Payment, billing, and refund data is also subject to Dodo Payments' own terms and privacy policy
 - Credits are non-transferable once purchased
 - Credits do not expire while your account remains active; however, credits are forfeited upon account deletion
 - Current pricing is displayed on the purchase page
@@ -175,9 +175,9 @@ If you have questions about these Terms, please contact us at whatsfate@yeah.net
 - 访问时间、IP 地址和基本设备信息
 
 **支付信息**
-- 所有支付由我们的官方记录商户 Paddle.com 处理
+- 所有支付通过支付服务提供商 Dodo Payments 的托管收银台处理
 - 我们不直接存储您的信用卡、借记卡或银行账户信息
-- Paddle 作为独立的数据控制者处理您的支付数据
+- Dodo Payments 会根据其自身隐私政策处理完成交易所需的支付数据
 
 ## 2. 数据处理的法律基础
 
@@ -192,7 +192,7 @@ If you have questions about these Terms, please contact us at whatsfate@yeah.net
 我们将收集的信息用于：
 - 提供和改进平台服务
 - 管理您的账户和积分系统
-- 通过 Paddle.com 处理支付交易
+- 通过 Dodo Payments 处理支付交易
 - 发送服务相关通知
 - 防止欺诈和滥用行为
 - 分析使用趋势以改善用户体验
@@ -200,7 +200,7 @@ If you have questions about these Terms, please contact us at whatsfate@yeah.net
 ## 4. 信息共享
 
 我们不会出售您的个人信息。仅在以下情况下可能共享：
-- Paddle.com（记录商户）：作为独立数据控制者处理您的支付信息
+- Dodo Payments（支付服务提供商）：处理完成交易所需的支付信息
 - AI 服务提供商：处理内容生成请求（仅传递主题内容，不传递个人身份信息）
 - 基础设施提供商：托管和数据库服务
 - 法律要求：遵守法律义务或保护合法权益时
@@ -292,9 +292,9 @@ We collect the following types of information:
 - Access times, IP addresses, and basic device information
 
 **Payment Information**
-- All payments are processed by Paddle.com, our Merchant of Record
+- All payments are processed through the hosted checkout provided by Dodo Payments
 - We do not directly store your credit card, debit card, or bank account information
-- Paddle acts as an independent data controller for your payment data
+- Dodo Payments processes payment data under its own privacy policy as needed to complete transactions
 
 ## 2. Legal Basis for Processing (GDPR)
 
@@ -309,7 +309,7 @@ We process your personal data on the following legal bases:
 We use collected information to:
 - Provide and improve our platform services
 - Manage your account and credit system
-- Process payment transactions via Paddle.com
+- Process payment transactions via Dodo Payments
 - Send service-related notifications
 - Prevent fraud and abuse
 - Analyze usage trends to improve user experience
@@ -317,7 +317,7 @@ We use collected information to:
 ## 4. Information Sharing
 
 We do not sell your personal information. We may share data only in these circumstances:
-- **Paddle.com (Merchant of Record)**: acts as an independent data controller for your payment information and transaction processing
+- **Dodo Payments (payment service provider)**: processes payment information needed to complete transactions
 - **AI service providers**: to process content generation requests (only topic content is transmitted; no personally identifiable information is shared)
 - **Infrastructure providers**: hosting and database services with appropriate data processing agreements
 - **Legal requirements**: to comply with applicable law, regulation, or valid legal process
@@ -405,7 +405,7 @@ For privacy-related inquiries:
     zh: `
 ## 1. 概述
 
-WhatsFate 使用积分（Credits）系统提供 AI 生成的个性化内容服务。所有购买交易由我们的官方记录商户 Paddle.com 处理。本政策说明积分购买的退款条件和流程。
+WhatsFate 使用积分（Credits）系统提供 AI 生成的个性化内容服务。购买交易通过 Dodo Payments 的托管收银台处理。本政策说明积分购买的退款条件和流程。
 
 ## 2. 数字内容即时交付声明
 
@@ -436,15 +436,12 @@ WhatsFate 使用积分（Credits）系统提供 AI 生成的个性化内容服�
 
 ## 5. 退款流程
 
-所有支付由 Paddle.com 作为记录商户处理，退款流程如下：
+支付通过 Dodo Payments 处理，退款申请流程如下：
 
 1. 联系我们：发送邮件至 whatsfate@yeah.net，说明退款原因
 2. 我们将在 2 个工作日内审核您的请求
-3. 审核通过后，我们将通过 Paddle.com 发起退款
+3. 审核通过后，我们将通过 Dodo Payments 发起退款
 4. 退款通常在 5-10 个工作日内到账（取决于您的支付方式和银行）
-
-您也可以直接联系 Paddle 客户支持：
-- Paddle 支持页面：paddle.net/support
 
 ## 6. 技术故障
 
@@ -459,13 +456,13 @@ WhatsFate 使用积分（Credits）系统提供 AI 生成的个性化内容服�
 
 请在邮件中包含：
 - 您的注册邮箱
-- 交易日期和金额（如有 Paddle 收据编号请一并提供）
+- 交易日期和金额（如有 Dodo Payments 交易编号请一并提供）
 - 退款原因说明
 `,
     en: `
 ## 1. Overview
 
-WhatsFate uses a credit-based system to provide AI-generated personalized content services. All purchase transactions are processed by Paddle.com, our Merchant of Record. This policy outlines the refund conditions and process for credit purchases.
+WhatsFate uses a credit-based system to provide AI-generated personalized content services. Purchase transactions are processed through Dodo Payments' hosted checkout. This policy outlines the refund conditions and process for credit purchases.
 
 ## 2. Immediate Digital Content Delivery
 
@@ -496,15 +493,12 @@ In accordance with the EU Consumer Rights Directive and applicable consumer prot
 
 ## 5. How to Request a Refund
 
-All payments are processed by Paddle.com as our Merchant of Record. The refund process is as follows:
+Payments are processed through Dodo Payments. The refund request process is as follows:
 
 1. **Contact us**: Send an email to whatsfate@yeah.net explaining the reason for your refund request
 2. **Review**: We will review your request within 2 business days
-3. **Processing**: Once approved, we initiate the refund through Paddle.com
+3. **Processing**: Once approved, we initiate the refund through Dodo Payments
 4. **Completion**: Refunds typically appear within 5-10 business days (depending on your payment method and financial institution)
-
-You may also contact Paddle's customer support directly:
-- Paddle Support: paddle.net/support
 
 ## 6. Technical Issues
 
@@ -519,7 +513,7 @@ For refund requests or related questions, contact: whatsfate@yeah.net
 
 Please include in your email:
 - Your registered email address
-- Transaction date and amount (include Paddle receipt number if available)
+- Transaction date and amount (include the Dodo Payments transaction ID if available)
 - Reason for refund request
 
 We aim to resolve all refund inquiries promptly and fairly.

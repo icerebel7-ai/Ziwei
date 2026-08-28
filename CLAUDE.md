@@ -13,7 +13,7 @@ WhatsFate (whatsfate.net) — a bilingual (Chinese/English) AI-powered Zi Wei Do
 - **Database**: PostgreSQL with pgvector (Supabase Cloud), schema in `server/supabase/schema.sql`, incremental migrations in `server/supabase/migrations/`
 - **AI**: DeepSeek API (OpenAI-compatible endpoint) for generating divination interpretations and daily fortunes
 - **Auth**: Supabase Auth (Email + Google OAuth) via `@supabase/ssr`
-- **Payments**: Paddle.js for credit topup
+- **Payments**: Dodo Payments hosted checkout for credit top-up
 
 ## Common Commands
 
@@ -48,7 +48,7 @@ cd server/supabase && supabase start && supabase functions serve
 | `/history` | `app/history/page.tsx` → `DivinationHistory` | Past readings list |
 | `/daily-fortune` | `app/daily-fortune/page.tsx` → `DailyFortuneClient` | Gan-Zhi almanac + AI daily advice |
 | `/profile` | `app/profile/page.tsx` → `ProfilePage` | Credits, settings, referral stats |
-| `/recharge` | `app/recharge/page.tsx` → `RechargePage` | Paddle.js payment flow |
+| `/recharge` | `app/recharge/page.tsx` → `RechargePage` | Dodo Payments hosted checkout |
 | `/admin` | `app/admin/page.tsx` | Admin-only; dual-gated |
 | `/knowledge/[category]` | `app/knowledge/[category]/page.tsx` → `KnowledgeCategoryClient` | Public article listing by category |
 | `/knowledge/[category]/[slug]` | `app/knowledge/[category]/[slug]/page.tsx` → `KnowledgeArticleClient` | Individual article page |
@@ -79,7 +79,7 @@ Profile type is `AppProfile` from `nextjs/types/profile.ts`.
 
 ## Centralized Config
 
-`project.config.ts` at repo root holds all business configuration: app name/domain, auth providers, Paddle payment plans (credits/pricing/product IDs), credit costs, AI provider settings, theme colors, Supabase project ref, and referral settings. Frontend code imports this directly.
+`project.config.ts` at repo root holds all business configuration: app name/domain, auth providers, Dodo payment plans (credits/pricing/product ID placeholders), credit costs, AI provider settings, theme colors, Supabase project ref, and referral settings. Runtime Dodo product IDs are server secrets.
 
 ## Key Conventions
 
@@ -126,7 +126,7 @@ Profile type is `AppProfile` from `nextjs/types/profile.ts`.
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY` — Supabase anonymous/public key
 
 **Edge Functions** (set via `supabase secrets set`):
-- `DEEPSEEK_API_KEY`, `ADMIN_PASSWORD`, `PADDLE_CLIENT_TOKEN`, `PADDLE_WEBHOOK_SECRET`
+- `DEEPSEEK_API_KEY`, `ADMIN_PASSWORD`, `DODO_PAYMENTS_ENVIRONMENT`, `DODO_PAYMENTS_API_KEY`, `DODO_PAYMENTS_WEBHOOK_KEY`, `DODO_PRODUCT_ID_*`
 - `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are auto-provided by Supabase runtime
 
 ## Known Gotchas

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
 import { useAuth } from '@/contexts/AuthContext'
@@ -10,24 +10,15 @@ import { Card, CardContent } from '@/components/ui/card'
 import { toast } from 'sonner'
 import { ArrowLeft, CreditCard, Sparkles, Check, Loader2, Zap } from 'lucide-react'
 import { RECHARGE_PACKAGES } from '@/lib/utils'
-import { getPaymentProvider } from '@/lib/payment'
-import type { PaymentProvider, ProviderStatus } from '@/lib/payment'
+import { paymentApi } from '@/api'
 
 export default function RechargePage() {
   const router = useRouter()
-  const { user, profile, refreshProfile, isAdmin } = useAuth()
+  const { user, profile, refreshProfile } = useAuth()
   const { language, t } = useLanguage()
 
   const [loading, setLoading] = useState(false)
-  const [providerStatus, setProviderStatus] = useState<ProviderStatus>('uninitialized')
-  const [optimisticCredits, setOptimisticCredits] = useState<number | null>(null)
-  const pendingPkgRef = useRef<typeof RECHARGE_PACKAGES[0] | null>(null)
-  const providerRef = useRef<PaymentProvider | null>(null)
-  const [sandboxMode, setSandboxMode] = useState(() => {
-    if (typeof window === 'undefined') return true
-    const stored = localStorage.getItem('paddle_sandbox')
-    return stored !== null ? stored === 'true' : process.env.NODE_ENV !== 'production'
-  })
+  const [confirmingPayment, setConfirmingPayment] = useState(false)
 
   useEffect(() => {
     if (!user) {
@@ -35,60 +26,56 @@ export default function RechargePage() {
       return
     }
 
-    const provider = getPaymentProvider()
-    providerRef.current = provider
-
-    provider.onSuccess(() => {
-      toast.success(t('toast.paymentSuccess'))
-      const pkg = pendingPkgRef.current
-      if (pkg) {
-        setOptimisticCredits((profile?.credits || 0) + pkg.credits + pkg.bonus)
-        pendingPkgRef.current = null
-      }
-      setTimeout(() => {
-        refreshProfile()
-        setOptimisticCredits(null)
-      }, 5000)
-    })
-
-    provider.onClose(() => {
-      setLoading(false)
-      pendingPkgRef.current = null
-    })
-
-    provider.initialize(sandboxMode)
-      .then(() => setProviderStatus('ready'))
-      .catch((err) => {
-        console.error('Payment provider init failed:', err)
-        toast.error('Payment system initialization failed')
-        setProviderStatus('error')
-      })
-
     refreshProfile()
+  }, [user])
 
-    return () => {
-      provider.destroy()
+  useEffect(() => {
+    if (!user) return
+    const params = new URLSearchParams(window.location.search)
+    const paymentId = params.get('payment_id')
+    const returnState = params.get('payment')
+    if (returnState === 'cancelled') {
+      toast.info(language === 'zh' ? '支付已取消' : 'Payment cancelled')
+      return
     }
+    if (returnState !== 'processing' || !paymentId) return
+
+    let cancelled = false
+    setConfirmingPayment(true)
+    toast.info(language === 'zh' ? '支付正在确认，积分到账后会自动刷新' : 'Confirming payment. Credits will refresh automatically.')
+
+    const poll = async () => {
+      for (let attempt = 0; attempt < 6 && !cancelled; attempt += 1) {
+        const { data } = await paymentApi.getPaymentStatus(paymentId)
+        if (data?.status === 'completed') {
+          await refreshProfile()
+          if (!cancelled) {
+            setConfirmingPayment(false)
+            toast.success(t('toast.paymentSuccess'))
+          }
+          return
+        }
+        if (data?.status === 'failed' || data?.status === 'cancelled') break
+        await new Promise((resolve) => setTimeout(resolve, 3000))
+      }
+      if (!cancelled) setConfirmingPayment(false)
+    }
+    poll()
+    return () => { cancelled = true }
   }, [user])
 
   const handleCheckout = async (pkg: typeof RECHARGE_PACKAGES[0]) => {
-    const provider = providerRef.current
-    if (!user || !provider || provider.status !== 'ready') {
+    if (!user) {
       toast.error(t('toast.paymentNotReady'))
       return
     }
 
     setLoading(true)
-    pendingPkgRef.current = pkg
 
     try {
-      await provider.openCheckout({
-        priceId: pkg.id,
-        userId: user.id,
-        email: user.email,
-        locale: language === 'zh' ? 'zh-Hans' : 'en',
-        sandbox: sandboxMode,
-      })
+      const { data, error } = await paymentApi.createCheckout(pkg.id)
+      if (error || !data?.checkoutUrl) throw new Error(error?.message || 'Failed to create checkout')
+      window.location.assign(data.checkoutUrl)
     } catch (error) {
       console.error('Checkout error:', error)
       toast.error(t('toast.paymentFailed'))
@@ -115,7 +102,7 @@ export default function RechargePage() {
           <div className="ml-auto flex items-center gap-2 px-3 py-1 rounded-full bg-yellow-400/20 border border-yellow-400/30">
             <CreditCard className="h-4 w-4 text-yellow-400" />
             <span className="text-sm font-medium text-yellow-400">
-              {optimisticCredits ?? profile?.credits ?? 0}
+              {profile?.credits ?? 0}
             </span>
           </div>
         </div>
@@ -181,7 +168,7 @@ export default function RechargePage() {
                     variant={pkg.popular ? 'accent' : 'secondary'}
                     className="w-full mt-4"
                     onClick={() => handleCheckout(pkg)}
-                    disabled={loading || providerStatus !== 'ready'}
+                    disabled={loading || confirmingPayment}
                   >
                     {loading ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -208,8 +195,8 @@ export default function RechargePage() {
             </h4>
             <p className="text-gray-400 text-sm">
               {language === 'zh'
-                ? '支付完成后积分立即到账'
-                : 'Credits added immediately after payment'}
+                ? '支付成功并确认后积分自动到账'
+                : 'Credits are added after payment confirmation'}
             </p>
           </div>
           <div className="text-center">
@@ -221,8 +208,8 @@ export default function RechargePage() {
             </h4>
             <p className="text-gray-400 text-sm">
               {language === 'zh'
-                ? '由Paddle提供安全的支付服务'
-                : 'Powered by Paddle for secure payments'}
+                ? '由 Dodo Payments 提供托管支付服务'
+                : 'Hosted securely by Dodo Payments'}
             </p>
           </div>
           <div className="text-center">
@@ -246,39 +233,6 @@ export default function RechargePage() {
             : 'Payment issues? Contact whatsfate@yeah.net'}
         </p>
 
-        {isAdmin && (
-          <div className="mt-6 flex items-center justify-center gap-3 px-4 py-2.5 rounded-full bg-gray-900/80 border border-gray-700/50 max-w-fit mx-auto">
-            <span className={`text-xs font-medium transition-colors ${
-              !sandboxMode ? 'text-green-400' : 'text-gray-500'
-            }`}>
-              Production
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                const next = !sandboxMode
-                setSandboxMode(next)
-                localStorage.setItem('paddle_sandbox', String(next))
-                setProviderStatus('uninitialized')
-                window.location.reload()
-              }}
-              className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${
-                sandboxMode ? 'bg-yellow-500' : 'bg-green-500'
-              }`}
-            >
-              <span
-                className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow transition-transform ${
-                  sandboxMode ? 'translate-x-[18px]' : 'translate-x-[3px]'
-                }`}
-              />
-            </button>
-            <span className={`text-xs font-medium transition-colors ${
-              sandboxMode ? 'text-yellow-400' : 'text-gray-500'
-            }`}>
-              Sandbox
-            </span>
-          </div>
-        )}
       </div>
     </div>
   )

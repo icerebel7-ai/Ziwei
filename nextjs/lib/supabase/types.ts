@@ -123,8 +123,15 @@ export type Database = {
           amount: number
           credits: number
           status: string
-          paddle_transaction_id: string
+          paddle_transaction_id: string | null
+          provider: string
+          provider_payment_id: string | null
+          provider_checkout_session_id: string | null
+          provider_product_id: string | null
+          provider_webhook_id: string | null
+          currency: string
           created_at: string
+          updated_at: string
         }
         Insert: {
           id?: string
@@ -132,12 +139,26 @@ export type Database = {
           package_id: string
           amount: number
           credits: number
-          status: string
-          paddle_transaction_id: string
+          status?: string
+          paddle_transaction_id?: string | null
+          provider?: string
+          provider_payment_id?: string | null
+          provider_checkout_session_id?: string | null
+          provider_product_id?: string | null
+          provider_webhook_id?: string | null
+          currency?: string
           created_at?: string
+          updated_at?: string
         }
         Update: {
           status?: string
+          provider?: string
+          provider_payment_id?: string | null
+          provider_checkout_session_id?: string | null
+          provider_product_id?: string | null
+          provider_webhook_id?: string | null
+          currency?: string
+          updated_at?: string
         }
         Relationships: []
       }
@@ -351,6 +372,18 @@ export type Database = {
       get_inviter_name: {
         Args: { p_invite_code: string }
         Returns: string | null
+      }
+      complete_dodo_payment: {
+        Args: {
+          p_payment_id: string
+          p_user_id: string
+          p_package_id: string
+          p_provider_payment_id: string
+          p_provider_webhook_id: string
+          p_amount: number
+          p_currency: string
+        }
+        Returns: boolean
       }
     }
     Enums: Record<string, never>

@@ -70,7 +70,14 @@ CREATE TABLE IF NOT EXISTS public.payment_logs (
   credits INTEGER NOT NULL,
   status TEXT DEFAULT 'pending',
   paddle_transaction_id TEXT,
-  created_at TIMESTAMPTZ DEFAULT NOW()
+  provider TEXT NOT NULL DEFAULT 'paddle',
+  provider_payment_id TEXT,
+  provider_checkout_session_id TEXT,
+  provider_product_id TEXT,
+  provider_webhook_id TEXT,
+  currency TEXT NOT NULL DEFAULT 'USD',
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
 -- Knowledge base table (for RAG)
@@ -205,10 +212,70 @@ CREATE POLICY "Users can view own payments" ON public.payment_logs
   FOR SELECT USING (auth.uid() = user_id);
 
 CREATE POLICY "Service can insert payments" ON public.payment_logs
-  FOR INSERT WITH CHECK (true);
+  FOR INSERT TO service_role WITH CHECK (true);
 
 CREATE POLICY "Service can update payments" ON public.payment_logs
-  FOR UPDATE USING (true);
+  FOR UPDATE TO service_role USING (true) WITH CHECK (true);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_payment_logs_provider_payment
+  ON public.payment_logs(provider, provider_payment_id)
+  WHERE provider_payment_id IS NOT NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_payment_logs_provider_checkout
+  ON public.payment_logs(provider, provider_checkout_session_id)
+  WHERE provider_checkout_session_id IS NOT NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_payment_logs_provider_webhook
+  ON public.payment_logs(provider, provider_webhook_id)
+  WHERE provider_webhook_id IS NOT NULL;
+
+CREATE OR REPLACE FUNCTION public.complete_dodo_payment(
+  p_payment_id UUID,
+  p_user_id UUID,
+  p_package_id TEXT,
+  p_provider_payment_id TEXT,
+  p_provider_webhook_id TEXT,
+  p_amount NUMERIC,
+  p_currency TEXT
+)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_credits INTEGER;
+BEGIN
+  UPDATE public.payment_logs
+  SET status = 'completed',
+      provider_payment_id = p_provider_payment_id,
+      provider_webhook_id = p_provider_webhook_id,
+      updated_at = NOW()
+  WHERE id = p_payment_id
+    AND user_id = p_user_id
+    AND package_id = p_package_id
+    AND provider = 'dodo'
+    AND status = 'pending'
+    AND amount = p_amount
+    AND upper(currency) = upper(p_currency)
+    AND (provider_payment_id IS NULL OR provider_payment_id = p_provider_payment_id)
+  RETURNING credits INTO v_credits;
+
+  IF v_credits IS NULL THEN RETURN FALSE; END IF;
+
+  UPDATE public.profiles
+  SET credits = credits + v_credits,
+      updated_at = NOW()
+  WHERE id = p_user_id;
+
+  IF NOT FOUND THEN RAISE EXCEPTION 'Profile not found for payment'; END IF;
+  RETURN TRUE;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.complete_dodo_payment(UUID, UUID, TEXT, TEXT, TEXT, NUMERIC, TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.complete_dodo_payment(UUID, UUID, TEXT, TEXT, TEXT, NUMERIC, TEXT) FROM anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.complete_dodo_payment(UUID, UUID, TEXT, TEXT, TEXT, NUMERIC, TEXT) TO service_role;
 
 -- Knowledge base: Admin only
 CREATE POLICY "Admin can manage knowledge base" ON public.knowledge_base
@@ -260,6 +327,7 @@ CREATE TRIGGER on_auth_user_created
 
 -- Insert default AI configs if not exist
 INSERT INTO public.ai_configs (key, value) VALUES
+  ('payment_environment', 'test_mode'),
   ('temperature', '0.7'),
   ('max_tokens', '2000'),
   ('top_p', '0.95')

@@ -1,135 +1,50 @@
 # AGENTS.md
 
-This file provides guidance to Codex (Codex.ai/code) when working with code in this repository.
+这个仓库面向长时运行的 coding agent 工作流。目标不是尽可能快地产出代码，而是让每一轮会话结束后，下一个会话仍然能无猜测地继续工作。
 
-## Project Overview
+## 开工流程
 
-WhatsFate (whatsfate.net) — a bilingual (Chinese/English) AI-powered Zi Wei Dou Shu (Purple Star Astrology) divination platform targeting overseas users.
+写代码前先做这些事：
 
-## Architecture
+1. 用 `pwd` 确认当前目录。
+2. 读取 `claude-progress.md`，了解最新已验证状态和下一步。
+3. 读取 `feature_list.json`，选择优先级最高的未完成功能。
+4. 用 `git log --oneline -5` 看最近提交。
+5. 运行 `./init.sh`。
+6. 在开始新功能前，先跑必需的 smoke test 或端到端验证。
 
-- **Frontend**: Next.js 16 App Router (React 19) in `nextjs/`, deployed to Vercel
-- **Backend**: Supabase Edge Functions (Deno runtime) in `server/supabase/functions/`, deployed to Supabase Cloud
-- **Database**: PostgreSQL with pgvector (Supabase Cloud), schema in `server/supabase/schema.sql`, incremental migrations in `server/supabase/migrations/`
-- **AI**: DeepSeek API (OpenAI-compatible endpoint) for generating divination interpretations and daily fortunes
-- **Auth**: Supabase Auth (Email + Google OAuth) via `@supabase/ssr`
-- **Payments**: Paddle.js for credit topup
+如果基础验证一开始就失败，先修基础状态，不要在坏的起点上继续叠新功能。
 
-## Common Commands
+## 工作规则
 
-```bash
-# Frontend dev server
-cd nextjs && npm run dev
+- 一次只做一个功能。
+- 不要因为“代码已经写了”就把功能标记为完成。
+- 除非为了消除当前 blocker 的窄范围修复，否则不要扩大到其他功能。
+- 实现过程中不要悄悄改弱验证规则。
+- 优先依赖仓库里的持久化文件，而不是聊天记录。
 
-# TypeScript check + production build
-cd nextjs && npm run build
+## 必需文件
 
-# TypeScript check only (no output files)
-cd nextjs && npx tsc --noEmit
+- `feature_list.json`：功能状态的唯一事实来源
+- `claude-progress.md`：会话进度和当前已验证状态
+- `init.sh`：统一的启动与验证入口
+- `session-handoff.md`：较长会话可选的交接摘要
 
-# Deploy frontend only
-./deploy-nextjs.sh
+## 完成定义
 
-# Deploy frontend + all Edge Functions (all 8 functions)
-./deploy-nextjs.sh --all
+一个功能只有在以下条件都满足时才算完成：
 
-# Local Supabase (requires supabase CLI)
-cd server/supabase && supabase start && supabase functions serve
-```
+- 目标行为已经实现
+- 要求的验证真的跑过
+- 证据记录在 `feature_list.json` 或 `claude-progress.md`
+- 仓库仍然能按标准启动路径重新开始工作
 
-## Routes
+## 收尾
 
-| Path | Component | Notes |
-|------|-----------|-------|
-| `/` | `app/page.tsx` → `HomePageClient` | Hero, daily blessing, example cases; ISR revalidate 86400s |
-| `/auth` | `app/auth/page.tsx` → `AuthPage` | Email login/register + Google OAuth; OTP verification step |
-| `/auth/callback` | `app/auth/callback/page.tsx` | OAuth redirect handler |
-| `/divination` | `app/divination/page.tsx` → `DivinationPage` | Card draw + AI reading (costs 10 credits) |
-| `/history` | `app/history/page.tsx` → `DivinationHistory` | Past readings list |
-| `/daily-fortune` | `app/daily-fortune/page.tsx` → `DailyFortuneClient` | Gan-Zhi almanac + AI daily advice |
-| `/profile` | `app/profile/page.tsx` → `ProfilePage` | Credits, settings, referral stats |
-| `/recharge` | `app/recharge/page.tsx` → `RechargePage` | Paddle.js payment flow |
-| `/admin` | `app/admin/page.tsx` | Admin-only; dual-gated |
+结束会话前：
 
-## Supabase Client Split
-
-Because Next.js App Router has both Server and Client Components, there are two Supabase clients:
-- `nextjs/lib/supabase/client.ts` — browser client (`createBrowserClient` from `@supabase/ssr`); use in Client Components and context providers
-- `nextjs/lib/supabase/server.ts` — server client (`createServerClient` from `@supabase/ssr`); use in Server Components and Route Handlers; reads/writes cookies via `next/headers`
-
-Server pages (e.g. `app/page.tsx`) import `createClient` from the server lib for SSR data fetching, then pass data to `'use client'` components.
-
-## Frontend API Layer
-
-All Edge Function calls and direct DB queries go through `nextjs/api/`. Domain modules (`divination.ts`, `fortune.ts`, `admin.ts`, `payment.ts`, `referral.ts`) re-exported from `index.ts`. Two base helpers in `client.ts`:
-- `invokeFunction(name, body)` — wraps `supabase.functions.invoke`, emits a global auth-error event on 401
-- `queryTable(queryFn)` — wraps raw Supabase table queries
-
-Both return `ApiResponse<T>` (`{ data, error }`) from `types.ts`. Components should call these API modules, not `supabase.functions.invoke` directly.
-
-## `useAuth()` API
-
-`AuthContext` (`nextjs/contexts/AuthContext.tsx`) exposes: `user`, `session`, `profile`, `loading`, `isAdmin`, `signUp`, `signIn`, `signInWithOAuth`, `signOut`, `resetPassword`, `verifyOtp`, `resendOtp`, `updateProfile`, `updateProfileLocal`, `refreshProfile`. On new profile creation it automatically binds any pending referral cookie via `authConfig.onNewUser` (`nextjs/lib/auth-config.ts`).
-
-Credits operations (`deductCredits`, `addCredits`, `credits`) are in the separate `useCredits()` hook (`nextjs/hooks/useCredits.ts`), which updates both the DB and local profile state optimistically.
-
-Profile type is `AppProfile` from `nextjs/types/profile.ts`.
-
-## Centralized Config
-
-`project.config.ts` at repo root holds all business configuration: app name/domain, auth providers, Paddle payment plans (credits/pricing/product IDs), credit costs, AI provider settings, theme colors, Supabase project ref, and referral settings. Frontend code imports this directly.
-
-## Key Conventions
-
-- Path alias `@/` maps to `nextjs/` root (configured in `nextjs/tsconfig.json`)
-- Tailwind CSS v4 (PostCSS plugin); custom styles in `nextjs/app/globals.css`
-- UI primitives in `nextjs/components/ui/` follow shadcn/ui pattern: `cva` for variants, `cn()` for class merging, `forwardRef`
-- Bilingual support: all user-facing strings live in `nextjs/i18n/` (split into `zh.ts` and `en.ts`; `types.ts` exports `TranslationKey`; `index.ts` re-exports all); accessed via `t('dot.path.key')` from `useLanguage()` hook. New strings must be added to BOTH language files
-- Card names use separate `nameZh`/`nameEn` fields in `nextjs/lib/cards-data.ts` (not the i18n system)
-- Edge Functions all follow the same pattern: CORS preflight handler → Supabase client init with service role key → auth token verification → business logic. Shared utilities live in `server/supabase/functions/_shared/`
-- Edge Functions are deployed with `--no-verify-jwt` (auth is handled manually inside each function)
-- Database types are manually defined in `nextjs/lib/supabase/types.ts` (not auto-generated via `supabase gen types`)
-- Toast notifications use `sonner`
-- Animations use `framer-motion`
-- API routes are proxied: `vercel.json` rewrites `/api/:path*` → `https://mpcrbdljwxnpqlddhdbn.supabase.co/functions/v1/:path*`
-
-## Context Provider Hierarchy
-
-`LanguageProvider` > `AuthProvider` > page content (in `nextjs/app/layout.tsx`). No BrowserRouter — Next.js App Router handles navigation.
-
-## Core Data Flow
-
-1. **Divination** (三维一体 / Three-Layer Narrative): User asks question → draws 3 cards from a three-layer system defined in `nextjs/lib/cards-data.ts`:
-   - Main star (主星, core personality/who) — 39 cards
-   - Support star (辅星/化曜, trends/how) — 19 cards
-   - Life stage (十二宫, timing/when) — 12 cards
-   → `divination-draw` function fetches prompt template from `prompts` table, builds context with RAG knowledge retrieval, calls DeepSeek API → saves result to `divinations` table, deducts 10 credits
-2. **Daily Fortune**: `daily-almanac` function computes Gan-Zhi calendar data via Julian Day Number algorithm → calls DeepSeek to generate bilingual daily advice → caches in `almanac_cache` table
-3. **Daily Blessing**: Random bilingual blessing displayed on homepage, fetched from `blessings` table (admin-configurable), managed by `useDailyBlessing` hook
-4. **Referral**: Invite code system — users get unique 8-char codes, invitees earn both parties 10 credits. Cookie-based tracking, handled by `referral` edge function and `useReferral` hook
-5. **Admin**: Dual-gated access — DB-level `is_admin()` function + client-side `profile.role === 'admin'` check; manages knowledge base (RAG corpus), prompt templates, AI configs, example cases, daily fortune content, users
-
-## Supabase Project
-
-- Project ref: `mpcrbdljwxnpqlddhdbn`
-- Edge Functions (8): `admin-auth`, `daily-almanac`, `divination-draw`, `divination-history`, `examples`, `payment-checkout`, `payment-webhook`, `referral`
-- All tables use Row Level Security (RLS)
-- 11 tables: `profiles`, `divinations`, `referrals`, `daily_fortunes`, `examples`, `payment_logs`, `knowledge_base`, `prompts`, `ai_configs`, `blessings`, `almanac_cache`
-- Key DB functions: `is_admin()`, `handle_new_user()` (trigger), `generate_invite_code()`, `complete_referral()`
-
-## Environment Variables
-
-**Frontend** (`nextjs/.env.local`, `NEXT_PUBLIC_` prefix):
-- `NEXT_PUBLIC_SUPABASE_URL` — Supabase project URL
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY` — Supabase anonymous/public key
-
-**Edge Functions** (set via `supabase secrets set`):
-- `DEEPSEEK_API_KEY`, `ADMIN_PASSWORD`, `PADDLE_CLIENT_TOKEN`, `PADDLE_WEBHOOK_SECRET`
-- `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are auto-provided by Supabase runtime
-
-## Known Gotchas
-
-- **`config.toml` missing `referral` entry**: `server/supabase/config.toml` doesn't declare `[functions.referral]` with `verify_jwt = false`, so `supabase functions serve` will JWT-verify that function in local dev. Add the entry manually if testing referral locally.
-- **Database types are manual**: `nextjs/lib/supabase/types.ts` defines `Database` types by hand. After schema changes, update this file manually — do not run `supabase gen types` and overwrite it.
-- **Next.js 16 breaking changes**: APIs and conventions may differ from Next.js 13-15. Read `node_modules/next/dist/docs/` before writing any App Router code and heed deprecation notices.
-- **Server vs Client components**: Pages that need auth state or browser APIs must use `'use client'`. Server components should import from `@/lib/supabase/server`, client components from `@/lib/supabase/client`.
+1. 更新 `claude-progress.md`
+2. 更新 `feature_list.json`
+3. 记录仍未解决的风险或 blocker
+4. 在工作处于安全状态后，用清晰的提交信息提交
+5. 保证下一轮会话可以直接运行 `./init.sh`

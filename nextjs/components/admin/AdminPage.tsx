@@ -16,6 +16,7 @@ import {
   MessageSquare,
   ShieldX,
   Newspaper,
+  CreditCard,
 } from 'lucide-react'
 import OverviewTab from './OverviewTab'
 import CasesTab from './CasesTab'
@@ -24,6 +25,7 @@ import UsersTab from './UsersTab'
 import KnowledgeTab from './KnowledgeTab'
 import PromptsTab from './PromptsTab'
 import ArticlesTab from './ArticlesTab'
+import PaymentTab from './PaymentTab'
 
 export default function AdminPage() {
   const router = useRouter()
@@ -110,6 +112,10 @@ export default function AdminPage() {
               <Newspaper className="h-4 w-4" />
               文章管理
             </TabsTrigger>
+            <TabsTrigger value="payments" className="flex items-center gap-2">
+              <CreditCard className="h-4 w-4" />
+              支付设置
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="overview">
@@ -132,6 +138,9 @@ export default function AdminPage() {
           </TabsContent>
           <TabsContent value="articles">
             <ArticlesTab />
+          </TabsContent>
+          <TabsContent value="payments">
+            <PaymentTab />
           </TabsContent>
         </Tabs>
       </div>

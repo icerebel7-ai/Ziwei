@@ -40,7 +40,7 @@
 - Project Ref: `mpcrbdljwxnpqlddhdbn`
 - Region: 见 Supabase Dashboard
 - Edge Functions（8 个）: `admin-auth`, `daily-almanac`, `divination-draw`, `divination-history`, `examples`, `payment-checkout`, `payment-webhook`, `referral`
-- Secrets: `DEEPSEEK_API_KEY`, `ADMIN_PASSWORD`, `PADDLE_CLIENT_TOKEN`, `PADDLE_WEBHOOK_SECRET`
+- Secrets: `DEEPSEEK_API_KEY`, `ADMIN_PASSWORD`，以及下文列出的 `DODO_*` 支付配置
 
 ### DNS 配置 (Namecheap)
 
@@ -81,7 +81,7 @@ supabase functions deploy daily-almanac --no-verify-jwt
 supabase functions deploy divination-draw --no-verify-jwt
 supabase functions deploy divination-history --no-verify-jwt
 supabase functions deploy examples --no-verify-jwt
-supabase functions deploy payment-checkout --no-verify-jwt
+supabase functions deploy payment-checkout
 supabase functions deploy payment-webhook --no-verify-jwt
 supabase functions deploy referral --no-verify-jwt
 ```
@@ -91,9 +91,24 @@ supabase functions deploy referral --no-verify-jwt
 ```bash
 supabase secrets set DEEPSEEK_API_KEY=your-key
 supabase secrets set ADMIN_PASSWORD=your-password
-supabase secrets set PADDLE_CLIENT_TOKEN=your-token
-supabase secrets set PADDLE_WEBHOOK_SECRET=your-secret
+supabase secrets set DODO_PAYMENTS_ENVIRONMENT=test_mode
+supabase secrets set DODO_PAYMENTS_API_KEY=your-test-api-key
+supabase secrets set DODO_PAYMENTS_WEBHOOK_KEY=your-test-webhook-key
+supabase secrets set DODO_PRODUCT_ID_BASIC=your-test-product-id
+supabase secrets set DODO_PRODUCT_ID_STANDARD=your-test-product-id
+supabase secrets set DODO_PRODUCT_ID_PREMIUM=your-test-product-id
+supabase secrets set DODO_PRODUCT_ID_ULTIMATE=your-test-product-id
+supabase secrets set DODO_PAYMENTS_RETURN_URL=https://whatsfate.net/recharge
 ```
+
+生产环境将 `DODO_PAYMENTS_ENVIRONMENT` 设为 `live_mode`，并额外设置对应的
+`DODO_PAYMENTS_API_KEY_PROD`、`DODO_PAYMENTS_WEBHOOK_KEY_PROD` 和四个
+`DODO_PRODUCT_ID_*_PROD`。Dodo 的测试与生产产品、密钥和 webhook 相互独立。
+
+在 Dodo Payments Dashboard 的 Developer → Webhooks 添加
+`https://mpcrbdljwxnpqlddhdbn.supabase.co/functions/v1/payment-webhook`，订阅
+`payment.succeeded`、`payment.failed`、`payment.processing`、
+`payment.cancelled` 和 `refund.succeeded`。
 
 ## 关键文件
 

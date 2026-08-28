@@ -62,7 +62,11 @@ if $DEPLOY_ALL; then
 
   for fn in "${FUNCTIONS[@]}"; do
     echo -e "  部署 ${YELLOW}$fn${NC}..."
-    supabase functions deploy "$fn" --no-verify-jwt
+    if [ "$fn" = "payment-checkout" ]; then
+      supabase functions deploy "$fn"
+    else
+      supabase functions deploy "$fn" --no-verify-jwt
+    fi
   done
 
   echo -e "${GREEN}✔ Edge Functions 部署完成${NC}"

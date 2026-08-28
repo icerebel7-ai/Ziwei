@@ -88,7 +88,7 @@ export const RECHARGE_PACKAGES = [
     label: { zh: '单次体验', en: 'Single' },
     bonus: 0,
     popular: false,
-    paddleProductId: 'pri_01krtr4st3kw4tyqdj71rvkptt',
+    dodoProductId: 'DODO_PRODUCT_ID_BASIC',
   },
   {
     id: 'standard',
@@ -97,7 +97,7 @@ export const RECHARGE_PACKAGES = [
     label: { zh: '小包', en: 'Small Pack' },
     bonus: 0,
     popular: false,
-    paddleProductId: 'pri_01krtr78vyftt7d0e617qf6zpk',
+    dodoProductId: 'DODO_PRODUCT_ID_STANDARD',
   },
   {
     id: 'premium',
@@ -106,7 +106,7 @@ export const RECHARGE_PACKAGES = [
     label: { zh: '中包', en: 'Medium Pack' },
     bonus: 0,
     popular: true,
-    paddleProductId: 'pri_01krtr7sfz0c7gb38cmjthpvyd',
+    dodoProductId: 'DODO_PRODUCT_ID_PREMIUM',
   },
   {
     id: 'ultimate',
@@ -115,7 +115,7 @@ export const RECHARGE_PACKAGES = [
     label: { zh: '大包', en: 'Large Pack' },
     bonus: 0,
     popular: false,
-    paddleProductId: 'pri_01krtr8v89aar054sypbpdjw2p',
+    dodoProductId: 'DODO_PRODUCT_ID_ULTIMATE',
   },
 ]
 

@@ -74,19 +74,8 @@ find "$ROOT_DIR" \
   fi
 done
 
-# --- Step 4: Replace Paddle product IDs with placeholders ---
-echo "▶ [4/7] Replacing Paddle product IDs..."
-find "$ROOT_DIR" -type f \( -name "*.ts" -o -name "*.tsx" \) \
-  -not -path "*/node_modules/*" | while read -r file; do
-  if grep -q "pri_01krtr" "$file" 2>/dev/null; then
-    sed -i '' \
-      -e "s/pri_01krtr4st3kw4tyqdj71rvkptt/YOUR_PADDLE_PRICE_ID_BASIC/g" \
-      -e "s/pri_01krtr78vyftt7d0e617qf6zpk/YOUR_PADDLE_PRICE_ID_STANDARD/g" \
-      -e "s/pri_01krtr7sfz0c7gb38cmjthpvyd/YOUR_PADDLE_PRICE_ID_PREMIUM/g" \
-      -e "s/pri_01krtr8v89aar054sypbpdjw2p/YOUR_PADDLE_PRICE_ID_ULTIMATE/g" \
-      "$file"
-  fi
-done
+# --- Step 4: Payment product IDs are configured as Edge Function secrets ---
+echo "▶ [4/7] Keeping Dodo Payments product placeholders..."
 
 # --- Step 5: Generate .env.example files ---
 echo "▶ [5/7] Generating .env.example files..."
@@ -109,10 +98,15 @@ DEEPSEEK_API_KEY=your-deepseek-api-key
 # Admin
 ADMIN_PASSWORD=your-admin-password
 
-# Paddle Payment
-PADDLE_CLIENT_TOKEN=your-paddle-client-token
-PADDLE_API_KEY=your-paddle-api-key
-PADDLE_WEBHOOK_SECRET=your-paddle-webhook-secret
+# Dodo Payments (test mode)
+DODO_PAYMENTS_ENVIRONMENT=test_mode
+DODO_PAYMENTS_API_KEY=your-test-api-key
+DODO_PAYMENTS_WEBHOOK_KEY=your-test-webhook-key
+DODO_PRODUCT_ID_BASIC=your-test-product-id
+DODO_PRODUCT_ID_STANDARD=your-test-product-id
+DODO_PRODUCT_ID_PREMIUM=your-test-product-id
+DODO_PRODUCT_ID_ULTIMATE=your-test-product-id
+DODO_PAYMENTS_RETURN_URL=https://your-domain.example/recharge
 
 # Note: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are
 # automatically provided by Supabase runtime — no need to set manually.
@@ -156,11 +150,10 @@ echo "  3. AI PROVIDER (DeepSeek)"
 echo "     □ Get API key from platform.deepseek.com"
 echo "     □ Or switch provider: update ai.baseUrl in project.config.ts"
 echo ""
-echo "  4. PAYMENTS (Paddle)"
-echo "     □ Create Paddle account at paddle.com"
+echo "  4. PAYMENTS (Dodo Payments)"
+echo "     □ Create Dodo Payments account at dodopayments.com"
 echo "     □ Create products/prices matching plan structure"
-echo "     □ Update paddleProductId values in project.config.ts"
-echo "     □ Set PADDLE_* secrets"
+echo "     □ Set DODO_PAYMENTS_* and DODO_PRODUCT_ID_* Edge Function secrets"
 echo "     □ Configure webhook: https://<supabase-url>/functions/v1/payment-webhook"
 echo ""
 echo "  5. AUTH"

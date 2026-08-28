@@ -18,7 +18,7 @@
 - 用户注册/登录（邮箱 + Google OAuth）
 - 三维一体占卜：提问 → 动画抽卡（主星/辅星/十二宫）→ AI 解读
 - 每日运势：干支历法 + AI 生成双语建议
-- 积分系统 + Paddle 支付充值
+- 积分系统 + Dodo Payments 托管支付充值
 - 占卜历史记录
 - 基于 pgvector 的 RAG 增强 AI 解读
 - 管理后台：知识库、提示词模板、AI 配置、用户管理、案例管理
@@ -38,7 +38,7 @@
 | 数据库 | PostgreSQL + pgvector | Supabase Cloud |
 | 认证 | Supabase Auth（邮箱 + OAuth） | Supabase Cloud |
 | AI | DeepSeek API（OpenAI 兼容接口） | — |
-| 支付 | Paddle.js | — |
+| 支付 | Dodo Payments Hosted Checkout | — |
 
 ### 项目结构
 
@@ -51,7 +51,7 @@
 │   │   ├── history/               # 占卜历史
 │   │   ├── daily-fortune/         # 每日运势
 │   │   ├── profile/               # 个人中心
-│   │   ├── recharge/              # 充值（Paddle）
+│   │   ├── recharge/              # 充值（Dodo Payments）
 │   │   └── admin/                 # 管理后台
 │   ├── api/                       # 前端 API 层（封装 Edge Function 调用）
 │   ├── components/                # UI 组件
@@ -95,7 +95,7 @@
 | `prompts` | 版本化 AI 提示词模板 |
 | `ai_configs` | 运行时 AI 参数（temperature 等） |
 | `examples` | 首页展示案例 |
-| `payment_logs` | Paddle 交易记录 |
+| `payment_logs` | 支付交易记录（保留历史 Paddle 数据） |
 | `blessings` | 首页每日祝福语 |
 
 所有表均启用行级安全（RLS）。管理员访问通过 `is_admin()` 函数控制。
@@ -130,8 +130,14 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
 ```
 DEEPSEEK_API_KEY=your-deepseek-key
 ADMIN_PASSWORD=your-admin-password
-PADDLE_CLIENT_TOKEN=your-paddle-token
-PADDLE_WEBHOOK_SECRET=your-webhook-secret
+DODO_PAYMENTS_ENVIRONMENT=test_mode
+DODO_PAYMENTS_API_KEY=your-test-api-key
+DODO_PAYMENTS_WEBHOOK_KEY=your-test-webhook-key
+DODO_PRODUCT_ID_BASIC=your-test-product-id
+DODO_PRODUCT_ID_STANDARD=your-test-product-id
+DODO_PRODUCT_ID_PREMIUM=your-test-product-id
+DODO_PRODUCT_ID_ULTIMATE=your-test-product-id
+DODO_PAYMENTS_RETURN_URL=https://whatsfate.net/recharge
 ```
 
 ### 部署
@@ -149,7 +155,7 @@ PADDLE_WEBHOOK_SECRET=your-webhook-secret
 |--------|------|
 | `app` | 应用名、域名、默认语言、客服邮箱 |
 | `auth` | OAuth 提供商、邮箱验证 |
-| `payment` | Paddle 套餐（积分、定价、产品 ID） |
+| `payment` | Dodo Payments 套餐（积分、定价、产品 ID 占位符） |
 | `credits` | 单次占卜消耗、推荐奖励 |
 | `ai` | 服务商、模型、API 端点、生成参数 |
 | `theme` | 主色调/强调色（→ Tailwind） |
@@ -167,7 +173,7 @@ PADDLE_WEBHOOK_SECRET=your-webhook-secret
 - User registration / login (Email + Google OAuth)
 - Core divination flow: ask question → animated card draw (Main Star / Support Star / Life Stage) → AI interpretation
 - Daily fortune: Gan-Zhi almanac + AI-generated bilingual advice
-- Credit system with Paddle payment integration
+- Credit system with Dodo Payments hosted checkout
 - Divination history
 - RAG-enhanced AI readings via pgvector similarity search
 - Admin dashboard: knowledge base, prompt templates, AI config, user management, example cases
@@ -187,7 +193,7 @@ Browser (whatsfate.net)
 | Database | PostgreSQL + pgvector | Supabase Cloud |
 | Auth | Supabase Auth (Email + OAuth) | Supabase Cloud |
 | AI | DeepSeek API (OpenAI-compatible) | — |
-| Payment | Paddle.js | — |
+| Payment | Dodo Payments Hosted Checkout | — |
 
 ### Project Structure
 
@@ -200,7 +206,7 @@ Browser (whatsfate.net)
 │   │   ├── history/               # Reading history
 │   │   ├── daily-fortune/         # Daily fortune
 │   │   ├── profile/               # User profile
-│   │   ├── recharge/              # Top-up (Paddle)
+│   │   ├── recharge/              # Top-up (Dodo Payments)
 │   │   └── admin/                 # Admin dashboard
 │   ├── api/                       # Frontend API layer (wraps Edge Function calls)
 │   ├── components/                # UI components
@@ -243,7 +249,7 @@ Browser (whatsfate.net)
 | `prompts` | Versioned prompt templates for AI |
 | `ai_configs` | Runtime AI parameters (temperature, max_tokens, etc.) |
 | `examples` | Showcase cases for homepage |
-| `payment_logs` | Paddle transaction records |
+| `payment_logs` | Provider-neutral payment records with Paddle history retained |
 | `blessings` | Homepage daily blessings |
 
 All tables enforce Row Level Security (RLS). Admin access is gated by the `is_admin()` function.
@@ -278,8 +284,14 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
 ```
 DEEPSEEK_API_KEY=your-deepseek-key
 ADMIN_PASSWORD=your-admin-password
-PADDLE_CLIENT_TOKEN=your-paddle-token
-PADDLE_WEBHOOK_SECRET=your-webhook-secret
+DODO_PAYMENTS_ENVIRONMENT=test_mode
+DODO_PAYMENTS_API_KEY=your-test-api-key
+DODO_PAYMENTS_WEBHOOK_KEY=your-test-webhook-key
+DODO_PRODUCT_ID_BASIC=your-test-product-id
+DODO_PRODUCT_ID_STANDARD=your-test-product-id
+DODO_PRODUCT_ID_PREMIUM=your-test-product-id
+DODO_PRODUCT_ID_ULTIMATE=your-test-product-id
+DODO_PAYMENTS_RETURN_URL=https://whatsfate.net/recharge
 ```
 
 ### Deployment
@@ -297,7 +309,7 @@ All business configuration is centralized in [`project.config.ts`](project.confi
 |---------|-----------------|
 | `app` | Name, domain, default language, support email |
 | `auth` | OAuth providers, email verification |
-| `payment` | Paddle plans (credits, pricing, product IDs) |
+| `payment` | Dodo Payments plans (credits, pricing, product ID placeholders) |
 | `credits` | Per-divination cost, referral reward |
 | `ai` | Provider, model, API endpoint, generation parameters |
 | `theme` | Primary/accent color palette names (→ Tailwind) |
@@ -309,7 +321,7 @@ All business configuration is centralized in [`project.config.ts`](project.confi
 - All sensitive config via environment variables / Supabase Secrets
 - Row Level Security on every table
 - Supabase Auth handles password hashing and session management
-- Paddle webhook signature verification
+- Dodo Payments Standard Webhooks signature verification and idempotent fulfillment
 - Admin routes protected by `is_admin()` role check
 
 ## License
