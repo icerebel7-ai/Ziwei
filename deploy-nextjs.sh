@@ -30,6 +30,13 @@ step "检查依赖工具..."
 
 command -v vercel >/dev/null 2>&1 || fail "未安装 vercel CLI，请执行: npm i -g vercel"
 
+# Node.js does not always inherit the macOS/system trust store. Reuse the
+# standard CA bundle when available, while preserving an explicit user value.
+if [ -z "${NODE_EXTRA_CA_CERTS:-}" ] && [ -r "/etc/ssl/cert.pem" ]; then
+  export NODE_EXTRA_CA_CERTS="/etc/ssl/cert.pem"
+  warn "Node.js 使用系统 CA 证书: $NODE_EXTRA_CA_CERTS"
+fi
+
 if $DEPLOY_ALL; then
   command -v supabase >/dev/null 2>&1 || fail "未安装 supabase CLI，请执行: brew install supabase/tap/supabase"
 fi

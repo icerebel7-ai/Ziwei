@@ -1,11 +1,17 @@
 'use client'
 
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { Sparkles, Mail, Heart } from 'lucide-react'
 
 export default function Footer() {
   const { t, language } = useLanguage()
+  const pathname = usePathname()
+
+  if (pathname === '/auth/callback' || pathname === '/auth/reset-password') {
+    return null
+  }
 
   return (
     <footer className="border-t border-white/10 bg-black/30 backdrop-blur-md mt-auto">

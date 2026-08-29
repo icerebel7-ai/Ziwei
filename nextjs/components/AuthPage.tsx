@@ -29,21 +29,28 @@ const registerSchema = z.object({
   path: ['confirmPassword'],
 })
 
+const forgotPasswordSchema = z.object({
+  email: z.string().email(),
+})
+
 type LoginFormData = z.infer<typeof loginSchema>
 type RegisterFormData = z.infer<typeof registerSchema>
+type ForgotPasswordFormData = z.infer<typeof forgotPasswordSchema>
 
 export default function AuthPage() {
   const searchParams = useSearchParams()
   const mode = searchParams.get('mode') || 'login'
   const redirectTo = searchParams.get('redirect') || '/'
   const router = useRouter()
-  const { user, signIn, signUp, signInWithOAuth, verifyOtp, resendOtp } = useAuth()
+  const { user, signIn, signUp, signInWithOAuth, resetPassword, verifyOtp, resendOtp } = useAuth()
   const { t, language } = useLanguage()
   const [showPassword, setShowPassword] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [pendingVerificationEmail, setPendingVerificationEmail] = useState<string | null>(null)
   const [otpCode, setOtpCode] = useState('')
   const [resendCooldown, setResendCooldown] = useState(0)
+  const [showForgotPassword, setShowForgotPassword] = useState(false)
+  const [resetEmailSent, setResetEmailSent] = useState(false)
 
   const isLogin = mode === 'login'
 
@@ -76,6 +83,11 @@ export default function AuthPage() {
       confirmPassword: '',
       fullName: '',
     },
+  })
+
+  const forgotPasswordForm = useForm<ForgotPasswordFormData>({
+    resolver: zodResolver(forgotPasswordSchema),
+    defaultValues: { email: '' },
   })
 
   useEffect(() => {
@@ -112,6 +124,18 @@ export default function AuthPage() {
       setIsLoading(false)
     } catch (error) {
       console.error('Register error:', error)
+      setIsLoading(false)
+    }
+  }
+
+  const onForgotPasswordSubmit = async (data: ForgotPasswordFormData) => {
+    setIsLoading(true)
+    try {
+      await resetPassword(data.email)
+      setResetEmailSent(true)
+    } catch (error) {
+      console.error('Forgot password error:', error)
+    } finally {
       setIsLoading(false)
     }
   }
@@ -176,7 +200,56 @@ export default function AuthPage() {
         <Card className="bg-gray-900/80 border-purple-500/20">
           <CardContent className="pt-6">
             {/* Verification Code Step */}
-            {pendingVerificationEmail ? (
+            {showForgotPassword ? (
+              <div className="space-y-6">
+                <div className="text-center">
+                  <h2 className="text-lg font-semibold text-white mb-2">
+                    {t('auth.resetPassword')}
+                  </h2>
+                  <p className="text-sm text-gray-400">
+                    {resetEmailSent ? t('auth.resetPasswordSent') : t('auth.resetPasswordDescription')}
+                  </p>
+                </div>
+
+                {!resetEmailSent && (
+                  <form onSubmit={forgotPasswordForm.handleSubmit(onForgotPasswordSubmit)} className="space-y-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="reset-email">{t('auth.email')}</Label>
+                      <div className="relative">
+                        <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
+                        <Input
+                          id="reset-email"
+                          type="email"
+                          autoComplete="email"
+                          placeholder={t('auth.emailPlaceholder')}
+                          className="pl-10"
+                          {...forgotPasswordForm.register('email')}
+                        />
+                      </div>
+                      {forgotPasswordForm.formState.errors.email && (
+                        <p className="text-red-500 text-sm">
+                          {forgotPasswordForm.formState.errors.email.message}
+                        </p>
+                      )}
+                    </div>
+                    <Button type="submit" className="w-full" disabled={isLoading}>
+                      {isLoading ? t('common.loading') : t('auth.sendResetLink')}
+                    </Button>
+                  </form>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowForgotPassword(false)
+                    setResetEmailSent(false)
+                  }}
+                  className="w-full text-sm text-primary-400 hover:text-primary-300"
+                >
+                  {t('auth.backToLogin')}
+                </button>
+              </div>
+            ) : pendingVerificationEmail ? (
               <div className="space-y-6">
                 <div className="text-center">
                   <div className="flex justify-center mb-3">
@@ -336,7 +409,10 @@ export default function AuthPage() {
                     <Label htmlFor="login-password">{t('auth.password')}</Label>
                     <button
                       type="button"
-                      onClick={() => {/* TODO: forgot password */}}
+                      onClick={() => {
+                        forgotPasswordForm.setValue('email', loginForm.getValues('email'))
+                        setShowForgotPassword(true)
+                      }}
                       className="text-xs text-primary-400 hover:text-primary-300"
                     >
                       {t('auth.forgotPassword')}

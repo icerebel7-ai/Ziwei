@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { useAuth } from '@/contexts/AuthContext'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { Button } from '@/components/ui/button'
@@ -33,6 +33,7 @@ export default function Header() {
   const { user, profile, signOut } = useAuth()
   const { language, setLanguage, t } = useLanguage()
   const router = useRouter()
+  const pathname = usePathname()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [shareModalOpen, setShareModalOpen] = useState(false)
   const [knowledgeOpen, setKnowledgeOpen] = useState(false)
@@ -41,6 +42,10 @@ export default function Header() {
 
   const toggleLanguage = () => {
     setLanguage(language === 'zh' ? 'en' : 'zh')
+  }
+
+  if (pathname === '/auth/callback' || pathname === '/auth/reset-password') {
+    return null
   }
 
   return (

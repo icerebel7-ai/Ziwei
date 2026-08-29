@@ -19,7 +19,7 @@
       "area": "payment",
       "title": "将 Paddle 一次性积分充值迁移到 Dodo Payments",
       "user_visible_behavior": "登录用户选择积分套餐后进入 Dodo Payments 托管收银台，支付成功经签名 webhook 确认后只到账一次。",
-      "status": "in_progress",
+      "status": "blocked",
       "verification": [
         "未登录请求不能创建 Checkout Session。",
         "服务端只接受已配置套餐，并由认证会话确定用户身份。",
@@ -36,13 +36,36 @@
         "2026-08-27：git diff --check 通过；运行时代码仅保留历史 paddle_transaction_id 兼容字段。",
         "2026-08-28：用户确认 Dodo Test Mode 线下支付测试完成；BASIC 成功支付并由签名 webhook 发放积分。",
         "2026-08-28：管理员支付环境切换入口完成；数据库保持 test_mode，更新后的 Checkout/Webhook 已部署。",
-        "2026-08-28：部署后未认证 Checkout 与无签名 webhook 均返回 401；TypeScript、Deno check、4/4 webhook 测试和生产构建通过。"
+        "2026-08-28：部署后未认证 Checkout 与无签名 webhook 均返回 401；TypeScript、Deno check、4/4 webhook 测试和生产构建通过。",
+        "2026-08-28：Vercel Production 部署成功并绑定 www.whatsfate.net；首页、管理员页和充值页均返回 200，Dodo Test Mode 回跳地址已恢复为线上充值页。"
       ],
-      "notes": "Test Mode 代码、配置和用户验收已完成。保持 in_progress；TODO 2026-08-29：申请 Dodo Live Mode，配置生产密钥/四个产品/Live webhook，发布管理员入口并完成小额真实支付与退款验收后再切换 live_mode。"
+      "notes": "Test Mode 代码、配置、用户验收和前端生产部署已完成。当前由外部条件阻塞：TODO 2026-08-29 申请 Dodo Live Mode，配置生产密钥/四个产品/Live webhook，完成管理员入口人工验收及小额真实支付与退款验收后再切换 live_mode。"
+    },
+    {
+      "id": "auth-001",
+      "priority": 1,
+      "area": "auth",
+      "title": "完善忘记密码流程",
+      "user_visible_behavior": "用户可从登录页申请密码重置邮件，并通过有效恢复链接设置新密码。",
+      "status": "in_progress",
+      "verification": [
+        "登录页忘记密码入口可提交邮箱并显示发送成功状态。",
+        "恢复链接打开密码重置页，有效会话可提交两次一致且不少于 6 位的新密码。",
+        "无效或过期恢复会话不能提交新密码，并可返回登录页。",
+        "Next.js 类型检查和生产构建通过。",
+        "使用真实邮箱完成邮件接收、恢复链接和新密码登录验收。"
+      ],
+      "evidence": [
+        "2026-08-28：./init.sh 通过。",
+        "2026-08-28：npx tsc --noEmit、npm run build 与 git diff --check 通过；构建包含 /auth/reset-password，共生成 25 个页面。",
+        "2026-08-28：按 npm run dev -- --webpack -p 3100 启动的本地服务 smoke 通过，/auth?mode=login 与 /auth/reset-password 均返回 HTTP 200，并渲染忘记密码入口与设置新密码页面。",
+        "2026-08-29：Supabase Auth Redirect URLs 已追加 https://www.whatsfate.net/**；Management API PATCH 返回 200 并回读确认，解决 www 发起重置时回退到 Site URL 的问题。"
+      ],
+      "notes": "代码闭环与自动验证已完成。首次人工测试发现直接回跳新页面会在 Supabase 未配置该路径白名单时退回默认首页；现已改为复用既有 /auth/callback，再转入 /auth/reset-password。需重新发送邮件完成改密和新密码登录验收后标记 passing。"
     },
     {
       "id": "chat-001",
-      "priority": 1,
+      "priority": 3,
       "area": "chat",
       "title": "创建新会话",
       "user_visible_behavior": "用户点击 New Chat 后，可以看到一个新的空白对话。",
@@ -57,8 +80,28 @@
       "notes": ""
     },
     {
-      "id": "chat-002",
+      "id": "knowledge-001",
       "priority": 2,
+      "area": "knowledge",
+      "title": "修复本地知识库文章为空",
+      "user_visible_behavior": "本地开发环境的知识分类和文章页从线上 Supabase 正常加载已发布内容，查询故障不会伪装成空数据。",
+      "status": "passing",
+      "verification": [
+        "使用标准开发命令启动后，Node 可以通过 TLS 访问 Supabase。",
+        "本地知识分类页返回已发布文章而不是错误的空状态。",
+        "Supabase 查询错误会被记录并抛出，不会缓存为空列表或错误 404。",
+        "Next.js 类型检查和生产构建通过。"
+      ],
+      "evidence": [
+        "2026-08-29：复现到 Node 服务端 Supabase 请求报 UNABLE_TO_GET_ISSUER_CERT_LOCALLY；直接 REST 查询确认 basics 分类存在已发布文章。",
+        "2026-08-29：npm run dev -- --webpack -p 3100 通过 NODE_EXTRA_CA_CERTS=/etc/ssl/cert.pem 启动后，/knowledge/basics 返回 HTTP 200，并包含 what-is-zi-wei-dou-shu。",
+        "2026-08-29：npx tsc --noEmit、npm run build 与 git diff --check 通过，生产构建生成 25 个页面。"
+      ],
+      "notes": "保留线上 revalidate=3600 缓存策略；只修复本地 Node CA 信任和查询错误处理。"
+    },
+    {
+      "id": "chat-002",
+      "priority": 4,
       "area": "chat",
       "title": "在当前会话里发送消息",
       "user_visible_behavior": "用户提交一条消息后，可以在当前线程中看到它。",
@@ -74,7 +117,7 @@
     },
     {
       "id": "chat-003",
-      "priority": 3,
+      "priority": 5,
       "area": "chat",
       "title": "持久化保存会话列表",
       "user_visible_behavior": "应用重启后，用户仍能看到之前创建的会话。",

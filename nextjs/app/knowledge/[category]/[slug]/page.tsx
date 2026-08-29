@@ -10,12 +10,18 @@ type Props = { params: Promise<{ category: string; slug: string }> }
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
   const supabase = await createClient()
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('articles')
     .select('title_zh, title_en, summary_zh, summary_en, category, slug')
     .eq('slug', slug)
     .eq('is_published', true)
-    .single()
+    .maybeSingle()
+
+  if (error) {
+    console.error(`Failed to load article metadata for slug "${slug}":`, error)
+    throw error
+  }
+
   if (!data) return {}
   return {
     title: `${data.title_zh} — WhatsFate 紫微斗数知识库`,
@@ -31,18 +37,24 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 async function getArticle(slug: string) {
   const supabase = await createClient()
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('articles')
     .select('*')
     .eq('slug', slug)
     .eq('is_published', true)
-    .single()
+    .maybeSingle()
+
+  if (error) {
+    console.error(`Failed to load published article for slug "${slug}":`, error)
+    throw error
+  }
+
   return data
 }
 
 async function getRelated(category: string, currentSlug: string) {
   const supabase = await createClient()
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('articles')
     .select('id, slug, category, title_zh, title_en, summary_zh, summary_en, tags, tags_en')
     .eq('category', category)
@@ -50,6 +62,12 @@ async function getRelated(category: string, currentSlug: string) {
     .neq('slug', currentSlug)
     .order('display_order', { ascending: true })
     .limit(3)
+
+  if (error) {
+    console.error(`Failed to load related articles for category "${category}":`, error)
+    throw error
+  }
+
   return data ?? []
 }
 

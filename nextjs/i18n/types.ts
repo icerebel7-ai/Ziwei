@@ -42,6 +42,14 @@ export interface Translations {
     emailAlreadyRegistered: string
     resetPasswordSent: string
     resetPassword: string
+    resetPasswordDescription: string
+    sendResetLink: string
+    backToLogin: string
+    setNewPassword: string
+    invalidResetLink: string
+    passwordUpdated: string
+    showPassword: string
+    hidePassword: string
     updatePassword: string
     verifyEmail: string
     verifyCode: string

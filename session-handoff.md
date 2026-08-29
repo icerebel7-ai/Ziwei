@@ -30,9 +30,30 @@
 - 定向调试命令：`npx --yes deno check server/supabase/functions/payment-checkout/index.ts server/supabase/functions/payment-webhook/index.ts`；`npx --yes deno test server/supabase/functions/_shared/dodo-webhook_test.ts`。
 # 2026-08-28 Dodo Payments 沙盒收尾
 
+- `deploy-nextjs.sh` 已加入安全的系统 CA 自动配置；保留用户显式设置，不使用 `NODE_TLS_REJECT_UNAUTHORIZED=0`。
+- Next.js 已部署到 Vercel Production：`https://www.whatsfate.net`。
+- 线上 smoke：`/`、`/admin`、`/recharge` 均返回 200；裸域名正确 307 到 `www`。
+- Dodo Test Mode return URL 已恢复为 `https://www.whatsfate.net/recharge`。
 - Dodo Test Mode 线下支付测试已由用户确认完成。
 - 管理员后台新增“支付设置”标签，可切换 `test_mode` / `live_mode`。
 - 环境状态存储在 `public.ai_configs` 的 `payment_environment`，当前线上值为 `test_mode`。
+
+# 2026-08-28 忘记密码流程
+
+- 2026-08-29 线上邮件回跳根因确认：从 `www.whatsfate.net` 发起时生成 www callback，但 Supabase 白名单原先只有裸域名，因此回退到 Site URL；现已追加 `https://www.whatsfate.net/**` 并回读验证。
+- 当前唯一进行中功能为 `auth-001`；`payment-001` 因 Live Mode 外部条件改记为 blocked。
+- 登录页忘记密码入口已接通 `resetPasswordForEmail`；邮件先回跳既有 `/auth/callback?redirect=/auth/reset-password`，再进入改密页，避免新增路径未在 Supabase 白名单时退回默认首页。
+- 新页面验证恢复会话，支持双语新密码/确认密码校验、`updateUser` 更新及无效链接提示。
+- 改密成功后调用 Supabase global sign-out 撤销刷新令牌并清除恢复会话；若全局退出失败，仍执行 local sign-out，避免登录页沿用恢复会话。
+- `/auth/callback` 与 `/auth/reset-password` 隐藏 Header/Footer，恢复会话只呈现改密流程，不暴露普通登录态导航入口。
+- 已通过初始化、TypeScript、生产构建、diff check 和 3100 端口两条路由 HTTP 200 smoke。
+- 下一步：用真实邮箱完成邮件接收、点击恢复链接、改密、新密码登录；通过后将 `auth-001` 标记为 passing。
+
+# 2026-08-29 本地 Knowledge 空数据
+
+- 根因：本地 Node 23 开发进程访问 Supabase 时未加载 macOS 系统 CA，报 `UNABLE_TO_GET_ISSUER_CERT_LOCALLY`；文章查询此前忽略 error，页面误显示为空。
+- `npm run dev` 在用户未显式配置时加载 `/etc/ssl/cert.pem`，与已验证的部署脚本方案一致；用户指定的 `npm run dev -- --webpack -p 3100` 参数保持兼容。
+- Knowledge 列表、正文、元数据和相关文章查询现在会记录并抛出真实 Supabase 错误，不再缓存为空列表或错误 404。
 - `payment-checkout` 和 `payment-webhook` 已改为读取该状态并部署。
 - 线上安全 smoke：未认证 checkout 401，无签名 webhook 401。
 - 本地验证：TypeScript、Deno check、webhook tests 4/4、Next build、diff check 均通过。
