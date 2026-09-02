@@ -125,10 +125,12 @@ serve(async (req) => {
         .select()
         .single()
 
-      await supabase
-        .from('profiles')
-        .update({ credits: profile.credits - CREDITS_PER_DIVINATION })
-        .eq('id', user!.id)
+      const { error: consumeError } = await supabase.rpc('consume_credits', {
+        p_user_id: user!.id,
+        p_amount: CREDITS_PER_DIVINATION,
+        p_reference_id: saved?.id || crypto.randomUUID(),
+      })
+      if (consumeError) throw consumeError
 
       return jsonOk({ id: saved?.id, interpretation })
     }
@@ -169,10 +171,12 @@ serve(async (req) => {
       console.error('Save error:', saveError)
     }
 
-    await supabase
-      .from('profiles')
-      .update({ credits: profile.credits - CREDITS_PER_DIVINATION })
-      .eq('id', user!.id)
+    const { error: consumeError } = await supabase.rpc('consume_credits', {
+      p_user_id: user!.id,
+      p_amount: CREDITS_PER_DIVINATION,
+      p_reference_id: saved?.id || crypto.randomUUID(),
+    })
+    if (consumeError) throw consumeError
 
     return jsonOk({ id: saved?.id, interpretation })
   } catch (error) {

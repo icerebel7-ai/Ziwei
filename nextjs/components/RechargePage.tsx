@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useRef, useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
 import { useAuth } from '@/contexts/AuthContext'
@@ -8,61 +8,34 @@ import { useLanguage } from '@/contexts/LanguageContext'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { toast } from 'sonner'
-import { ArrowLeft, CreditCard, Sparkles, Check, Loader2, Zap } from 'lucide-react'
+import { ArrowLeft, CreditCard, Sparkles, Check, Loader2, RefreshCw, TriangleAlert, Zap } from 'lucide-react'
 import { RECHARGE_PACKAGES } from '@/lib/utils'
 import { paymentApi } from '@/api'
+import { usePaymentReconciliation } from '@/hooks/usePaymentReconciliation'
 
 export default function RechargePage() {
   const router = useRouter()
-  const { user, profile, refreshProfile } = useAuth()
+  const { user, profile, loading: authLoading, refreshProfile, updateProfileLocal } = useAuth()
   const { language, t } = useLanguage()
 
-  const [loading, setLoading] = useState(false)
-  const [confirmingPayment, setConfirmingPayment] = useState(false)
+  const [loadingPackageId, setLoadingPackageId] = useState<string | null>(null)
+  const checkoutAttempt = useRef<{ packageId: string; id: string } | null>(null)
 
   useEffect(() => {
+    if (authLoading) return
     if (!user) {
-      router.push('/auth?mode=login&redirect=/recharge')
+      router.replace('/auth?mode=login&redirect=/recharge')
       return
     }
 
     refreshProfile()
-  }, [user])
+  }, [user, authLoading])
 
-  useEffect(() => {
-    if (!user) return
-    const params = new URLSearchParams(window.location.search)
-    const paymentId = params.get('payment_id')
-    const returnState = params.get('payment')
-    if (returnState === 'cancelled') {
-      toast.info(language === 'zh' ? '支付已取消' : 'Payment cancelled')
-      return
-    }
-    if (returnState !== 'processing' || !paymentId) return
-
-    let cancelled = false
-    setConfirmingPayment(true)
-    toast.info(language === 'zh' ? '支付正在确认，积分到账后会自动刷新' : 'Confirming payment. Credits will refresh automatically.')
-
-    const poll = async () => {
-      for (let attempt = 0; attempt < 6 && !cancelled; attempt += 1) {
-        const { data } = await paymentApi.getPaymentStatus(paymentId)
-        if (data?.status === 'completed') {
-          await refreshProfile()
-          if (!cancelled) {
-            setConfirmingPayment(false)
-            toast.success(t('toast.paymentSuccess'))
-          }
-          return
-        }
-        if (data?.status === 'failed' || data?.status === 'cancelled') break
-        await new Promise((resolve) => setTimeout(resolve, 3000))
-      }
-      if (!cancelled) setConfirmingPayment(false)
-    }
-    poll()
-    return () => { cancelled = true }
-  }, [user])
+  const reconciliation = usePaymentReconciliation({
+    userId: user?.id || '',
+    language,
+    updateProfileLocal,
+  })
 
   const handleCheckout = async (pkg: typeof RECHARGE_PACKAGES[0]) => {
     if (!user) {
@@ -70,21 +43,31 @@ export default function RechargePage() {
       return
     }
 
-    setLoading(true)
+    setLoadingPackageId(pkg.id)
 
     try {
-      const { data, error } = await paymentApi.createCheckout(pkg.id)
+      if (!checkoutAttempt.current || checkoutAttempt.current.packageId !== pkg.id) {
+        checkoutAttempt.current = { packageId: pkg.id, id: crypto.randomUUID() }
+      }
+      const { data, error } = await paymentApi.createCheckout(pkg.id, checkoutAttempt.current.id)
       if (error || !data?.checkoutUrl) throw new Error(error?.message || 'Failed to create checkout')
       window.location.assign(data.checkoutUrl)
     } catch (error) {
       console.error('Checkout error:', error)
-      toast.error(t('toast.paymentFailed'))
-      setLoading(false)
+      toast.error(error instanceof Error ? error.message : t('toast.paymentFailed'))
+      setLoadingPackageId(null)
     }
   }
 
-  if (!user) {
-    return null
+  if (authLoading || !user) {
+    return (
+      <div className="flex min-h-screen items-center justify-center px-4" role="status" aria-live="polite">
+        <div className="flex items-center gap-3 rounded-xl border border-purple-500/20 bg-gray-900/80 px-5 py-4 text-gray-300">
+          <Loader2 className="h-5 w-5 animate-spin text-purple-400" aria-hidden="true" />
+          <span>{language === 'zh' ? '正在恢复账户状态…' : 'Restoring your account…'}</span>
+        </div>
+      </div>
+    )
   }
 
   return (
@@ -108,10 +91,52 @@ export default function RechargePage() {
         </div>
 
         <p className="text-center text-gray-400 mb-8">
-          {t('recharge.subtitle')}
+          {language === 'zh'
+            ? '每次完整占卜消耗 10 积分，积分永久有效'
+            : 'Each full reading uses 10 credits. Credits never expire.'}
         </p>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        {reconciliation.state !== 'idle' && (
+          <div
+            className="mb-8 flex flex-col gap-3 rounded-xl border border-yellow-400/30 bg-yellow-400/10 p-4 text-sm text-yellow-100 sm:flex-row sm:items-center sm:justify-between"
+            role="status"
+            aria-atomic="true"
+          >
+            <div className="flex items-start gap-3">
+              {reconciliation.state === 'checking' || reconciliation.state === 'paid_syncing' ? (
+                <Loader2 className="mt-0.5 h-5 w-5 shrink-0 animate-spin" />
+              ) : (
+                <TriangleAlert className="mt-0.5 h-5 w-5 shrink-0" />
+              )}
+              <div>
+                <p className="font-medium">
+                  {reconciliation.state === 'checking'
+                    ? (language === 'zh' ? '正在确认支付结果' : 'Confirming payment')
+                    : reconciliation.state === 'paid_syncing'
+                      ? (language === 'zh' ? '付款成功，积分正在入账' : 'Payment received, adding credits')
+                    : reconciliation.state === 'failed'
+                      ? (language === 'zh' ? '这笔支付未完成' : 'This payment was not completed')
+                      : (language === 'zh' ? '支付确认时间较长' : 'Payment confirmation is taking longer')}
+                </p>
+                <p className="mt-1 text-yellow-100/70">
+                  {reconciliation.offline
+                    ? (language === 'zh' ? '当前网络不可用，联网后会自动继续确认。' : 'You are offline. Confirmation will resume automatically.')
+                    : reconciliation.state === 'delayed'
+                    ? (language === 'zh' ? '确认时间较长，无需重复付款；系统仍会自动更新。' : 'Confirmation is taking longer. Do not pay again; updates will continue automatically.')
+                    : (language === 'zh' ? '你可以继续浏览当前页面。' : 'You can continue using this page.')}
+                </p>
+              </div>
+            </div>
+            {reconciliation.paymentId && reconciliation.state === 'delayed' && (
+              <Button variant="secondary" className="min-h-11 shrink-0" onClick={reconciliation.retry}>
+                <RefreshCw className="mr-2 h-4 w-4" />
+                {language === 'zh' ? '再次检查' : 'Check again'}
+              </Button>
+            )}
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {RECHARGE_PACKAGES.map((pkg, index) => (
             <motion.div
               key={pkg.id}
@@ -120,7 +145,7 @@ export default function RechargePage() {
               transition={{ delay: index * 0.1 }}
             >
               <Card
-                className={`relative h-full transition-all hover:scale-105 ${
+                className={`relative h-full transition-all md:hover:scale-[1.02] ${
                   pkg.popular
                     ? 'bg-gradient-to-br from-yellow-50 to-orange-50 border-yellow-400/50 ring-2 ring-yellow-400/50'
                     : 'bg-gray-900/80 border-purple-500/20 hover:border-purple-500/40'
@@ -157,21 +182,19 @@ export default function RechargePage() {
                     </span>
                   </div>
 
-                  {pkg.bonus > 0 && (
-                    <div className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-green-100 text-green-700 text-sm font-medium mb-4">
-                      <Zap className="h-3 w-3" />
-                      +{pkg.bonus} {t('recharge.bonus')}
-                    </div>
-                  )}
+                  <p className={`text-sm ${pkg.popular ? 'text-gray-600' : 'text-gray-400'}`}>
+                    {language === 'zh' ? '每次约' : 'About'} ${(pkg.price / (pkg.credits / 10)).toFixed(2)}
+                  </p>
 
                   <Button
                     variant={pkg.popular ? 'accent' : 'secondary'}
                     className="w-full mt-4"
                     onClick={() => handleCheckout(pkg)}
-                    disabled={loading || confirmingPayment}
+                    disabled={loadingPackageId !== null || reconciliation.paymentId !== null}
+                    aria-busy={loadingPackageId === pkg.id}
                   >
-                    {loading ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
+                    {loadingPackageId === pkg.id ? (
+                      <><Loader2 className="mr-2 h-4 w-4 animate-spin" />{language === 'zh' ? '正在跳转支付' : 'Opening checkout'}</>
                     ) : (
                       <>
                         <CreditCard className="h-4 w-4 mr-2" />

@@ -36,3 +36,6 @@ server/supabase/.temp/
 # Tech digest plugin data
 tech-digest/
 skills-lock.json
+
+# agent
+.agents/

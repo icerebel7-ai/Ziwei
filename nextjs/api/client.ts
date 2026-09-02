@@ -25,11 +25,21 @@ export async function invokeFunction<T>(
     })
 
     if (error) {
-      const status = (error as any)?.context?.status as number | undefined
+      const context = (error as any)?.context as Response | undefined
+      const status = context?.status
       if (status === 401) {
         emitAuthError()
       }
-      return { data: null, error: { message: error.message, status } }
+      let message = error.message
+      if (context) {
+        try {
+          const payload = await context.clone().json()
+          if (typeof payload?.error === 'string') message = payload.error
+        } catch {
+          // Keep the SDK fallback when the function did not return JSON.
+        }
+      }
+      return { data: null, error: { message, status } }
     }
 
     return { data: data as T, error: null }

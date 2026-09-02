@@ -9,13 +9,20 @@ export interface CheckoutResponse {
 
 export interface PaymentStatusResponse {
   paymentId: string
-  status: 'pending' | 'completed' | 'failed' | 'cancelled'
+  packageId: string
+  status: 'pending' | 'processing' | 'completed' | 'failed' | 'cancelled'
+  fulfillmentStatus: 'pending' | 'fulfilled' | 'failed' | 'reconciliation_required'
+  creditsGranted: number
+  creditedAt: string | null
+  profileCredits: number
+  updatedAt: string
 }
 
-export async function createCheckout(packageId: string): Promise<ApiResponse<CheckoutResponse>> {
+export async function createCheckout(packageId: string, attemptId: string): Promise<ApiResponse<CheckoutResponse>> {
   return invokeFunction<CheckoutResponse>('payment-checkout', {
     action: 'createCheckout',
     packageId,
+    attemptId,
   })
 }
 

@@ -14,7 +14,7 @@ const content: Record<LegalPage, { zh: string; en: string; titleZh: string; titl
   terms: {
     titleZh: '服务条款',
     titleEn: 'Terms of Service',
-    lastUpdated: '2026-05-27',
+    lastUpdated: '2026-09-01',
     zh: `
 ## 1. 服务概述
 
@@ -417,22 +417,22 @@ WhatsFate 使用积分（Credits）系统提供 AI 生成的个性化内容服�
 ## 3. 冷静期（14 天退款权）
 
 根据欧盟消费者权利指令及相关消费者保护法规，您在购买后 14 天内享有退款权：
-- 购买后 14 天内，未使用的积分可申请全额退款
-- 一旦积分被消费，即视为您已同意放弃该部分积分的退款权
+- 购买后 14 天内，购买批次完全未使用时可申请整单全额退款
+- 一旦该购买批次中的任何积分被消费，普通退款不再适用
 - 超过 14 天且积分未使用的情况，不再适用冷静期退款
 
 ## 4. 退款资格
 
 **可申请退款：**
-- 购买后 14 天内，积分未被使用
+- 购买后 14 天内，该购买批次的积分完全未被使用
 - 因技术故障导致积分未到账但已扣款
 - 重复付款或错误扣款
 
 **不予退款：**
-- 积分已被消费（无论购买时间）
+- 该购买批次已有任何积分被消费（无论购买时间）
 - 超过 14 天冷静期且积分未使用
 - 违反服务条款导致账户被终止
-- 推荐奖励积分（通过邀请码获得的免费积分）
+- 注册体验、推荐奖励及其他免费积分
 
 ## 5. 退款流程
 
@@ -474,22 +474,22 @@ By purchasing credits, you expressly acknowledge and agree that:
 ## 3. Cooling-Off Period (14-Day Right of Withdrawal)
 
 In accordance with the EU Consumer Rights Directive and applicable consumer protection laws, you have a 14-day right of withdrawal:
-- Within 14 days of purchase, you may request a full refund for unused credits
-- Once credits are consumed, you acknowledge that the digital content has been delivered and you waive your right of withdrawal for those credits
+- Within 14 days of purchase, you may request a full refund only when the entire purchased credit lot remains unused
+- Once any credit from that purchase has been consumed, the ordinary refund policy no longer applies
 - After 14 days, unused credits are no longer eligible for cooling-off period refunds
 
 ## 4. Refund Eligibility
 
 **Eligible for refund:**
-- Credits remain unused within 14 days of purchase
+- The entire purchased credit lot remains unused within 14 days of purchase
 - Credits were not delivered due to a technical error, but payment was charged
 - Duplicate or erroneous charges
 
 **Not eligible for refund:**
-- Credits have been consumed (regardless of purchase date)
+- Any credit from that purchase has been consumed (regardless of purchase date)
 - The 14-day cooling-off period has expired and credits are unused
 - Account termination due to violation of Terms of Service
-- Referral bonus credits (free credits earned through invite codes)
+- Signup trial, referral bonus, and other free credits
 
 ## 5. How to Request a Refund
 

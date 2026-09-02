@@ -2,11 +2,27 @@
 
 ## 当前功能
 
-- `auth-001`：完善忘记密码流程。
+- `payment-002`：重构积分套餐、免费体验与退款账本。
 - 状态：进行中。
 
 ## 已验证状态
 
+- 2026-09-02：本地 `localhost:3000` 完成 Dodo Test Standard 真实支付验收。首次 Webhook 暴露 Adaptive Currency 边界：商品基准 `$9.99 USD` 实际以 `1,665 JPY` 支付，旧硬编码 USD 校验返回 400。新增 `20260902042017_support_adaptive_payment_currency.sql`，分别保留基准金额与实际 provider 金额/币种；回放原 `payment.succeeded` 后成功幂等入账 30 积分，页面自动结束确认。数据库与 Checkout/Webhook 已部署，Vercel 前端未部署，代码未提交。
+- 2026-09-01：针对“积分已到账但旧订单仍确认中、Toast 重复、回跳闪登录”完成支付流程 V2 多 Agent 审计与 P0 重构；设计记录在 `docs/payment-flow-v2.md`。已删除跨订单 superseded 推断，状态接口只返回指定订单及同一快照中的权威余额。
+- 2026-09-01：Checkout 增加 attempt UUID/数据库唯一约束/provider idempotency key；订单固化 Test/Live 环境。Webhook 同时验证两套环境 secret，late success 可安全覆盖先到的 failed/cancelled，积分批次仍幂等。
+- 2026-09-01：充值页确认逻辑抽离为可恢复协调 Hook；支持刷新/跨标签存储、单飞请求、退避、离线/focus/visibility 恢复、订单级一次性 Toast；`refreshProfile` 增加请求世代保护，旧响应不能覆盖新余额。Next.js 生产构建、TypeScript 与 `git diff --check` 通过。
+- 2026-09-01：支付 V2 Checkout/Webhook Deno check 通过，Webhook 签名测试 4/4 通过；Supabase linked dry-run 只识别 `20260901153148_payment_flow_v2.sql` 且确认未写远端。
+- 2026-09-01：用户提供 Dodo Test/Live 三档新商品 ID；Ultimate 最终定价调整为 $31.99，六个环境隔离 Product ID 已写入 Supabase Secrets。
+- 2026-09-01：`20260901_credit_ledger` 已应用到远端；6 个正余额账户迁移为 6 个 legacy 批次，对账差异 0。随后关闭旧 `increment_credits` 公共执行权限并将邀请奖励纳入批次账本，复核差异仍为 0。
+- 2026-09-01：支付环境切换为 `test_mode`；新版 `payment-checkout`、`divination-draw` 和 Vercel 前端已部署，www 充值页返回 200。生产构建和 TypeScript 通过。
+- 2026-09-01：完成 `payment-002` PRD 与技术方案；三档套餐、历史余额批次迁移、一次性注册体验、支付批次入账、服务端原子消费和管理员安全 RPC 已实现但未部署。
+- 2026-09-01：移除前端二次保存/扣分与未使用的客户端余额写 Hook；Next.js 类型检查、生产构建、`./init.sh` 和 `git diff --check` 通过。
+- 2026-09-01：Deno check 通过三支 Edge Function，webhook 验签测试 4/4 通过；Supabase linked dry-run 确认会识别新迁移且未写远端。本机无 Docker/Postgres，数据库 lint/并发测试仍待执行。
+- 2026-09-01：Dodo Live 真实支付验收通过；指定账号支付 CNY 4.00，签名 webhook 将订单 `d72f264f-e7d6-4188-81a6-f624e555b133` 原子完成，积分从 2110 增至 2111，并记录唯一 provider payment/webhook/checkout ID。
+- 2026-09-01：Live 验收后已删除临时前后端入口、授权测试和两个临时 Secrets，重新部署正式 Checkout/Webhook/前端；支付环境恢复 `live_mode`，线上充值页 200，未认证 Checkout 401。
+- 2026-09-01：Dodo Live API Key、Live webhook key、四个正式产品 ID 已配置；Live webhook 已注册到生产 endpoint。
+- 2026-09-01：新增临时 Live 验证商品；首次 USD 0.01 Checkout 被最低金额限制拒绝，未扣款且本地 pending 记录已标记 failed。根据 Live Checkout 实测最低额，临时商品最终调整为 CNY 4.00；正式套餐仍只接受 USD。临时白名单存在期间所有 Live Checkout 只允许 Supabase 用户 `84b8b0b9-e6a3-4fbe-9dcb-1c4193b9f009`。
+- 2026-09-01：临时 `payment-checkout` 和前端已部署；Deno/Webhook 测试合计 8/8、Next.js 生产构建、`git diff --check` 通过；线上充值页 200，未认证 Checkout 401。
 - 2026-08-29：修复线上密码重置回跳白名单；Supabase Auth `uri_allow_list` 已加入 `https://www.whatsfate.net/**`，Management API PATCH 返回 200 并回读确认。
 - 2026-08-29：定位本地 Knowledge 空数据为 Node 开发进程未加载系统 CA，Supabase 查询报 `UNABLE_TO_GET_ISSUER_CERT_LOCALLY` 后被旧代码吞成空数组；开发启动改用 Node system CA，Knowledge 查询错误不再伪装为空数据。
 - 2026-08-28：忘记密码代码闭环完成；登录页可申请重置邮件，新增 `/auth/reset-password` 处理有效/无效恢复会话、新密码校验和更新。
@@ -29,8 +45,12 @@
 
 ## 当前约束
 
+- 支付 V2 代码与 migration 尚未部署或提交。部署门禁：在临时/远端数据库应用 `20260901153148_payment_flow_v2.sql` 后完成 Webhook 乱序/重复事务测试及 Test Mode 真实支付；当前机器无本地 Supabase/Postgres，数据库事务测试尚未执行。
+- `payment-002` 已部署到 Test Mode；等待三档 Checkout 支付验证，以及生成一笔真实 Test refund webhook fixture。
+- 退款自动冲正尚未实现：需要 Dodo Test 的真实 refund webhook payload fixture 后再固定字段和状态机，不能凭猜测部署财务逻辑。
+- 新退款条款已按 PRD 更新，但正式上线前仍需人工法律复核。
 - `auth-001` 尚需真实邮箱完成邮件接收、恢复链接、改密及新密码登录的人工验收；当前会话无可连接图形浏览器。
-- `payment-001` 的 Test Mode 已完成，Live Mode 申请、密钥和真实支付/退款均依赖外部条件，状态记录为 blocked。
+- `payment-001` 的 Test 与 Live 真实支付均已完成，正式四档商品和生产配置已启用。
 - 保留现有 Supabase 积分账本、四档套餐和历史 Paddle 交易。
 - 新支付使用 Dodo Payments Hosted Checkout，由签名验证后的 webhook 发放积分。
 - 不修改工作区中与支付迁移无关的用户改动。
@@ -50,8 +70,7 @@
 
 ## 尚待外部验收
 
-- TODO（2026-08-29）：申请/启用 Dodo Live Mode。
-- 创建并核对四个 Live 一次性产品，配置 `DODO_PAYMENTS_API_KEY_PROD`、`DODO_PAYMENTS_WEBHOOK_KEY_PROD` 与四个 `DODO_PRODUCT_ID_*_PROD`。
-- 将 Live webhook 注册到现有 endpoint，先做小额真实支付、到账、重复 webhook 与退款验证，再由管理员切换到 `live_mode`。
+- 完成退款流程验证；当前 `refund.succeeded` 只确认事件，不会自动冲正积分。
+- 在 Dodo Dashboard 归档临时商品 `pdt_0Nmb33Tux3u9tBMs4r6SC`。
 - 使用管理员账号对线上支付设置入口进行权限与视觉验收。
 - 通过人工法律审核确认支付、隐私和退款文案。

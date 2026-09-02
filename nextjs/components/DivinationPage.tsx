@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useForm } from 'react-hook-form'
 import { useAuth } from '@/contexts/AuthContext'
-import { useCredits } from '@/hooks/useCredits'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -29,7 +28,6 @@ interface DivinationResult {
 export default function DivinationPage() {
   const router = useRouter()
   const { user, profile, refreshProfile } = useAuth()
-  const { deductCredits } = useCredits()
   const { language, t } = useLanguage()
 
   const [state, setState] = useState<DivinationState>('input')
@@ -78,14 +76,6 @@ export default function DivinationPage() {
 
       if (error || !data) throw new Error(error?.message || 'Divination failed')
 
-      await divinationApi.saveDivination({
-        user_id: user.id,
-        question,
-        cards: drawnCards.map((d) => `${d.card.id}:${d.isReversed ? 'reversed' : 'upright'}`),
-        interpretation: data.interpretation,
-      })
-
-      await deductCredits(CREDITS_PER_DIVINATION)
       await refreshProfile()
 
       setResult({

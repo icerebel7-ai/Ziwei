@@ -1,5 +1,15 @@
 # 会话交接
 
+## 2026-09-01 Dodo Live 小额验收
+
+- Dodo 审核已通过，Live API Key、webhook key、四个正式产品 ID 和 Live webhook 均已配置。
+- 正式产品 ID：BASIC `pdt_0NmarR2BGFdROKx0XqYjR`、STANDARD `pdt_0NmarVSTesKE78qis6eGM`、PREMIUM `pdt_0Nmara0qCn8cdW51ssPPX`、ULTIMATE `pdt_0NmareGPnoekNNfzyk2An`。
+- 临时 Live 商品：`pdt_0Nmb33Tux3u9tBMs4r6SC`。首次 USD 0.01 Checkout 被最低金额限制拒绝且未扣款；本地订单 `fc8edfe1-cb57-48f6-a7fa-391d91adfdbe` 已标记 failed。根据 Live Checkout 实测限制，商品与代码最终改为 CNY 4.00。临时白名单存在期间所有 Live Checkout 只允许用户 UUID `84b8b0b9-e6a3-4fbe-9dcb-1c4193b9f009`。
+- Live 真实支付已成功：订单 `d72f264f-e7d6-4188-81a6-f624e555b133`，CNY 4.00，provider payment `pay_0NmdBv0JSd2jad3ZNOnMg`，webhook `msg_3Ii5A1zgAoQFf9GbpXn7JEtpp7J`，积分 2110 → 2111。
+- 两次 USD 0.50 与更早 USD 0.01 的未完成本地记录均已标记 failed，当前 live_test 记录为 1 completed、0 pending、4 failed。
+- 临时前后端入口、`dodo-live-test.ts` 及测试、`DODO_PRODUCT_ID_LIVE_TEST_PROD` 和 `DODO_LIVE_TEST_USER_ID` 已删除；正式 Checkout/Webhook/前端重新部署。
+- 当前线上为 `live_mode`；充值页 200，未认证 checkout 401。下一步在 Dodo Dashboard 归档临时商品；如做退款验收，注意 `refund.succeeded` 当前不会自动冲正积分。
+
 ## 当前已验证
 
 - 现在明确可用的部分：Dodo Hosted Checkout 创建逻辑、认证用户绑定、回跳状态轮询、Standard Webhooks 验签、原子且幂等的积分到账数据库 RPC。

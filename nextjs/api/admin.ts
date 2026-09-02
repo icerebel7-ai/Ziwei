@@ -70,15 +70,17 @@ export async function getUsers(options: {
 }
 
 export async function updateUserCredits(userId: string, credits: number): Promise<ApiResponse<null>> {
-  return queryTable(() =>
-    supabase.from('profiles').update({ credits }).eq('id', userId),
-  )
+  return queryTable(async () => {
+    const result = await supabase.rpc('admin_set_user_credits', { p_user_id: userId, p_credits: credits })
+    return { ...result, data: null }
+  })
 }
 
 export async function toggleUserRole(userId: string, role: 'user' | 'admin'): Promise<ApiResponse<null>> {
-  return queryTable(() =>
-    supabase.from('profiles').update({ role }).eq('id', userId),
-  )
+  return queryTable(async () => {
+    const result = await supabase.rpc('admin_update_user_role', { p_user_id: userId, p_role: role })
+    return { ...result, data: null }
+  })
 }
 
 // ---- Cases (Examples) ----

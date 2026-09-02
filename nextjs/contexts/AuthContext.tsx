@@ -79,6 +79,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const { t } = useLanguage()
   // Ref tracks current profile value inside async callbacks without stale closures
   const profileRef = useRef<AppProfile | null>(null)
+  const profileRequestRef = useRef(0)
 
   // Keep ref in sync with state
   useEffect(() => { profileRef.current = profile }, [profile])
@@ -174,8 +175,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refreshProfile = async () => {
     if (!user) return
 
+    const requestId = ++profileRequestRef.current
     const newProfile = await fetchProfile(user.id)
-    if (newProfile) {
+    if (newProfile && requestId === profileRequestRef.current && user.id === newProfile.id) {
       setProfile(newProfile)
       profileRef.current = newProfile
       writeCachedProfile(user.id, newProfile)
@@ -191,6 +193,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const currentFetchId = ++profileFetchId
       let userProfile = await fetchProfile(user.id)
       if (!userProfile) userProfile = await createProfile(user)
+      if (user.email_confirmed_at && userProfile) {
+        const { error: trialError } = await supabase.rpc('claim_signup_trial')
+        if (!trialError) userProfile = await fetchProfile(user.id)
+      }
       if (currentFetchId === profileFetchId) {
         setProfile(userProfile)
         profileRef.current = userProfile

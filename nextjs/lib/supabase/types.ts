@@ -385,6 +385,22 @@ export type Database = {
         }
         Returns: boolean
       }
+      claim_signup_trial: {
+        Args: Record<string, never>
+        Returns: number
+      }
+      consume_credits: {
+        Args: { p_user_id: string; p_amount: number; p_reference_id: string }
+        Returns: number
+      }
+      admin_update_user_role: {
+        Args: { p_user_id: string; p_role: string }
+        Returns: undefined
+      }
+      admin_set_user_credits: {
+        Args: { p_user_id: string; p_credits: number }
+        Returns: undefined
+      }
     }
     Enums: Record<string, never>
     CompositeTypes: Record<string, never>
