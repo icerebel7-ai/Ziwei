@@ -18,8 +18,8 @@ export interface DrawnCard {
 export interface StarInput {
   main_stars: string
   main_stars_position: string
-  ssupport_stars: string
-  support_stars_positi: string
+  support_stars: string
+  support_stars_position: string
   life_stage: string
   stage_star_position: string
 }
@@ -147,8 +147,8 @@ export const buildStarInput = (drawn: DrawnCard[]): StarInput => {
   return {
     main_stars: drawn[0].card.nameZh,
     main_stars_position: pos(drawn[0]),
-    ssupport_stars: drawn[1].card.nameZh,
-    support_stars_positi: pos(drawn[1]),
+    support_stars: drawn[1].card.nameZh,
+    support_stars_position: pos(drawn[1]),
     life_stage: drawn[2].card.nameZh,
     stage_star_position: pos(drawn[2]),
   }

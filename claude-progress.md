@@ -7,6 +7,7 @@
 
 ## 已验证状态
 
+- 2026-09-02：定位占卜解读失败为前端与 `divination-draw` 请求契约不一致；前端已统一发送 `question + starInput`，并将 `ssupport_stars` / `support_stars_positi` 修正为 `support_stars` / `support_stars_position`。Next.js 生产构建、TypeScript、Deno check 与 `git diff --check` 通过；尚未部署或进行真实占卜验收。
 - 2026-09-02：本地 `localhost:3000` 完成 Dodo Test Standard 真实支付验收。首次 Webhook 暴露 Adaptive Currency 边界：商品基准 `$9.99 USD` 实际以 `1,665 JPY` 支付，旧硬编码 USD 校验返回 400。新增 `20260902042017_support_adaptive_payment_currency.sql`，分别保留基准金额与实际 provider 金额/币种；回放原 `payment.succeeded` 后成功幂等入账 30 积分，页面自动结束确认。数据库与 Checkout/Webhook 已部署，Vercel 前端未部署，代码未提交。
 - 2026-09-01：针对“积分已到账但旧订单仍确认中、Toast 重复、回跳闪登录”完成支付流程 V2 多 Agent 审计与 P0 重构；设计记录在 `docs/payment-flow-v2.md`。已删除跨订单 superseded 推断，状态接口只返回指定订单及同一快照中的权威余额。
 - 2026-09-01：Checkout 增加 attempt UUID/数据库唯一约束/provider idempotency key；订单固化 Test/Live 环境。Webhook 同时验证两套环境 secret，late success 可安全覆盖先到的 failed/cancelled，积分批次仍幂等。

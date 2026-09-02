@@ -22,8 +22,8 @@ export async function drawDivination(
   starInput: StarInput,
 ): Promise<ApiResponse<DivinationResult>> {
   return invokeFunction<DivinationResult>('divination-draw', {
-    user_question: question,
-    star: starInput,
+    question,
+    starInput,
   })
 }
 

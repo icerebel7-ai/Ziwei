@@ -94,6 +94,24 @@
       "notes": "代码闭环与自动验证已完成。首次人工测试发现直接回跳新页面会在 Supabase 未配置该路径白名单时退回默认首页；现已改为复用既有 /auth/callback，再转入 /auth/reset-password。需重新发送邮件完成改密和新密码登录验收后标记 passing。"
     },
     {
+      "id": "divination-001",
+      "priority": 0,
+      "area": "divination",
+      "title": "修复占卜解读请求协议",
+      "user_visible_behavior": "用户抽卡完成后，三张卡牌和问题能够正确提交给 divination-draw 并生成解读。",
+      "status": "in_progress",
+      "verification": [
+        "前端发送 question 和 starInput。",
+        "主星、辅星、正逆位和十二长生字段与 Edge Function 契约一致。",
+        "Next.js 生产构建和 Deno check 通过。",
+        "使用真实登录账号完成一次占卜并确认只扣除 10 积分。"
+      ],
+      "evidence": [
+        "2026-09-02：修复顶层请求字段和两个辅星拼写错误；Next.js 生产构建、TypeScript、Deno check 与 git diff --check 通过。"
+      ],
+      "notes": "代码已修复但尚未部署；需要真实调用验证 DeepSeek、保存记录和原子扣积分链路。"
+    },
+    {
       "id": "chat-001",
       "priority": 3,
       "area": "chat",
