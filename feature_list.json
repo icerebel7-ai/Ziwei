@@ -107,7 +107,7 @@
         "使用真实登录账号完成一次占卜并确认只扣除 10 积分。"
       ],
       "evidence": [
-        "2026-09-02：修复顶层请求字段和两个辅星拼写错误；Next.js 生产构建、TypeScript、Deno check 与 git diff --check 通过。"
+        "2026-09-02：修复顶层请求字段和两个辅星拼写错误；新增共享 InterpretationMarkdown，新结果页、独立占卜记录和个人中心详情统一支持 Markdown。Next.js 生产构建、TypeScript、Deno check 与 git diff --check 通过。"
       ],
       "notes": "代码已修复但尚未部署；需要真实调用验证 DeepSeek、保存记录和原子扣积分链路。"
     },

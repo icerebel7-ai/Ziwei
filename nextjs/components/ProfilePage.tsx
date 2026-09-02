@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import ShareModal from '@/components/ShareModal'
+import InterpretationMarkdown from '@/components/InterpretationMarkdown'
 import { useReferral } from '@/hooks/useReferral'
 import { User, CreditCard, History, Settings, LogOut, Globe, Mail, Sparkles, Eye, Loader2, Gift, Copy, Check } from 'lucide-react'
 import { formatDate, formatDateTime } from '@/lib/utils'
@@ -551,9 +552,7 @@ export default function ProfilePage() {
                     {language === 'zh' ? 'AI解读' : 'AI Interpretation'}
                   </h3>
                   <div className="p-4 rounded-xl bg-[#0A1628] border border-[#D4AF37]/10">
-                    <p className="text-gray-200 whitespace-pre-wrap leading-relaxed">
-                      {selectedRecord.interpretation}
-                    </p>
+                    <InterpretationMarkdown content={selectedRecord.interpretation} />
                   </div>
                 </div>
               </div>

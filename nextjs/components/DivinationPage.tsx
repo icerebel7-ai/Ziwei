@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import CardDeck from '@/components/CardDeck'
 import ShareModal from '@/components/ShareModal'
+import InterpretationMarkdown from '@/components/InterpretationMarkdown'
 import { drawCards, buildStarInput, type DrawnCard } from '@/lib/cards-data'
 import { divinationApi } from '@/api'
 import { toast } from 'sonner'
@@ -318,9 +319,7 @@ export default function DivinationPage() {
                         </h3>
                       </div>
                       <div className="px-6 py-5">
-                        <p className="text-gray-200 whitespace-pre-wrap leading-relaxed text-base font-display">
-                          {result.interpretation}
-                        </p>
+                        <InterpretationMarkdown content={result.interpretation} />
                       </div>
                     </div>
 

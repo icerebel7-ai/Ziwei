@@ -6,6 +6,7 @@ import { motion } from 'framer-motion'
 import { useAuth } from '@/contexts/AuthContext'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { Button } from '@/components/ui/button'
+import InterpretationMarkdown from '@/components/InterpretationMarkdown'
 import { Card, CardContent } from '@/components/ui/card'
 import { getCardById, type Card as CardType } from '@/lib/cards-data'
 import { divinationApi } from '@/api'
@@ -244,10 +245,8 @@ export default function DivinationHistory() {
                   <h3 className="text-sm text-gray-400 mb-2">
                     {language === 'zh' ? 'AI解读' : 'AI Interpretation'}
                   </h3>
-                  <div className="p-4 rounded-lg bg-gradient-to-br from-yellow-50 to-orange-50">
-                    <p className="text-gray-800 whitespace-pre-wrap leading-relaxed">
-                      {selectedRecord.interpretation}
-                    </p>
+                  <div className="rounded-xl border border-[#D4AF37]/10 bg-[#0A1628] p-4">
+                    <InterpretationMarkdown content={selectedRecord.interpretation} />
                   </div>
                 </div>
               </div>
