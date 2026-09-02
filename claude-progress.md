@@ -7,6 +7,7 @@
 
 ## 已验证状态
 
+- 2026-09-02：完成占卜卡牌一致性多 Agent 修复：抽牌改为单一快照并增加同步单飞门禁，翻牌定时器支持卸载清理；`starInput` 同时携带稳定 ID、中文名称和正逆位。`divination-draw` 兼容旧 `{stars}` 与新版细分 Prompt 变量，校验 ID/名称/层级并将新记录持久化为 `id:upright|reversed`；历史页和个人中心兼容新旧记录格式。Prompt/卡牌契约测试 11/11、Deno check、TypeScript、生产构建与 `git diff --check` 通过。Edge Function v30 和 Vercel Production 已部署，`/divination`、`/history`、`/profile` 均返回 200；用户已完成真实占卜，确认抽牌、解读和历史记录一致。
 - 2026-09-02：定位占卜解读失败为前端与 `divination-draw` 请求契约不一致；前端已统一发送 `question + starInput`，并将 `ssupport_stars` / `support_stars_positi` 修正为 `support_stars` / `support_stars_position`。Next.js 生产构建、TypeScript、Deno check 与 `git diff --check` 通过；尚未部署或进行真实占卜验收。
 - 2026-09-02：占卜结果改用现有 `react-markdown + remark-gfm` 渲染，适配标题、强调、段落、列表、分隔线、引用与行内代码，并补充中文长文层级、行距和暗色对比；生产构建与 `git diff --check` 通过，等待本地视觉验收。
 - 2026-09-02：新增共享 `InterpretationMarkdown`，新占卜结果、独立占卜记录和个人中心占卜详情统一使用相同 Markdown 结构与暗色排版；Next.js 生产构建和 `git diff --check` 通过。

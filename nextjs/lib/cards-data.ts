@@ -16,10 +16,13 @@ export interface DrawnCard {
 }
 
 export interface StarInput {
+  main_star_id: string
   main_stars: string
   main_stars_position: string
+  support_star_id: string
   support_stars: string
   support_stars_position: string
+  life_stage_id: string
   life_stage: string
   stage_star_position: string
 }
@@ -124,6 +127,24 @@ export const getCardById = (id: string): Card | undefined => {
   return cards.find(card => card.id === id)
 }
 
+export const parseStoredDrawnCard = (raw: string): DrawnCard | undefined => {
+  const separatorIndex = Math.max(raw.lastIndexOf(':'), raw.lastIndexOf('：'))
+  const cardReference = (separatorIndex >= 0 ? raw.slice(0, separatorIndex) : raw).trim()
+  const storedPosition = (separatorIndex >= 0 ? raw.slice(separatorIndex + 1) : '').trim().toLowerCase()
+  const card = cards.find(candidate =>
+    candidate.id === cardReference ||
+    candidate.nameZh === cardReference ||
+    candidate.nameEn.toLowerCase() === cardReference.toLowerCase()
+  )
+
+  if (!card) return undefined
+
+  return {
+    card,
+    isReversed: storedPosition === 'reversed' || storedPosition === '逆位',
+  }
+}
+
 export const getCardsByLayer = (layer: CardLayer): Card[] => {
   return cards.filter(card => card.layer === layer)
 }
@@ -145,10 +166,13 @@ export const drawCards = (): DrawnCard[] => {
 export const buildStarInput = (drawn: DrawnCard[]): StarInput => {
   const pos = (d: DrawnCard) => d.isReversed ? '逆位' : '正位'
   return {
+    main_star_id: drawn[0].card.id,
     main_stars: drawn[0].card.nameZh,
     main_stars_position: pos(drawn[0]),
+    support_star_id: drawn[1].card.id,
     support_stars: drawn[1].card.nameZh,
     support_stars_position: pos(drawn[1]),
+    life_stage_id: drawn[2].card.id,
     life_stage: drawn[2].card.nameZh,
     stage_star_position: pos(drawn[2]),
   }

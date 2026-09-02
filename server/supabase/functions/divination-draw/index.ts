@@ -3,15 +3,7 @@ import { handleCORS } from '../_shared/cors.ts'
 import { createServiceClient } from '../_shared/client.ts'
 import { getAuthenticatedUser } from '../_shared/auth.ts'
 import { jsonOk, jsonError } from '../_shared/response.ts'
-
-interface StarInput {
-  main_stars: string
-  main_stars_position: string
-  support_stars: string
-  support_stars_position: string
-  life_stage: string
-  stage_star_position: string
-}
+import { buildPersistedCards, parseDivinationInput, renderPrompt } from './prompt.ts'
 
 serve(async (req) => {
   const corsResponse = handleCORS(req)
@@ -23,13 +15,15 @@ serve(async (req) => {
     const { user, errorResponse } = await getAuthenticatedUser(req, supabase)
     if (errorResponse) return errorResponse
 
-    const { question, starInput } = await req.json()
-
-    if (!question || !starInput) {
-      return jsonError('Invalid request: question and starInput required', 400)
+    let question: string
+    let starInput
+    try {
+      ({ question, starInput } = parseDivinationInput(await req.json()))
+    } catch (error) {
+      return jsonError((error as Error).message, 400)
     }
 
-    const { main_stars, main_stars_position, support_stars, support_stars_position, life_stage, stage_star_position } = starInput as StarInput
+    const { main_stars, main_stars_position, support_stars, support_stars_position, life_stage, stage_star_position } = starInput
 
     const { data: profile, error: profileError } = await supabase
       .from('profiles')
@@ -49,7 +43,9 @@ serve(async (req) => {
     const { data: promptData } = await supabase
       .from('prompts')
       .select('content')
+      .eq('name', 'divination')
       .eq('is_active', true)
+      .order('version', { ascending: false })
       .limit(1)
       .single()
 
@@ -82,15 +78,14 @@ serve(async (req) => {
 
 请用温暖、专业的语气回答，语言简洁但富有洞察力。如主星为"空宫"则代表核心能量缺位，解读重心移至辅星与长生。`
 
-    const systemPrompt = promptData?.content || defaultPrompt
-    const userPrompt = systemPrompt
-      .replace('{main_stars}', main_stars)
-      .replace('{main_stars_position}', main_stars_position)
-      .replace('{support_stars}', support_stars)
-      .replace('{support_stars_position}', support_stars_position)
-      .replace('{life_stage}', life_stage)
-      .replace('{stage_star_position}', stage_star_position)
-      .replace('{question}', question)
+    let userPrompt: string
+    try {
+      userPrompt = renderPrompt(promptData?.content || defaultPrompt, question, starInput)
+    } catch (error) {
+      console.error('Invalid active prompt, using the built-in prompt:', error)
+      userPrompt = renderPrompt(defaultPrompt, question, starInput)
+    }
+    const persistedCards = buildPersistedCards(starInput)
 
     const { data: configs } = await supabase.from('ai_configs').select('*')
     const configMap: Record<string, string> = {}
@@ -119,7 +114,7 @@ serve(async (req) => {
         .insert({
           user_id: user!.id,
           question,
-          cards: [`${main_stars}:${main_stars_position}`, `${support_stars}:${support_stars_position}`, `${life_stage}:${stage_star_position}`],
+          cards: persistedCards,
           interpretation,
         })
         .select()
@@ -161,7 +156,7 @@ serve(async (req) => {
       .insert({
         user_id: user!.id,
         question,
-        cards: [`${main_stars}:${main_stars_position}`, `${support_stars}:${support_stars_position}`, `${life_stage}:${stage_star_position}`],
+        cards: persistedCards,
         interpretation,
       })
       .select()

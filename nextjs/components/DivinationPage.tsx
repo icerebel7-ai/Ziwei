@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useForm } from 'react-hook-form'
@@ -36,6 +36,7 @@ export default function DivinationPage() {
   const [result, setResult] = useState<DivinationResult | null>(null)
   const [question, setQuestion] = useState('')
   const [shareModalOpen, setShareModalOpen] = useState(false)
+  const drawFlowStartedRef = useRef(false)
 
   const { register, handleSubmit, formState: { errors }, watch } = useForm<{ question: string }>()
   const questionValue = watch('question', '')
@@ -55,13 +56,16 @@ export default function DivinationPage() {
       return
     }
 
+    if (drawFlowStartedRef.current) return
+    drawFlowStartedRef.current = true
+
     setQuestion(data.question)
+    const cards = drawCards()
+    setDrawnCards(cards)
     setState('drawing')
 
     await new Promise((resolve) => setTimeout(resolve, 2500))
 
-    const cards = drawCards()
-    setDrawnCards(cards)
     setState('revealing')
   }
 
@@ -91,6 +95,8 @@ export default function DivinationPage() {
     } catch (error) {
       console.error('Divination error:', error)
       toast.error(t('toast.divinationFailed'))
+      drawFlowStartedRef.current = false
+      setDrawnCards([])
       setState('input')
     }
   }
@@ -100,6 +106,7 @@ export default function DivinationPage() {
     setDrawnCards([])
     setResult(null)
     setQuestion('')
+    drawFlowStartedRef.current = false
   }
 
   if (!user) {
@@ -234,7 +241,7 @@ export default function DivinationPage() {
               <motion.div layout>
                 {state !== 'result' ? (
                   <CardDeck
-                    drawnCards={drawnCards.length > 0 ? drawnCards : drawCards()}
+                    drawnCards={drawnCards}
                     isDrawing={state === 'drawing'}
                     onDrawComplete={handleDrawComplete}
                   />

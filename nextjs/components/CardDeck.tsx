@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useLanguage } from '@/contexts/LanguageContext'
 import type { DrawnCard } from '@/lib/cards-data'
@@ -35,15 +35,29 @@ export default function CardDeck({ drawnCards, isDrawing, onDrawComplete }: Card
   const { language } = useLanguage()
   const [showCards, setShowCards] = useState(false)
   const [flippedCards, setFlippedCards] = useState<boolean[]>([false, false, false])
-  const [allRevealed, setAllRevealed] = useState(false)
+  const completionTriggeredRef = useRef(false)
+  const revealAllStartedRef = useRef(false)
+  const revealTimersRef = useRef<ReturnType<typeof setTimeout>[]>([])
+  const onDrawCompleteRef = useRef(onDrawComplete)
+
+  useEffect(() => {
+    onDrawCompleteRef.current = onDrawComplete
+  }, [onDrawComplete])
 
   useEffect(() => {
     if (isDrawing) {
+      revealTimersRef.current.forEach(clearTimeout)
+      revealTimersRef.current = []
       setShowCards(false)
       setFlippedCards([false, false, false])
-      setAllRevealed(false)
+      completionTriggeredRef.current = false
+      revealAllStartedRef.current = false
     }
   }, [isDrawing])
+
+  useEffect(() => () => {
+    revealTimersRef.current.forEach(clearTimeout)
+  }, [])
 
   useEffect(() => {
     if (drawnCards.length === 3 && !isDrawing) {
@@ -55,9 +69,10 @@ export default function CardDeck({ drawnCards, isDrawing, onDrawComplete }: Card
   }, [drawnCards, isDrawing])
 
   useEffect(() => {
-    if (flippedCards.every((f) => f) && !allRevealed) {
-      setAllRevealed(true)
-      setTimeout(onDrawComplete, 600)
+    if (flippedCards.every((f) => f) && !completionTriggeredRef.current) {
+      completionTriggeredRef.current = true
+      const timer = setTimeout(() => onDrawCompleteRef.current(), 600)
+      return () => clearTimeout(timer)
     }
   }, [flippedCards])
 
@@ -70,9 +85,13 @@ export default function CardDeck({ drawnCards, isDrawing, onDrawComplete }: Card
   }
 
   const handleRevealAll = () => {
+    if (revealAllStartedRef.current) return
+    revealAllStartedRef.current = true
     setFlippedCards([true, false, false])
-    setTimeout(() => setFlippedCards([true, true, false]), 300)
-    setTimeout(() => setFlippedCards([true, true, true]), 600)
+    revealTimersRef.current = [
+      setTimeout(() => setFlippedCards([true, true, false]), 300),
+      setTimeout(() => setFlippedCards([true, true, true]), 600),
+    ]
   }
 
   if (!showCards || drawnCards.length !== 3) {

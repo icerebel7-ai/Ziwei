@@ -14,7 +14,7 @@ import { useReferral } from '@/hooks/useReferral'
 import { User, CreditCard, History, Settings, LogOut, Globe, Mail, Sparkles, Eye, Loader2, Gift, Copy, Check } from 'lucide-react'
 import { formatDate, formatDateTime } from '@/lib/utils'
 import { divinationApi } from '@/api'
-import { getCardById, type Card as CardType } from '@/lib/cards-data'
+import { parseStoredDrawnCard } from '@/lib/cards-data'
 import { toast } from 'sonner'
 
 interface DivinationRecord {
@@ -262,11 +262,8 @@ export default function ProfilePage() {
                   <div className="space-y-3">
                     {records.map((record) => {
                       const cards = record.cards
-                        .map((raw) => {
-                          const id = raw.includes(':') ? raw.split(':')[0] : raw
-                          return getCardById(id)
-                        })
-                        .filter(Boolean) as CardType[]
+                        .map(parseStoredDrawnCard)
+                        .filter((drawnCard) => drawnCard !== undefined)
 
                       return (
                         <div
@@ -283,7 +280,7 @@ export default function ProfilePage() {
                                 {record.question}
                               </p>
                               <div className="flex items-center gap-2 mt-2">
-                                {cards.slice(0, 3).map((card) => (
+                                {cards.slice(0, 3).map(({ card }) => (
                                   <span
                                     key={card.id}
                                     className="px-2 py-0.5 text-xs rounded-full bg-white/5 text-gray-300"
@@ -507,15 +504,13 @@ export default function ProfilePage() {
                     {language === 'zh' ? '抽取的卡牌' : 'Drawn Cards'}
                   </h3>
                   <div className="grid grid-cols-3 gap-3">
-                    {selectedRecord.cards.map((raw) => {
-                      const parts = raw.includes(':') ? raw.split(':') : [raw, 'upright']
-                      const cardId = parts[0]
-                      const position = parts[1]
-                      const card = getCardById(cardId)
-                      if (!card) return null
+                    {selectedRecord.cards.map((raw, index) => {
+                      const drawnCard = parseStoredDrawnCard(raw)
+                      if (!drawnCard) return null
+                      const { card, isReversed } = drawnCard
                       return (
                         <div
-                          key={raw}
+                          key={`${raw}-${index}`}
                           className="relative rounded-xl overflow-hidden border border-yellow-400/20 shadow-lg"
                         >
                           <div className="relative aspect-[9/16] overflow-hidden">
@@ -532,11 +527,11 @@ export default function ProfilePage() {
                                 {language === 'zh' ? card.nameZh : card.nameEn}
                               </p>
                               <span className={`mt-1 px-2 py-0.5 text-[10px] font-medium rounded-full ${
-                                position === 'reversed'
+                                isReversed
                                   ? 'bg-red-500/20 text-red-300 border border-red-500/30'
                                   : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
                               }`}>
-                                {position === 'reversed'
+                                {isReversed
                                   ? (language === 'zh' ? '逆位' : 'Reversed')
                                   : (language === 'zh' ? '正位' : 'Upright')}
                               </span>
