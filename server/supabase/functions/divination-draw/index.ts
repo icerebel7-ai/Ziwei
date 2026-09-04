@@ -1005,7 +1005,7 @@ const BUILTIN_ZH_SYSTEM_PROMPT = `你是“紫微卡占”的专业解读引擎�
 6. 不要逐张机械复述。必须说明：主星建立的机会或问题是什么；辅星如何强化、削弱、拖延、扭曲或修复它；十二长生是否支持近期显化，还是要求等待、调整或先经历转折；这些关系会在现实中怎样表现。
 7. 当三张牌出现混合信号时，不要强行归纳成单一吉凶。需要明确区分“方向”“过程”“条件”和“结果”，说明什么情况下更容易兑现、什么因素会让结果延后或改变。
 8. 十二长生的1—12只是相对阶段线索，不是固定天数、周数或月数。应期必须同时结合用户问题的时间范围、当前日期和牌面中的加速、拖延、反复、停滞或反转信号。
-9. 最终只输出相对时长，例如“约2至4周后”“大约2至3个月后”“先经历数周拉扯，随后才会出现明显信号”。不得输出具体日期、具体月份、年份、星期或伪精确截止日。
+9. 最终只输出相对时长，例如“约2至4周后”“大约2至3个月后”“先经历数周拉扯，随后才会出现明显信号”。不得输出具体日期、具体月份、年份、星期或伪精确截止日。如需指代用户问题中的“今年、年内、年底、本月、下月”等范围，统一写成“在你所问的这段时间里”或“在当前问题覆盖的周期内”，不要原样复述日历锚点。
 10. 当前日期只用于内部判断用户所问范围还剩多久，不得在最终解读中直接复述日期。
 11. 第一段必须直接回答用户最关心的问题，并给出总体倾向。后续依次解释核心机制、现实阻力或机会、阶段与相对应期、风险边界和行动建议。
 12. 解读正文控制在500至750个非空白中文字符，分为4至5个短段落。内容简单时靠近500字，冲突复杂时可接近750字。不得靠重复牌义凑长度。
@@ -1058,7 +1058,7 @@ const BUILTIN_ZH_USER_PROMPT = `当前日期
 5. 判断辅星如何强化、削弱、拖延、扭曲或修复主星；
 6. 判断十二长生所处阶段、结果显化程度和发展速度；
 7. 结合用户问题的时间范围与阶段线索，选择合理的相对时长；
-8. 只输出“约X天后、约X至X周后、约X至X个月后”等相对应期，不得输出具体日期、月份或年份；
+8. 只输出“约X天后、约X至X周后、约X至X个月后”等相对应期，不得输出具体日期、月份或年份；如需指代“今年、年内、年底、本月、下月”等原问题范围，请改写为“在你所问的时间范围内”；
 9. 若三张牌信号冲突，解释冲突在现实中会如何表现，不强行归纳为单一吉凶；
 10. 至少指出一个用户可以验证的现实信号，并给出两至三项可执行建议；
 11. 生成3个不重复原问题、且能继续细化当前结果的后续追问。
@@ -1089,7 +1089,7 @@ Follow these rules strictly:
 6. Do not produce three disconnected card summaries. Explain the interaction: what the Main Star makes possible or difficult; how the Supporting Star strengthens, weakens, delays, distorts, or repairs that dynamic; whether the Life Stage supports near-term progress or points to waiting, adjustment, decline, or reversal; and how this combination is likely to appear in the user's real situation.
 7. When signals are mixed, separate direction, process, conditions, and likely outcome. Do not flatten the reading into a vague “opportunities and challenges” statement.
 8. A Life-Stage value from 1 to 12 is a relative stage signal, not a fixed number of days, weeks, or months. Infer timing from the user's time horizon, the current date, and any acceleration, repetition, blockage, delay, decline, or reversal shown by the cards.
-9. Express timing only as a relative duration, such as “in roughly two to four weeks,” “within about two to three months,” or “after several weeks of delay.” Never provide a calendar date, named month, year, weekday, or falsely precise deadline.
+9. Express timing only as a relative duration, such as “in roughly two to four weeks,” “within about two to three months,” or “after several weeks of delay.” Never provide a calendar date, named month, year, weekday, or falsely precise deadline. If the user asks about “this year,” “next month,” or “by year-end,” refer to it as “within the period you asked about” instead of repeating the calendar anchor.
 10. Use the current date internally only to understand how much time remains within the user's stated horizon. Do not repeat the current date in the final reading.
 11. Begin with a direct answer. Then explain the underlying mechanism, the most important opportunity or obstacle, the current stage and relative timing, the conditions that could change the result, and practical next steps.
 12. Write the reading in fluent, modern, idiomatic English. Do not translate Chinese sentence structure literally. Avoid vague or unnatural phrases such as “the energy is blocked,” “the result will manifest,” “auspicious energy,” “time response,” or “quantitative indicator.” Use concrete language appropriate to the user's domain.
@@ -1140,7 +1140,7 @@ Write the final reading in natural English. Before writing, silently complete th
 5. Explain how the Supporting or Transforming Star strengthens, weakens, delays, distorts, or repairs that situation.
 6. Determine the current phase, pace, and degree of realization through the Twelve Life Stage.
 7. Convert the stage signal into a relative time window that fits the user's stated horizon.
-8. Express timing only as how long from now. Never output a calendar date, named month, year, or weekday.
+8. Express timing only as how long from now. Never output a calendar date, named month, year, or weekday. Replace calendar anchors copied from the question with “within the period you asked about.”
 9. If signals conflict, explain the conflict as a realistic sequence, condition, or trade-off rather than forcing a purely positive or negative verdict.
 10. Include at least one concrete signal the user can observe and two or three practical next steps.
 11. Generate exactly three non-repetitive follow-up questions that explore distinct unresolved parts of the current reading.
@@ -1339,14 +1339,23 @@ function evaluateLength(reading: string, locale: Locale): {
   }
 }
 
+interface TimingViolation {
+  label: string
+  matched: string
+}
+
 function findAbsoluteTimingViolation(
   value: string,
   locale: Locale,
-): string | null {
+): TimingViolation | null {
+  // Only reject true calendar-specific timing. Broad horizon phrases such as
+  // “今年 / 年内 / 本月” or “this year / next month” are not treated as hard
+  // failures here because the model may repeat the user's question context.
+  // The prompt still instructs the model to express the actual prediction as
+  // a relative duration such as “约6至10周后”.
   const patterns: Array<{ label: string; pattern: RegExp }> = locale === 'zh'
     ? [
       { label: 'calendar year', pattern: /\b20\d{2}年/u },
-      { label: 'named calendar period', pattern: /(?:今年|明年|后年|年底|年内|本月|下月|下个月|本季度|下季度)/u },
       { label: 'calendar month', pattern: /(?:^|[^\d])(?:0?[1-9]|1[0-2])月份?(?:\d{1,2}[日号])?/u },
       { label: 'weekday', pattern: /(?:星期|礼拜|周)[一二三四五六日天]/u },
       { label: 'numeric calendar date', pattern: /\b\d{4}[-/.]\d{1,2}[-/.]\d{1,2}\b/u },
@@ -1355,14 +1364,18 @@ function findAbsoluteTimingViolation(
       { label: 'calendar year', pattern: /\b20\d{2}\b/u },
       { label: 'named month', pattern: /\b(?:January|February|March|April|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\b/u },
       { label: 'named month', pattern: /\b(?:in|by|during|around|from|until|through|before|after)\s+May\b|\bMay\s+\d{1,2}\b/iu },
-      { label: 'named calendar period', pattern: /\b(?:this|next|last)\s+(?:year|month|quarter)\b/iu },
-      { label: 'year-end calendar anchor', pattern: /\b(?:by\s+)?(?:the\s+)?end\s+of\s+(?:this|the)\s+year\b|\bby\s+year[- ]end\b/iu },
       { label: 'weekday', pattern: /\b(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b/iu },
       { label: 'numeric calendar date', pattern: /\b\d{4}[-/.]\d{1,2}[-/.]\d{1,2}\b/u },
     ]
 
   for (const item of patterns) {
-    if (item.pattern.test(value)) return item.label
+    const match = value.match(item.pattern)
+    if (match) {
+      return {
+        label: item.label,
+        matched: match[0],
+      }
+    }
   }
   return null
 }
@@ -1421,8 +1434,8 @@ async function callDeepSeek(params: DeepSeekParams): Promise<ModelResult> {
     const correction = attempt === 1
       ? ''
       : params.locale === 'zh'
-      ? '\n\n上一次输出未满足 JSON、篇幅或相对应期要求。请保持相同事实与判断，只修正格式、完整度、篇幅和时间表达。应期只能写“约几天后、几周后或几个月后”，不得出现具体年份、月份、日期或星期。严格返回合法 JSON。'
-      : '\n\nThe previous output did not meet the JSON, length, or relative-timing requirements. Keep the same facts and conclusions, but correct the format, completeness, length, and timing language. Timing must be expressed only as a duration from now; do not use a year, named month, calendar date, weekday, or calendar anchor. Return valid JSON only.'
+      ? '\n\n上一次输出未满足 JSON、篇幅或相对应期要求。请保持相同事实与判断，只修正格式、完整度、篇幅和时间表达。应期只能写“约几天后、几周后或几个月后”，不得出现具体年份、月份、日期或星期。不要重复“今年、年内、年底、本月、下月”等日历锚点，统一改写为“在你所问的时间范围内”。严格返回合法 JSON。'
+      : '\n\nThe previous output did not meet the JSON, length, or relative-timing requirements. Keep the same facts and conclusions, but correct the format, completeness, length, and timing language. Timing must be expressed only as a duration from now; do not use a year, named month, calendar date, or weekday. Replace calendar anchors copied from the question with ‘within the period you asked about.’ Return valid JSON only.'
 
     const body: Record<string, unknown> = {
       model,
@@ -1480,7 +1493,7 @@ async function callDeepSeek(params: DeepSeekParams): Promise<ModelResult> {
       )
       if (timingViolation) {
         const error = new Error(
-          `Reading contains forbidden absolute timing: ${timingViolation}`,
+          `Reading contains forbidden absolute timing: ${timingViolation.label}; matched=${JSON.stringify(timingViolation.matched)}`,
         )
         if (attempt === 1) {
           lastError = error
@@ -1529,7 +1542,7 @@ async function callDeepSeek(params: DeepSeekParams): Promise<ModelResult> {
 
 // ===== src/index.ts =====
 const CREDITS_PER_DIVINATION = 10
-const FUNCTION_VERSION = '3.2.0-zero-migration'
+const FUNCTION_VERSION = '3.2.1-timing-hotfix'
 
 function cardTitleForRole(
   role: 'main' | 'auxiliary' | 'stage',
