@@ -2,8 +2,9 @@ import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import { createClient } from '@/lib/supabase/server'
 import HomePageClient from '@/components/HomePageClient'
+import { getShanghaiDateKey, selectDailyPairIds } from '@/lib/daily-examples'
 
-export const revalidate = 86400
+export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
   title: 'WhatsFate — AI-Powered Zi Wei Dou Shu Divination',
@@ -22,13 +23,39 @@ export const metadata: Metadata = {
 
 async function getHomeData() {
   const supabase = await createClient()
+  const candidatesRes = await supabase
+    .from('examples')
+    .select('pair_id, domain')
+    .eq('locale', 'zh')
+
+  if (candidatesRes.error) {
+    console.error('Failed to load homepage example candidates:', candidatesRes.error)
+    return { examples: [] }
+  }
+
+  const pairIds = selectDailyPairIds(
+    candidatesRes.data ?? [],
+    getShanghaiDateKey(),
+  )
+  if (pairIds.length === 0) return { examples: [] }
+
   const examplesRes = await supabase
     .from('examples')
     .select('*')
-    .order('display_order', { ascending: true })
-    .limit(6)
+    .in('pair_id', pairIds)
+
+  if (examplesRes.error) {
+    console.error('Failed to load homepage examples:', examplesRes.error)
+    return { examples: [] }
+  }
+
+  const examples = examplesRes.data ?? []
+  const order = new Map(pairIds.map((pairId, index) => [pairId, index]))
+
   return {
-    examples: examplesRes.data ?? [],
+    examples: examples
+      .filter((example) => order.has(example.pair_id))
+      .sort((left, right) => order.get(left.pair_id)! - order.get(right.pair_id)!),
   }
 }
 

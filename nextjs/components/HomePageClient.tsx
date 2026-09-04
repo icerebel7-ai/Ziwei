@@ -26,6 +26,8 @@ interface AlmanacData {
 
 interface Example {
   id: string
+  locale: 'zh' | 'en'
+  pair_id: string
   question: string
   interpretation_summary: string
   stars: string[]
@@ -49,7 +51,10 @@ export default function HomePageClient({ examples: initialExamples }: HomePageCl
   const { user, loading: authLoading } = useAuth()
   const searchParams = useSearchParams()
   const ref = searchParams.get('ref')
-  const [examples] = useState<Example[]>(initialExamples)
+  const examples = useMemo(
+    () => initialExamples.filter((example) => example.locale === language),
+    [initialExamples, language],
+  )
   const [loading] = useState(false)
   const [aiFortune, setAiFortune] = useState<string>('')
   const [almanac, setAlmanac] = useState<AlmanacData | null>(null)

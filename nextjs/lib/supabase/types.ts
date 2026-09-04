@@ -90,26 +90,56 @@ export type Database = {
       examples: {
         Row: {
           id: string
+          locale: 'zh' | 'en'
+          source_case_id: string
+          pair_id: string
+          domain: string
+          time_horizon: string
           question: string
           interpretation_summary: string
           stars: string[]
+          cards: Array<{
+            role: 'main' | 'auxiliary' | 'stage'
+            id: string
+            position: 'upright' | 'reversed'
+          }>
           likes: number
           display_order: number
           created_at: string
         }
         Insert: {
           id?: string
+          locale: 'zh' | 'en'
+          source_case_id: string
+          pair_id: string
+          domain: string
+          time_horizon: string
           question: string
           interpretation_summary: string
           stars: string[]
+          cards: Array<{
+            role: 'main' | 'auxiliary' | 'stage'
+            id: string
+            position: 'upright' | 'reversed'
+          }>
           likes?: number
           display_order?: number
           created_at?: string
         }
         Update: {
+          locale?: 'zh' | 'en'
+          source_case_id?: string
+          pair_id?: string
+          domain?: string
+          time_horizon?: string
           question?: string
           interpretation_summary?: string
           stars?: string[]
+          cards?: Array<{
+            role: 'main' | 'auxiliary' | 'stage'
+            id: string
+            position: 'upright' | 'reversed'
+          }>
           likes?: number
           display_order?: number
         }

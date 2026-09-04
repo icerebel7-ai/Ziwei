@@ -12,22 +12,35 @@ import {
 import { adminApi } from '@/api'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { toast } from 'sonner'
-import { Plus, Edit2, Trash2, ChevronUp, ChevronDown } from 'lucide-react'
+import { Plus, Edit2, Trash2 } from 'lucide-react'
+
+interface ExampleCard {
+  role: 'main' | 'auxiliary' | 'stage'
+  id: string
+  position: 'upright' | 'reversed'
+}
 
 interface ExampleItem {
   id: string
+  locale: 'zh' | 'en'
+  source_case_id: string
+  pair_id: string
+  domain: string
+  time_horizon: string
   question: string
   interpretation_summary: string
   stars: string[]
+  cards: ExampleCard[]
   display_order: number
   created_at: string
 }
 
 export default function CasesTab() {
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   const [examples, setExamples] = useState<ExampleItem[]>([])
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [editingItem, setEditingItem] = useState<ExampleItem | null>(null)
+  const [localeFilter, setLocaleFilter] = useState<'zh' | 'en'>('zh')
   const [form, setForm] = useState({ question: '', interpretation_summary: '', stars: '' })
 
   useEffect(() => {
@@ -71,6 +84,10 @@ export default function CasesTab() {
     }
 
     const starsArray = form.stars.split(',').map((s) => s.trim()).filter(Boolean)
+    if (starsArray.length !== 3) {
+      toast.error(language === 'zh' ? '请填写三个卡牌 ID' : 'Enter exactly three card IDs')
+      return
+    }
 
     try {
       if (editingItem) {
@@ -78,17 +95,35 @@ export default function CasesTab() {
           question: form.question,
           interpretation_summary: form.interpretation_summary,
           stars: starsArray,
+          cards: starsArray.map((id, index) => ({
+            role: (['main', 'auxiliary', 'stage'] as const)[index],
+            id,
+            position: editingItem.cards[index]?.id === id
+              ? editingItem.cards[index].position
+              : 'upright',
+          })),
         })
         if (error) throw new Error(error.message)
         toast.success(t('toast.updated'))
       } else {
+        const manualId = crypto.randomUUID()
         const maxOrder = examples.length > 0
           ? Math.max(...examples.map((e) => e.display_order ?? 0))
           : 0
         const { error } = await adminApi.createCase({
+          locale: localeFilter,
+          source_case_id: `MANUAL-${manualId}`,
+          pair_id: `MANUAL-${manualId}`,
+          domain: localeFilter === 'zh' ? '手动案例' : 'Manual case',
+          time_horizon: localeFilter === 'zh' ? '未指定' : 'Not specified',
           question: form.question,
           interpretation_summary: form.interpretation_summary,
           stars: starsArray,
+          cards: starsArray.map((id, index) => ({
+            role: (['main', 'auxiliary', 'stage'] as const)[index],
+            id,
+            position: 'upright' as const,
+          })),
           display_order: maxOrder + 1,
         })
         if (error) throw new Error(error.message)
@@ -113,73 +148,45 @@ export default function CasesTab() {
     }
   }
 
-  const handleMoveUp = async (index: number) => {
-    if (index === 0) return
-    const current = examples[index]
-    const above = examples[index - 1]
-    try {
-      await adminApi.reorderCases(current.id, above.display_order, above.id, current.display_order)
-      loadData()
-    } catch {
-      toast.error(t('toast.reorderFailed'))
-    }
-  }
-
-  const handleMoveDown = async (index: number) => {
-    if (index === examples.length - 1) return
-    const current = examples[index]
-    const below = examples[index + 1]
-    try {
-      await adminApi.reorderCases(current.id, below.display_order, below.id, current.display_order)
-      loadData()
-    } catch {
-      toast.error(t('toast.reorderFailed'))
-    }
-  }
+  const visibleExamples = examples.filter((item) => item.locale === localeFilter)
 
   return (
     <div>
-      <div className="flex justify-between items-center mb-6">
+      <div className="flex flex-wrap justify-between items-center gap-3 mb-6">
         <h3 className="text-lg font-semibold text-white">{t('admin.cases')}</h3>
-        <Button onClick={openAddDialog}>
-          <Plus className="h-4 w-4 mr-2" />
-          {t('admin.addCase')}
-        </Button>
+        <div className="flex items-center gap-2">
+          <div className="flex rounded-lg border border-white/10 p-1" aria-label="案例语言">
+            {(['zh', 'en'] as const).map((locale) => (
+              <Button
+                key={locale}
+                size="sm"
+                variant={localeFilter === locale ? 'secondary' : 'ghost'}
+                aria-pressed={localeFilter === locale}
+                onClick={() => setLocaleFilter(locale)}
+              >
+                {locale === 'zh' ? '中文' : 'English'}
+              </Button>
+            ))}
+          </div>
+          <Button onClick={openAddDialog}>
+            <Plus className="h-4 w-4 mr-2" aria-hidden="true" />
+            {t('admin.addCase')}
+          </Button>
+        </div>
       </div>
 
-      {examples.length === 0 ? (
+      {visibleExamples.length === 0 ? (
         <div className="text-center py-12 text-gray-400">{t('admin.noCases')}</div>
       ) : (
         <div className="space-y-3">
-          {examples.map((item, index) => (
+          {visibleExamples.map((item) => (
             <div
               key={item.id}
               className="p-4 rounded-xl bg-white/5 border border-white/10 flex items-center gap-4"
             >
-              <div className="flex flex-col gap-1">
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  className="h-7 w-7"
-                  disabled={index === 0}
-                  onClick={() => handleMoveUp(index)}
-                >
-                  <ChevronUp className="h-4 w-4" />
-                </Button>
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  className="h-7 w-7"
-                  disabled={index === examples.length - 1}
-                  onClick={() => handleMoveDown(index)}
-                >
-                  <ChevronDown className="h-4 w-4" />
-                </Button>
-              </div>
-
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 mb-1">
-                  <span className="text-xs text-gray-500">#{index + 1}</span>
+                  <span className="text-xs text-gray-500 break-words">{item.source_case_id} · {item.domain} · {item.time_horizon}</span>
                   <h4 className="text-white font-medium truncate">{item.question}</h4>
                 </div>
                 <p className="text-gray-400 text-sm line-clamp-1">{item.interpretation_summary}</p>

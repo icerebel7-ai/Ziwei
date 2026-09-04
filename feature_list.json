@@ -1,6 +1,6 @@
 {
   "project": "Ziwei",
-  "last_updated": "2026-09-02",
+  "last_updated": "2026-09-04",
   "rules": {
     "single_active_feature": true,
     "passing_requires_evidence": true,
@@ -13,6 +13,29 @@
     "passing": "要求的验证已经通过，并且证据已经记录。"
   },
   "features": [
+    {
+      "id": "examples-001",
+      "priority": 0,
+      "area": "homepage",
+      "title": "用双语评估集替换首页案例并每日轮换",
+      "user_visible_behavior": "中文和英文首页每天展示同一组 6 个不同领域案例，次日自动轮换。",
+      "status": "passing",
+      "verification": [
+        "历史案例被中文 100 条、英文 100 条完整替换。",
+        "100 个 Pair 的中英文卡牌、角色和正逆位一致。",
+        "首页按北京时间同日稳定、次日变化，每天展示 6 个不同领域。",
+        "匿名用户只能读取案例，不能修改案例内容。",
+        "TypeScript、生产构建、迁移和线上回读通过。"
+      ],
+      "evidence": [
+        "2026-09-04：表格映射校验确认 200 条、100 对、600 个卡牌引用全部命中现有 70 张卡牌，正位 326、逆位 274，无未知 ID。",
+        "2026-09-04：每日轮换单元测试 4/4，通过北京时间跨日、同日稳定、次日变化、每日 6 个领域和 17 天覆盖 100 Pair 验证。",
+        "2026-09-04：migration 事务应用成功；线上回读为 zh=100、en=100、pairs=100，配对与 cards 结构异常均为 0；匿名 PATCH 返回 401。",
+        "2026-09-04：Vercel Production 部署完成；线上首页和管理员页返回 200，当日返回 6 Pair/12 条双语记录且覆盖 6 个领域。",
+        "2026-09-04：./init.sh、npx tsc --noEmit、npm run build、Supabase migration list 和 git diff --check 通过。"
+      ],
+      "notes": "评估集是合成测试数据；是否调整首页“真实问题”标题由产品后续决定。"
+    },
     {
       "id": "payment-002",
       "priority": 0,
