@@ -87,6 +87,7 @@ CREATE TABLE IF NOT EXISTS public.knowledge_base (
   content TEXT NOT NULL,
   embedding VECTOR(1536),
   metadata JSONB DEFAULT '{}',
+  star_tags TEXT[],
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );

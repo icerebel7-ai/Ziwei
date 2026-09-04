@@ -7,6 +7,7 @@
 
 ## 已验证状态
 
+- 2026-09-02：以 `ca6d882` 初版流程为主干适配现有框架：`divination-draw` 根据三张牌的规范中文键、分类、`source=ziwei_tarot` 和 `version=2.0` 真正读取 `knowledge_base`，按抽牌顺序与正逆位注入原版 `{stars}` 模板；兼容过渡期 `card_id` 和初版标题数据，单卡缺失时使用初版静态释义。线上 70 张牌知识完整覆盖；查询失败、DeepSeek 非 2xx/空响应和保存失败均不会扣积分。多 Agent QA、Deno check、TypeScript、生产构建和 `git diff --check` 通过；Edge Function v33 已部署，等待真实占卜验收。
 - 2026-09-02：完成占卜卡牌一致性多 Agent 修复：抽牌改为单一快照并增加同步单飞门禁，翻牌定时器支持卸载清理；`starInput` 同时携带稳定 ID、中文名称和正逆位。`divination-draw` 兼容旧 `{stars}` 与新版细分 Prompt 变量，校验 ID/名称/层级并将新记录持久化为 `id:upright|reversed`；历史页和个人中心兼容新旧记录格式。Prompt/卡牌契约测试 11/11、Deno check、TypeScript、生产构建与 `git diff --check` 通过。Edge Function v30 和 Vercel Production 已部署，`/divination`、`/history`、`/profile` 均返回 200；用户已完成真实占卜，确认抽牌、解读和历史记录一致。
 - 2026-09-02：定位占卜解读失败为前端与 `divination-draw` 请求契约不一致；前端已统一发送 `question + starInput`，并将 `ssupport_stars` / `support_stars_positi` 修正为 `support_stars` / `support_stars_position`。Next.js 生产构建、TypeScript、Deno check 与 `git diff --check` 通过；尚未部署或进行真实占卜验收。
 - 2026-09-02：占卜结果改用现有 `react-markdown + remark-gfm` 渲染，适配标题、强调、段落、列表、分隔线、引用与行内代码，并补充中文长文层级、行距和暗色对比；生产构建与 `git diff --check` 通过，等待本地视觉验收。

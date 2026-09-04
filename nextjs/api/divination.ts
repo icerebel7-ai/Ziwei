@@ -3,9 +3,21 @@ import type { ApiResponse } from './types'
 import type { StarInput } from '@/lib/cards-data'
 
 export interface DivinationResult {
+  id: string
   interpretation: string
-  model?: string
-  lang?: string
+  reading: string
+  locale: 'zh' | 'en'
+  follow_up: {
+    intro: string
+    questions: string[]
+    action_label: string
+    credits_required: number
+  }
+  credits_remaining: number
+  request_id: string
+  idempotent_replay?: boolean
+  function_version: string
+  prompt_version?: number
 }
 
 export interface DivinationRecord {

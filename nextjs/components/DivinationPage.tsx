@@ -14,7 +14,7 @@ import InterpretationMarkdown from '@/components/InterpretationMarkdown'
 import { drawCards, buildStarInput, type DrawnCard } from '@/lib/cards-data'
 import { divinationApi } from '@/api'
 import { toast } from 'sonner'
-import { ArrowLeft, Sparkles, Loader2, AlertCircle, CreditCard, Share2 } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Sparkles, Loader2, AlertCircle, CreditCard, Share2 } from 'lucide-react'
 import { CREDITS_PER_DIVINATION, cn } from '@/lib/utils'
 
 type DivinationState = 'input' | 'drawing' | 'revealing' | 'interpreting' | 'result'
@@ -24,6 +24,12 @@ interface DivinationResult {
   question: string
   drawnCards: DrawnCard[]
   interpretation: string
+  followUp: {
+    intro: string
+    questions: string[]
+    actionLabel: string
+    creditsRequired: number
+  }
 }
 
 export default function DivinationPage() {
@@ -84,10 +90,16 @@ export default function DivinationPage() {
       await refreshProfile()
 
       setResult({
-        id: Date.now().toString(),
+        id: data.id,
         question,
         drawnCards,
         interpretation: data.interpretation,
+        followUp: {
+          intro: data.follow_up.intro,
+          questions: data.follow_up.questions,
+          actionLabel: data.follow_up.action_label,
+          creditsRequired: data.follow_up.credits_required,
+        },
       })
 
       setState('result')
@@ -107,6 +119,25 @@ export default function DivinationPage() {
     setResult(null)
     setQuestion('')
     drawFlowStartedRef.current = false
+  }
+
+  const handleFollowUpQuestion = async (followUpQuestion: string) => {
+    if (!profile) return
+
+    if (profile.credits < CREDITS_PER_DIVINATION) {
+      toast.error(t('divination.insufficientCredits'))
+      router.push('/recharge')
+      return
+    }
+
+    drawFlowStartedRef.current = true
+    setQuestion(followUpQuestion)
+    setResult(null)
+    setDrawnCards(drawCards())
+    setState('drawing')
+
+    await new Promise((resolve) => setTimeout(resolve, 2500))
+    setState('revealing')
   }
 
   if (!user) {
@@ -327,6 +358,36 @@ export default function DivinationPage() {
                       </div>
                       <div className="px-6 py-5">
                         <InterpretationMarkdown content={result.interpretation} />
+                      </div>
+                    </div>
+
+                    <div className="rounded-2xl bg-[#0D1E3C] border border-[#D4AF37]/20 shadow-lg overflow-hidden">
+                      <div className="px-6 pt-5 pb-4 border-b border-white/10">
+                        <h3 className="text-lg font-bold text-[#F5ECC8] tracking-wide">
+                          {result.followUp.actionLabel}
+                        </h3>
+                        <p className="mt-2 text-sm leading-relaxed text-white/70">
+                          {result.followUp.intro}
+                        </p>
+                      </div>
+                      <div className="p-4 md:p-6 space-y-3">
+                        {result.followUp.questions.map((followUpQuestion) => (
+                          <Button
+                            key={followUpQuestion}
+                            type="button"
+                            variant="outline"
+                            className="min-h-12 h-auto w-full justify-between gap-4 whitespace-normal px-4 py-3 text-left leading-relaxed"
+                            onClick={() => handleFollowUpQuestion(followUpQuestion)}
+                          >
+                            <span>{followUpQuestion}</span>
+                            <ArrowRight className="h-4 w-4 shrink-0 text-[#D4AF37]" aria-hidden="true" />
+                          </Button>
+                        ))}
+                        <p className="pt-1 text-center text-xs text-white/50">
+                          {language === 'zh'
+                            ? `选择一个问题将重新抽牌并消耗${result.followUp.creditsRequired}积分`
+                            : `Choose a question to draw again for ${result.followUp.creditsRequired} credits`}
+                        </p>
                       </div>
                     </div>
 
