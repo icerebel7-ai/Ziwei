@@ -1,6 +1,6 @@
 {
   "project": "Ziwei",
-  "last_updated": "2026-09-04",
+  "last_updated": "2026-09-07",
   "rules": {
     "single_active_feature": true,
     "passing_requires_evidence": true,
@@ -13,6 +13,31 @@
     "passing": "要求的验证已经通过，并且证据已经记录。"
   },
   "features": [
+    {
+      "id": "analytics-001",
+      "priority": 0,
+      "area": "admin",
+      "title": "管理后台 UV、PV 与交易漏斗",
+      "user_visible_behavior": "管理员可在后台按最近 7、30、90 天查看估算 UV、PV，以及访问、查看充值、发起结账、支付成功的交易漏斗。",
+      "status": "passing",
+      "verification": [
+        "匿名和登录访客的页面浏览按北京时间记录，事件重放幂等，访客与会话原始 UUID 不落库。",
+        "客户端只能记录页面浏览和充值页访问，非法事件与敏感路径被拒绝。",
+        "发起结账来自 Dodo 成功创建的服务端 Checkout Session，支付成功来自正式环境已履约订单。",
+        "匿名请求不能读取聚合，普通用户不能读取原始事件或调用管理员聚合，管理员可读取 V2 聚合。",
+        "管理后台支持 7/30/90 天、UV/PV/总转化率、趋势图、四阶段漏斗和每日明细。",
+        "数据库、Edge Function、TypeScript、生产构建和线上验证通过。"
+      ],
+      "evidence": [
+        "2026-09-07：V1 PRD/技术方案及 V2 精简 PRD、后端设计完成；V2 明确匿名 UV 为估算值，Checkout 与支付只使用服务端事实。",
+        "2026-09-07：远端 migration 20260907120551 已应用并与 history 对齐；V2 23 项事务断言执行到 ok 23，权限回读确认 anon 无原始读权限、authenticated 无直写和聚合权限、service role 可聚合。",
+        "2026-09-07：线上匿名 RPC 首次写入返回 true、同 event_id 重放返回 false、伪造 payment_success 返回 400；数据库确认只保存一行 32 字节哈希，测试事件随后删除。",
+        "2026-09-07：admin-analytics Edge v2 线上匿名返回 401，临时管理员真实 JWT 返回 200、definitionVersion 2、30 条连续日期及完整漏斗；测试账号/Profile 已删除。",
+        "2026-09-07：Deno check、Deno 测试 3/3、./init.sh、TypeScript、Next.js 生产构建和 git diff --check 通过。",
+        "2026-09-07：admin-analytics v2、payment-checkout v44 与 Vercel Production dpl_HXeHVBPejb6EURm9ErwQ9rMmKwj5 已部署；首页、管理后台、充值和隐私页均返回 200。"
+      ],
+      "notes": "UV 使用浏览器随机第一方标识，清理存储或更换设备会产生新访客，因此用于运营趋势而非财务审计。采集上线前日期显示不可用；管理后台不计入访问。"
+    },
     {
       "id": "examples-001",
       "priority": 0,

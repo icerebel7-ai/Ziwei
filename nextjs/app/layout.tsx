@@ -7,6 +7,7 @@ import { Toaster } from 'sonner'
 import Header from '@/components/Header'
 import Footer from '@/components/Footer'
 import NavigationLoader from '@/components/NavigationLoader'
+import AnalyticsPageView from '@/components/AnalyticsPageView'
 
 const inter = Inter({ subsets: ['latin'] })
 
@@ -28,6 +29,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className={inter.className}>
         <LanguageProvider>
           <AuthProvider>
+            <AnalyticsPageView />
             <div className="min-h-screen flex flex-col">
               <Header />
               <NavigationLoader />

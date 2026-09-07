@@ -12,6 +12,7 @@ import { ArrowLeft, CreditCard, Sparkles, Check, Loader2, RefreshCw, TriangleAle
 import { RECHARGE_PACKAGES } from '@/lib/utils'
 import { paymentApi } from '@/api'
 import { usePaymentReconciliation } from '@/hooks/usePaymentReconciliation'
+import { recordAnalyticsEvent } from '@/lib/analytics/events'
 
 export default function RechargePage() {
   const router = useRouter()
@@ -30,6 +31,10 @@ export default function RechargePage() {
 
     refreshProfile()
   }, [user, authLoading])
+
+  useEffect(() => {
+    if (user) void recordAnalyticsEvent('recharge_view', '/recharge')
+  }, [user?.id])
 
   const reconciliation = usePaymentReconciliation({
     userId: user?.id || '',

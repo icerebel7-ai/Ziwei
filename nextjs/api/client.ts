@@ -35,6 +35,7 @@ export async function invokeFunction<T>(
         try {
           const payload = await context.clone().json()
           if (typeof payload?.error === 'string') message = payload.error
+          else if (typeof payload?.error?.message === 'string') message = payload.error.message
         } catch {
           // Keep the SDK fallback when the function did not return JSON.
         }

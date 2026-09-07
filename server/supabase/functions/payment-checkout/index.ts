@@ -179,7 +179,12 @@ serve(async (req) => {
     }
 
     const { error: checkoutUpdateError } = await supabase.from('payment_logs')
-      .update({ provider_checkout_session_id: checkout.session_id, checkout_url: checkout.checkout_url, updated_at: new Date().toISOString() })
+      .update({
+        provider_checkout_session_id: checkout.session_id,
+        checkout_url: checkout.checkout_url,
+        checkout_started_at: payment.checkout_started_at || new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      })
       .eq('id', payment.id)
     if (checkoutUpdateError) throw checkoutUpdateError
 

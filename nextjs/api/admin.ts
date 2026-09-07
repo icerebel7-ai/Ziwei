@@ -1,4 +1,4 @@
-import { supabase, queryTable } from './client'
+import { supabase, queryTable, invokeFunction } from './client'
 import type { ApiResponse } from './types'
 import type { Database } from '@/lib/supabase/types'
 
@@ -13,6 +13,42 @@ type BlessingUpdate = Database['public']['Tables']['blessings']['Update']
 type ArticleRow = Database['public']['Tables']['articles']['Row']
 type ArticleInsert = Database['public']['Tables']['articles']['Insert']
 type ArticleUpdate = Database['public']['Tables']['articles']['Update']
+
+export type AnalyticsDays = 7 | 30 | 90
+export interface AnalyticsDailyRow {
+  date: string
+  uv: number | null
+  pv: number | null
+  isPartial: boolean
+}
+
+export interface AdminAnalyticsResponse {
+  timezone: 'Asia/Shanghai'
+  definitionVersion: '2'
+  generatedAt: string
+  range: { days: AnalyticsDays; startDate: string; endDate: string }
+  trackingStartedDate: string | null
+  summary: {
+    uv: number | null
+    pv: number | null
+    overallConversionRate: number | null
+  }
+  daily: AnalyticsDailyRow[]
+  funnel: {
+    visitors: number | null
+    rechargeVisitors: number | null
+    checkoutUsers: number
+    payingUsers: number
+    visitToRechargeRate: number | null
+    rechargeToCheckoutRate: number | null
+    checkoutToPaidRate: number | null
+    overallConversionRate: number | null
+  }
+}
+
+export function getAnalytics(days: AnalyticsDays): Promise<ApiResponse<AdminAnalyticsResponse>> {
+  return invokeFunction<AdminAnalyticsResponse>('admin-analytics', { days })
+}
 
 // ---- Overview ----
 

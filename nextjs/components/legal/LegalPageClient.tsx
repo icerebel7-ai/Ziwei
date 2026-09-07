@@ -173,6 +173,7 @@ If you have questions about these Terms, please contact us at whatsfate@yeah.net
 - 您提交的主题和 AI 生成的个性化内容
 - 积分余额和交易记录
 - 访问时间、IP 地址和基本设备信息
+- 用于统计访问量的随机浏览器标识、会话标识和标准化页面路径；不保存完整网址或查询参数
 
 **支付信息**
 - 所有支付通过支付服务提供商 Dodo Payments 的托管收银台处理
@@ -261,6 +262,7 @@ If you have questions about these Terms, please contact us at whatsfate@yeah.net
 - 跟踪推荐链接（7天有效期）
 
 我们不使用第三方跟踪、广告或分析 Cookie。您可以通过浏览器设置管理 Cookie 偏好。
+我们使用浏览器本地存储中的随机第一方标识统计去重访问和页面浏览量。该标识不包含姓名、邮箱或设备指纹。
 
 ## 10. 未成年人保护
 
@@ -290,6 +292,7 @@ We collect the following types of information:
 - Topics you submit and AI-generated personalized content
 - Credit balance and transaction history
 - Access times, IP addresses, and basic device information
+- Random browser and session identifiers plus normalized page paths for traffic measurement; full URLs and query parameters are not stored
 
 **Payment Information**
 - All payments are processed through the hosted checkout provided by Dodo Payments
@@ -382,6 +385,7 @@ We use the following categories of cookies:
 - Referral link tracking (7-day expiry)
 
 We do not use third-party tracking, advertising, or analytics cookies. You can manage cookie preferences through your browser settings. Where required by law, we will request your consent before placing non-essential cookies.
+We use random first-party identifiers in browser storage to measure unique visits and page views. These identifiers do not contain your name, email address, or a device fingerprint.
 
 ## 10. Children's Privacy
 

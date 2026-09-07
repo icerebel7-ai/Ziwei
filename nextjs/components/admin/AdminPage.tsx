@@ -17,6 +17,7 @@ import {
   ShieldX,
   Newspaper,
   CreditCard,
+  ChartNoAxesCombined,
 } from 'lucide-react'
 import OverviewTab from './OverviewTab'
 import CasesTab from './CasesTab'
@@ -26,18 +27,44 @@ import KnowledgeTab from './KnowledgeTab'
 import PromptsTab from './PromptsTab'
 import ArticlesTab from './ArticlesTab'
 import PaymentTab from './PaymentTab'
+import AnalyticsTab from './analytics/AnalyticsTab'
+import type { AnalyticsDays } from '@/api/admin'
+
+const ADMIN_TABS = new Set(['overview', 'analytics', 'cases', 'fortune', 'users', 'knowledge', 'prompts', 'articles', 'payments'])
 
 export default function AdminPage() {
   const router = useRouter()
   const { isAdmin, loading: authLoading, user } = useAuth()
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   const [activeTab, setActiveTab] = useState('overview')
+  const [analyticsDays, setAnalyticsDays] = useState<AnalyticsDays>(30)
+  const [queryRestored, setQueryRestored] = useState(false)
 
   useEffect(() => {
-    if (!authLoading && !user) {
-      router.push('/auth?mode=login&redirect=/admin')
+    const params = new URLSearchParams(window.location.search)
+    const requestedTab = params.get('tab') || 'overview'
+    const requestedDays = Number(params.get('days'))
+    setActiveTab(ADMIN_TABS.has(requestedTab) ? requestedTab : 'overview')
+    setAnalyticsDays(([7, 30, 90].includes(requestedDays) ? requestedDays : 30) as AnalyticsDays)
+    setQueryRestored(true)
+  }, [])
+
+  useEffect(() => {
+    if (!queryRestored) return
+    const url = new URL(window.location.href)
+    if (activeTab === 'overview') url.searchParams.delete('tab')
+    else url.searchParams.set('tab', activeTab)
+    if (activeTab === 'analytics') url.searchParams.set('days', String(analyticsDays))
+    else url.searchParams.delete('days')
+    window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`)
+  }, [activeTab, analyticsDays, queryRestored])
+
+  useEffect(() => {
+    if (queryRestored && !authLoading && !user) {
+      const redirect = `/admin?tab=${encodeURIComponent(activeTab)}${activeTab === 'analytics' ? `&days=${analyticsDays}` : ''}`
+      router.push(`/auth?mode=login&redirect=${encodeURIComponent(redirect)}`)
     }
-  }, [user, authLoading, router])
+  }, [user, authLoading, router, activeTab, analyticsDays, queryRestored])
 
   if (authLoading) {
     return (
@@ -88,6 +115,10 @@ export default function AdminPage() {
               <LayoutDashboard className="h-4 w-4" />
               {t('admin.overview')}
             </TabsTrigger>
+            <TabsTrigger value="analytics" className="flex items-center gap-2">
+              <ChartNoAxesCombined className="h-4 w-4" />
+              {language === 'zh' ? '数据分析' : 'Analytics'}
+            </TabsTrigger>
             <TabsTrigger value="cases" className="flex items-center gap-2">
               <FileText className="h-4 w-4" />
               {t('admin.cases')}
@@ -120,6 +151,9 @@ export default function AdminPage() {
 
           <TabsContent value="overview">
             <OverviewTab onTabChange={setActiveTab} />
+          </TabsContent>
+          <TabsContent value="analytics">
+            <AnalyticsTab days={analyticsDays} onDaysChange={setAnalyticsDays} />
           </TabsContent>
           <TabsContent value="cases">
             <CasesTab />

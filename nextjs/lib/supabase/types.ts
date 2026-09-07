@@ -157,6 +157,7 @@ export type Database = {
           provider: string
           provider_payment_id: string | null
           provider_checkout_session_id: string | null
+          checkout_started_at: string | null
           provider_product_id: string | null
           provider_webhook_id: string | null
           currency: string
@@ -174,6 +175,7 @@ export type Database = {
           provider?: string
           provider_payment_id?: string | null
           provider_checkout_session_id?: string | null
+          checkout_started_at?: string | null
           provider_product_id?: string | null
           provider_webhook_id?: string | null
           currency?: string
@@ -185,6 +187,7 @@ export type Database = {
           provider?: string
           provider_payment_id?: string | null
           provider_checkout_session_id?: string | null
+          checkout_started_at?: string | null
           provider_product_id?: string | null
           provider_webhook_id?: string | null
           currency?: string

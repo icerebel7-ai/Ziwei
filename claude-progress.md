@@ -7,6 +7,9 @@
 
 ## 已验证状态
 
+- 2026-09-07：管理后台分析精简升级至 V2。全站以隐私最小化的第一方随机标识采集匿名/登录 UV 与 PV，数据库仅保存域分离 SHA-256；页面只保留 UV、PV、总交易转化率、趋势、四阶段交易漏斗和每日明细。客户端不能声明结账或支付成功；结账以 Dodo Session 成功写入的 `checkout_started_at` 为准，支付以正式环境签名 Webhook 履约为准。远端 migration `20260907120551`、23 项事务断言、权限回读、Deno 3/3、TypeScript、生产构建及线上匿名幂等/非法事件/管理员 V2 响应均通过；Edge v2、payment-checkout v44 与 Vercel Production `dpl_HXeHVBPejb6EURm9ErwQ9rMmKwj5` 已上线，临时账号和事件已清理。
+
+- 2026-09-07：完成管理后台数据分析 V1。新增北京时间每日产品活动幂等采集、仅 service role 可调用的管理员聚合 RPC 与双重鉴权 `admin-analytics` Edge Function；后台增加 7/30/90 天、8 张指标卡、4 张趋势图和每日明细，覆盖活动/核心 DAU、占卜、新增、正式付费与分币种基准收入。PRD 与技术设计已写入 docs；远端 migration `20260907044256`、15 项事务断言、权限回读、Deno 2/2、TypeScript、生产构建和 90 天约 20.4ms 聚合通过。Edge v1 与 Vercel Production 已部署；真实临时 JWT 验证 401/403/200、活动重复写入只计一次且响应无敏感字段，测试账号及数据已清理，www 首页/后台/占卜/充值均返回 200。
 - 2026-09-04：完成首页案例双语替换与每日轮换。将评估表中文/英文测试集规范化为 200 条 `examples`（各 100 条、100 个 Pair、600 个卡牌引用），保留三牌角色与正逆位；首页按北京时间每天稳定选取 6 个不同领域 Pair，并向中英文界面展示同组案例。管理后台增加语言筛选，移除已失去首页意义的手动排序；同时删除公开 UPDATE 策略，匿名篡改请求返回 401。migration 已应用、Vercel Production 已部署；轮换测试 4/4、数据回读、TypeScript、生产构建、`./init.sh`、远端 migration 对齐与 `git diff --check` 通过。
 - 2026-09-02：以 `ca6d882` 初版流程为主干适配现有框架：`divination-draw` 根据三张牌的规范中文键、分类、`source=ziwei_tarot` 和 `version=2.0` 真正读取 `knowledge_base`，按抽牌顺序与正逆位注入原版 `{stars}` 模板；兼容过渡期 `card_id` 和初版标题数据，单卡缺失时使用初版静态释义。线上 70 张牌知识完整覆盖；查询失败、DeepSeek 非 2xx/空响应和保存失败均不会扣积分。多 Agent QA、Deno check、TypeScript、生产构建和 `git diff --check` 通过；Edge Function v33 已部署，等待真实占卜验收。
 - 2026-09-02：完成占卜卡牌一致性多 Agent 修复：抽牌改为单一快照并增加同步单飞门禁，翻牌定时器支持卸载清理；`starInput` 同时携带稳定 ID、中文名称和正逆位。`divination-draw` 兼容旧 `{stars}` 与新版细分 Prompt 变量，校验 ID/名称/层级并将新记录持久化为 `id:upright|reversed`；历史页和个人中心兼容新旧记录格式。Prompt/卡牌契约测试 11/11、Deno check、TypeScript、生产构建与 `git diff --check` 通过。Edge Function v30 和 Vercel Production 已部署，`/divination`、`/history`、`/profile` 均返回 200；用户已完成真实占卜，确认抽牌、解读和历史记录一致。
@@ -51,6 +54,7 @@
 
 ## 当前约束
 
+- 管理分析 UV 使用浏览器随机第一方标识，是运营估算值；清理本地存储或更换设备会被视为新访客。V2 上线前日期不会伪装为 0，客户端流量事件不作为支付或财务事实。
 - 案例数据源是 GPT-5.6 Pro 合成评估集，并非真实用户记录或 DeepSeek 生产输出；首页现有“真实问题 · 真实天机”标题是否调整仍需产品决定。
 - 本机没有 Docker/Podman，无法运行本地 Supabase reset；migration 通过远端事务断言、应用后数据回读和权限探测验证。远端 database lint 仅保留既有 `generate_invite_code` 缺少 RETURN 的 warning，与本功能无关。
 - 支付 V2 代码与 migration 尚未部署或提交。部署门禁：在临时/远端数据库应用 `20260901153148_payment_flow_v2.sql` 后完成 Webhook 乱序/重复事务测试及 Test Mode 真实支付；当前机器无本地 Supabase/Postgres，数据库事务测试尚未执行。
