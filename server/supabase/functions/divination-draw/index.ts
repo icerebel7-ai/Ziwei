@@ -353,7 +353,7 @@ function detectQuestionDomain(question: string): QuestionDomain {
   if (/(财运|赚钱|收入|回款|投资|股票|基金|现金流|生意|偏财|money|finance|income|payment|cash flow|investment|stock|profit|revenue)/i.test(q)) {
     return 'finance'
   }
-  if (/(事业|工作|求职|面试|升职|跳槽|创业|职业|career|job|interview|promotion|business|startup|work)/i.test(q)) {
+  if (/(事业|工作|求职|面试|升职|跳槽|创业|职业|岗位|录用|聘用|offer|career|job|interview|promotion|business|startup|work)/i.test(q)) {
     return 'career'
   }
   if (/(感情|恋爱|复合|男朋友|女朋友|婚姻|桃花|喜欢|relationship|love|dating|partner|marriage|reconcile|romance)/i.test(q)) {
@@ -373,92 +373,142 @@ function detectQuestionDomain(question: string): QuestionDomain {
 
 const ZH_FALLBACKS: Record<QuestionDomain, string[]> = {
   finance: [
-    '最值得优先验证的收入机会来自哪里？',
-    '影响回款或变现的主要阻力是什么？',
-    '我接下来应观察哪些真实财务信号？',
+    '我最可能通过哪种方式获得下一次实际收入机会？',
+    '阻碍我回款或变现的关键因素是什么？',
+    '我接下来最该观察哪些真实财务信号？',
   ],
   career: [
-    '当前最值得投入的职业机会是哪一个？',
-    '阻碍我推进或晋升的关键因素是什么？',
-    '我接下来应该先做哪一步准备？',
+    '我最值得优先投入的职业方向是什么？',
+    '阻碍我获得理想职业结果的关键因素是什么？',
+    '我接下来最该调整什么，才能提高职业机会兑现的概率？',
   ],
   relationship: [
-    '这段关系目前最核心的未解问题是什么？',
-    '对方接下来的态度更可能如何变化？',
-    '我采取什么行动更有利于关系改善？',
+    '这段关系中，我最需要看清的核心变量是什么？',
+    '对方接下来更可能以什么方式回应我？',
+    '我采取什么行动更有利于这段关系向理想方向发展？',
   ],
   collaboration: [
-    '这次合作真正的利益一致点在哪里？',
-    '对方最可能在哪个环节产生阻力？',
-    '我应该设置什么条件再继续推进？',
+    '这次合作中，我最值得争取的利益点是什么？',
+    '阻碍我推进这次合作的关键因素是什么？',
+    '我应该设置什么条件，才能更稳妥地继续推进合作？',
   ],
   study: [
-    '我当前最需要补强的环节是什么？',
-    '影响结果的主要变量会出在哪里？',
-    '接下来怎样安排更容易看到进展？',
+    '我当前最需要补强的学习或备考环节是什么？',
+    '阻碍我取得理想结果的关键变量是什么？',
+    '我接下来最该调整什么，才能提高学习或申请结果？',
   ],
   health: [
-    '我现在最需要关注的生活习惯是什么？',
-    '哪些变化值得尽快咨询专业人士？',
-    '接下来如何更稳妥地安排恢复节奏？',
+    '我现在最需要关注的身体或生活信号是什么？',
+    '哪些身体变化值得我尽快咨询专业人士？',
+    '我接下来如何安排，才能让恢复过程更稳妥？',
   ],
   general: [
-    '这件事真正的关键变量是什么？',
-    '接下来最可能出现的阻力来自哪里？',
-    '我现在采取哪一步行动最合适？',
+    '我在这件事中最需要看清的关键变量是什么？',
+    '阻碍我得到理想结果的主要因素是什么？',
+    '我现在采取哪一步行动，最有利于事情向理想方向发展？',
   ],
 }
 
 const EN_FALLBACKS: Record<QuestionDomain, string[]> = {
   finance: [
-    'Which income opportunity is most worth validating first?',
-    'What is the main obstacle to payment or monetization?',
+    'Which path is most likely to bring me my next real income opportunity?',
+    'What is the main factor preventing me from receiving payment or monetizing this opportunity?',
     'Which real financial signals should I watch next?',
   ],
   career: [
-    'Which career opportunity deserves the most attention now?',
-    'What is the main factor slowing my progress?',
-    'What should I prepare before making the next move?',
+    'Which career direction is most worth prioritizing for me now?',
+    'What is the main factor preventing me from reaching the career outcome I want?',
+    'What should I adjust next to improve the chances of this career opportunity working out?',
   ],
   relationship: [
-    'What unresolved issue matters most in this relationship?',
-    'How is the other person’s attitude likely to change?',
-    'Which action would best support a healthier direction?',
+    'What is the most important unresolved variable for me in this relationship?',
+    'How is the other person most likely to respond to me next?',
+    'What action should I take to support a healthier direction in this relationship?',
   ],
   collaboration: [
-    'Where are our interests genuinely aligned in this partnership?',
-    'Which part of the deal is most likely to create resistance?',
-    'What condition should I set before moving forward?',
+    'Which part of this partnership is most worth pursuing for me?',
+    'What is the main factor preventing me from moving this partnership forward?',
+    'What condition should I set before I continue with this partnership?',
   ],
   study: [
-    'Which area should I strengthen first?',
-    'What variable is most likely to affect the result?',
-    'How should I structure the next stage of preparation?',
+    'Which part of my study or preparation should I strengthen first?',
+    'What is the main variable preventing me from reaching the result I want?',
+    'What should I adjust next to improve my study or application outcome?',
   ],
   health: [
-    'Which daily habit deserves the most attention now?',
-    'Which changes should prompt professional medical advice?',
-    'How can I approach recovery more steadily?',
+    'Which physical or lifestyle signal should I pay the most attention to now?',
+    'Which changes should lead me to seek professional medical advice?',
+    'How should I structure my next steps to support a steadier recovery?',
   ],
   general: [
-    'What is the most important variable in this situation?',
-    'Where is the next obstacle most likely to come from?',
-    'What is the most useful next step I can take?',
+    'What is the most important variable I need to understand in this situation?',
+    'What is the main factor preventing me from reaching the result I want?',
+    'What is the most useful next step I can take to move this situation forward?',
   ],
+}
+
+function extractExplicitHorizon(
+  question: string,
+  locale: Locale,
+): string | null {
+  const compact = question.replace(/\s+/gu, ' ').trim()
+  if (locale === 'zh') {
+    const match = compact.match(
+      /(?:未来|接下来)?\s*(?:\d+|[一二三四五六七八九十两半]+)\s*(?:天|周|星期|个?月|年)\s*(?:以内|之内|内)?/u,
+    )
+    return match?.[0]?.replace(/\s+/gu, '') || null
+  }
+
+  const match = compact.match(
+    /\b(?:(?:within|over|during|in)\s+(?:the\s+)?(?:next\s+)?|(?:the\s+)?next\s+)(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|a|an)\s+(?:days?|weeks?|months?|years?)\b/i,
+  )
+  return match?.[0]?.trim() || null
+}
+
+function isOfferQuestion(question: string): boolean {
+  return /(offer|录用|聘用|求职|找工作|拿到.{0,8}(?:工作|岗位))/iu.test(question)
+}
+
+function offerFallbackQuestions(
+  question: string,
+  locale: Locale,
+): string[] {
+  const horizon = extractExplicitHorizon(question, locale)
+
+  if (locale === 'zh') {
+    const leading = horizon ? `${horizon}，` : ''
+    const within = horizon ? `在${horizon}` : ''
+    return [
+      `${leading}我最可能从哪类岗位或公司拿到满意的 offer？`,
+      `阻碍我${within}拿到满意 offer 的关键因素是什么？`,
+      '我接下来最该调整什么，才能提高拿到满意 offer 的概率？',
+    ]
+  }
+
+  const suffix = horizon ? ` ${horizon.toLowerCase()}` : ''
+  return [
+    `What type of role or company is most likely to lead to an offer I would be satisfied with${suffix}?`,
+    `What is the main factor that could prevent me from receiving a satisfactory offer${suffix}?`,
+    'What should I adjust next to improve my chances of receiving a satisfactory offer?',
+  ]
 }
 
 function fallbackFollowUpQuestions(
   question: string,
   locale: Locale,
 ): string[] {
+  if (isOfferQuestion(question)) {
+    return offerFallbackQuestions(question, locale)
+  }
+
   const domain = detectQuestionDomain(question)
   return [...(locale === 'zh' ? ZH_FALLBACKS[domain] : EN_FALLBACKS[domain])]
 }
 
 function followUpIntro(locale: Locale): string {
   return locale === 'zh'
-    ? '这组牌已经给出总体方向。想把关键变量看得更具体，可以选择一个问题继续占卜。'
-    : 'This reading gives the overall direction. Choose one focused question to explore the key uncertainty in more detail.'
+    ? '下面的问题都可以直接点击，原样发起下一次占卜。请选择最想看清的一个方向。'
+    : 'Each option can be submitted verbatim for a new reading. Choose the angle you want to explore.'
 }
 
 // ===== src/input.ts =====
@@ -1011,9 +1061,13 @@ const BUILTIN_ZH_SYSTEM_PROMPT = `你是“紫微卡占”的专业解读引擎�
 12. 解读正文控制在500至750个非空白中文字符，分为4至5个短段落。内容简单时靠近500字，冲突复杂时可接近750字。不得靠重复牌义凑长度。
 13. 建议必须与本次问题和牌面机制直接相关，至少给出2项可执行动作，并指出用户应该观察的现实信号。
 14. 使用“更可能、倾向于、容易出现、需要关注”等概率表达，不得作出必然性承诺。投资、医疗、法律等高风险问题不得替代专业判断，不得鼓励不可逆高风险行为。
-15. 除正文外，还要生成3个高度相关的后续追问，用于帮助用户把当前结果拆得更具体。追问必须分别聚焦于尚未解决的关键变量，例如机会来源、主要阻力、关键人物、选择比较、相对应期或下一步行动。
-16. 后续追问不得重复原问题，不得制造恐惧或紧迫感，不得暗示“不继续占卜就会错过机会”，不得承诺再次占卜会更准确，也不得提及付费、积分或消费。
-17. 必须只返回合法 JSON 对象，不得使用 Markdown 代码块，不得输出 JSON 之外的任何文字。JSON 格式必须为：
+15. 除正文外，还要生成3个高度相关的后续占卜问题。后续问题不是你向用户发问，也不是问卷、访谈或让用户补充资料；它们会在用户点击后被原样提交，直接发起下一次占卜。
+16. 后续问题不强制使用特定人称，也不以“我、我的、你、你的、您”等词作为合格或不合格的判定依据。唯一判断标准是语义是否成立：用户点击后，这句话能够原样作为下一次占卜问题提交，而不是系统向用户索取资料的咨询式问题。
+17. 每个问题必须是完整、独立、可直接占卜的未知问题，并保留原问题的核心对象和必要时间范围。适合追问未来结果、机会来源、主要阻力、选择差异、相对应期或最有效的下一步；不得询问用户已经知道的过去经历、当前事实、打算或计划，不得要求用户自我分析。
+18. 不得无依据新增前提。例如原问题只问能否拿到满意 offer 时，不得擅自假设用户“薪资期望过高”“曾错失机会”“已经有人脉可以内推”或“正在竞争某个特定岗位”，除非这些事实已出现在原问题或本次解读中。
+19. 示例仅用于说明问题类型，不以第一人称或第二人称作为判定标准。原问题为“两个月内我能拿到满意的 offer 吗？”时，合格追问包括：“两个月内，最可能从哪类岗位或公司获得满意的 offer？”“阻碍两个月内拿到满意 offer 的关键因素是什么？”“接下来调整什么最可能提高拿到满意 offer 的概率？”不合格追问包括：“你目前投递了哪些岗位？”“过去是否因薪资期望过高错失机会？”“你身边是否有人脉，你打算如何利用？”这些问题不合格，是因为它们在索取当前事实、询问已知经历或引入未经支持的资源与计划，而不是因为使用了某种人称。
+20. 后续问题不得重复原问题，不得制造恐惧或紧迫感，不得暗示“不继续占卜就会错过机会”，不得承诺再次占卜会更准确，也不得提及付费、积分或消费。
+21. 必须只返回合法 JSON 对象，不得使用 Markdown 代码块，不得输出 JSON 之外的任何文字。JSON 格式必须为：
 {
   "reading": "500至750个非空白中文字符的完整解读",
   "follow_up_questions": [
@@ -1061,7 +1115,11 @@ const BUILTIN_ZH_USER_PROMPT = `当前日期
 8. 只输出“约X天后、约X至X周后、约X至X个月后”等相对应期，不得输出具体日期、月份或年份；如需指代“今年、年内、年底、本月、下月”等原问题范围，请改写为“在你所问的时间范围内”；
 9. 若三张牌信号冲突，解释冲突在现实中会如何表现，不强行归纳为单一吉凶；
 10. 至少指出一个用户可以验证的现实信号，并给出两至三项可执行建议；
-11. 生成3个不重复原问题、且能继续细化当前结果的后续追问。
+11. 生成3个可被用户点击并原样提交的后续占卜问题。每个问题都要直接询问一个尚未知的结果、原因、条件、时机或行动方向，不要写成系统向用户补充采集信息的问句。
+12. 不强制使用“我、我的”，也不禁止“你、你的、您”；人称不作为筛选标准。不得像咨询师一样向用户索取经历、现状、资源、计划或自我判断。
+13. 每个问题必须保留原问题的核心对象，并聚焦一个尚未知的变量；不得凭空加入原问题和解读中都没有出现的事实前提。
+14. 每个问题只问一个重点，能够脱离本页说明独立理解，并适合作为新一轮抽牌占卜的问题。
+15. 三个问题分别优先覆盖：最可能的机会或方向、最大的阻力或条件、最有效的下一步或相对应期。
 
 正文建议结构：
 
@@ -1096,9 +1154,13 @@ Follow these rules strictly:
 13. The reading must be approximately 320 to 460 English words in 4 to 5 short paragraphs. Straightforward cases should stay near 320 words; complex or conflicting combinations may approach 460 words. Do not pad the response by repeating card definitions.
 14. Include at least two practical actions and at least one real-world signal the user can observe to judge whether the situation is moving in the predicted direction.
 15. Use probabilistic language such as “is more likely to,” “suggests,” “may develop into,” and “watch for.” Do not make guarantees. For financial, medical, or legal questions, do not replace professional advice or encourage irreversible high-risk action.
-16. In addition to the reading, generate exactly three focused follow-up questions that help the user examine unresolved variables in more detail. The questions should cover distinct angles such as the source of an opportunity, the main obstacle, a key person, a choice between paths, relative timing, or the next practical move.
-17. Follow-up questions must not repeat the original question, create fear or urgency, imply that the current reading is unreliable, promise greater accuracy from another reading, or mention payment, credits, or spending.
-18. Return only a valid JSON object. Do not use Markdown fences and do not add any text outside the JSON. The JSON format must be:
+16. In addition to the reading, generate exactly three focused follow-up divination questions. These are not questions from you to the user, not an intake form, and not requests for more background. Each one will be submitted verbatim when the user clicks it to begin a new reading.
+17. Do not require or prohibit any particular pronoun. A follow-up may use first person, second person, or a clearly defined object. Judge it by meaning: when clicked, it must work verbatim as a standalone next divination question, not as an intake question asking the user to provide background, facts, plans, resources, or self-assessment.
+18. Each question must be complete, standalone, and suitable for divination. Preserve the central object and any necessary time horizon from the original question. Ask about an unknown future outcome, the most likely opportunity, the main obstacle, a choice between paths, relative timing, or the most effective next move. Do not ask the user to report known facts, review past experiences, explain plans, or perform self-analysis.
+19. Do not invent premises that are absent from both the original question and the reading. For example, do not assume that the user's salary expectations are too high, that they previously missed an opportunity, or that they already have a referral network unless the source material explicitly supports it.
+20. Example of form only: if the original question is “Can I receive an offer I am satisfied with within two months?”, suitable follow-ups include “What type of role or company is most likely to lead to a satisfactory offer within two months?”, “What is the main factor that could prevent a satisfactory offer within that period?”, and “What adjustment is most likely to improve the chance of receiving one?” Unsuitable follow-ups include “Which roles are you currently applying for?”, “Have you previously missed an opportunity because of salary expectations?”, or “Who in your network can help you, and how will you use them?” These are unsuitable because they request known facts, review past experience, or assume unsupported resources and plans—not because they use a particular pronoun.
+21. Follow-up questions must not repeat the original question, create fear or urgency, imply that the current reading is unreliable, promise greater accuracy from another reading, or mention payment, credits, or spending.
+22. Return only a valid JSON object. Do not use Markdown fences and do not add any text outside the JSON. The JSON format must be:
 {
   "reading": "A complete 320-to-460-word English reading",
   "follow_up_questions": [
@@ -1143,7 +1205,11 @@ Write the final reading in natural English. Before writing, silently complete th
 8. Express timing only as how long from now. Never output a calendar date, named month, year, or weekday. Replace calendar anchors copied from the question with “within the period you asked about.”
 9. If signals conflict, explain the conflict as a realistic sequence, condition, or trade-off rather than forcing a purely positive or negative verdict.
 10. Include at least one concrete signal the user can observe and two or three practical next steps.
-11. Generate exactly three non-repetitive follow-up questions that explore distinct unresolved parts of the current reading.
+11. Generate exactly three clickable follow-up divination questions that can be submitted verbatim as the user's next request.
+12. Do not require or ban any pronoun. Judge each question by whether it works as a standalone divination request when clicked, not by whether it uses I, me, my, you, or your. Do not turn it into an intake question asking for known facts, background, current resources, plans, or self-assessment.
+13. Preserve the original subject and necessary time horizon. Each question must focus on one unresolved variable and remain understandable without the surrounding page.
+14. Do not ask for known facts, past experiences, current resources, plans, or self-assessment. Do not introduce unsupported assumptions.
+15. Prefer three distinct angles: the most likely opportunity or path, the main obstacle or condition, and the most effective next step or relative timing.
 
 Recommended reading structure:
 
@@ -1165,7 +1231,7 @@ function builtInBundle(locale: Locale): PromptBundle {
     ? {
       id: null,
       name: 'divination_zh',
-      version: 3,
+      version: 4,
       source: 'builtin',
       system: BUILTIN_ZH_SYSTEM_PROMPT,
       userTemplate: BUILTIN_ZH_USER_PROMPT,
@@ -1173,7 +1239,7 @@ function builtInBundle(locale: Locale): PromptBundle {
     : {
       id: null,
       name: 'divination_en',
-      version: 3,
+      version: 4,
       source: 'builtin',
       system: BUILTIN_EN_SYSTEM_PROMPT,
       userTemplate: BUILTIN_EN_USER_PROMPT,
@@ -1275,9 +1341,87 @@ function countNonWhitespaceCharacters(value: string): number {
   return value.replace(/\s/gu, '').length
 }
 
+function containsUnsupportedFollowUpPremise(
+  candidate: string,
+  sourceContext: string,
+  locale: Locale,
+): boolean {
+  const candidateLower = candidate.toLowerCase()
+  const sourceLower = sourceContext.toLowerCase()
+
+  const premiseTerms = locale === 'zh'
+    ? ['薪资', '工资', '期望过高', '内推', '人脉', '猎头', '错失机会', '竞争激烈', '裸辞', '转行']
+    : [
+      'salary',
+      'compensation',
+      'expectations are too high',
+      'referral',
+      'network',
+      'recruiter',
+      'missed opportunity',
+      'intense competition',
+      'quit without another job',
+      'career change',
+    ]
+
+  return premiseTerms.some((term) =>
+    candidateLower.includes(term.toLowerCase()) &&
+    !sourceLower.includes(term.toLowerCase())
+  )
+}
+
+function isValidFollowUpQuestion(
+  candidate: string,
+  originalQuestion: string,
+  reading: string,
+  locale: Locale,
+): boolean {
+  const clean = candidate.trim()
+  if (!clean) return false
+
+  if (locale === 'zh') {
+    const length = clean.replace(/\s/gu, '').length
+    if (length < 8 || length > 68) return false
+    // Pronouns are not quality gates. Reject semantic intake/interview questions instead.
+    if (/(?:过去|曾经|此前).*(?:是否|有没有|发生过|错过|遇到)|(?:是否有|有没有).*(?:经历|情况|人脉|资源|渠道|计划)|(?:你|您)(?:目前|当前|现在).*(?:投递|申请)(?:的|了)|(?:打算|计划)(?:如何|怎么|怎样)|请(?:回想|说明|描述|告诉|列出)/u.test(clean)) {
+      return false
+    }
+  } else {
+    const words = countWords(clean)
+    if (words < 6 || words > 34) return false
+    // Pronouns are not quality gates. Reject semantic intake/interview questions instead.
+    if (/\b(?:have|did)\s+(?:I|we|you)\s+(?:ever|previously)\b/iu.test(clean)) return false
+    if (/\b(?:tell me|describe|think back|please explain|please list)\b/iu.test(clean)) {
+      return false
+    }
+    if (/\b(?:which|what)\s+(?:roles?|jobs?|positions?|companies?|applications?|resources?|contacts?)\s+(?:are|do|did|have)\s+you\s+(?:currently\s+)?(?:applying|targeting|pursuing|have|know)\b/iu.test(clean)) {
+      return false
+    }
+    if (/\b(?:who\s+in\s+your\s+(?:network|contacts?)|how\s+(?:will|would|do)\s+you\s+(?:use|leverage))\b/iu.test(clean)) {
+      return false
+    }
+    if (/\b(?:are|do|have|did)\s+you\s+(?:currently|previously|already|ever)\b/iu.test(clean)) {
+      return false
+    }
+  }
+
+  const originalDomain = detectQuestionDomain(originalQuestion)
+  const candidateDomain = detectQuestionDomain(clean)
+  if (originalDomain !== 'general' && candidateDomain === 'general') {
+    return false
+  }
+
+  return !containsUnsupportedFollowUpPremise(
+    clean,
+    `${originalQuestion}\n${reading}`,
+    locale,
+  )
+}
+
 function normalizeQuestions(
   generated: string[],
   question: string,
+  reading: string,
   locale: Locale,
 ): string[] {
   const original = question.trim().replace(/[？?]+$/u, '')
@@ -1291,6 +1435,7 @@ function normalizeQuestions(
     const normalized = clean.toLowerCase().replace(/[\s？?.,，。!！]/gu, '')
     const originalNormalized = original.toLowerCase().replace(/[\s？?.,，。!！]/gu, '')
     if (!normalized || normalized === originalNormalized || seen.has(normalized)) continue
+    if (!isValidFollowUpQuestion(clean, question, reading, locale)) continue
 
     let finalQuestion = clean
     if (!/[？?]$/u.test(finalQuestion)) {
@@ -1301,6 +1446,7 @@ function normalizeQuestions(
     result.push(finalQuestion)
     if (result.length === 3) break
   }
+
   return result
 }
 
@@ -1518,6 +1664,7 @@ async function callDeepSeek(params: DeepSeekParams): Promise<ModelResult> {
         followUpQuestions: normalizeQuestions(
           parsed.followUpQuestions,
           params.question,
+          parsed.reading,
           params.locale,
         ),
         model,
@@ -1542,7 +1689,7 @@ async function callDeepSeek(params: DeepSeekParams): Promise<ModelResult> {
 
 // ===== src/index.ts =====
 const CREDITS_PER_DIVINATION = 10
-const FUNCTION_VERSION = '3.2.1-timing-hotfix'
+const FUNCTION_VERSION = '3.2.3-followup-semantic-hotfix'
 
 function cardTitleForRole(
   role: 'main' | 'auxiliary' | 'stage',
@@ -1755,7 +1902,7 @@ Deno.serve(async (req) => {
       }
     }
 
-    const deepseekApiKey = Deno.env.get('DEEPSEEK_API_KEY')
+    const deepseekApiKey = Deno.env.get('DEEPSEEK_API_KEY') 
 
     if (!deepseekApiKey) {
       return jsonError(
