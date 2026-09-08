@@ -7,6 +7,8 @@
 
 ## 已验证状态
 
+- 2026-09-08：首页“每日真实问题”增加完整预览。案例卡片保留问题两行、摘要三行并成为原生按钮；点击后以 Radix Dialog 完整展示问题、解读摘要与全部星曜，桌面居中、移动端近全屏、正文独立滚动，支持双语、44px 关闭区、焦点管理和 reduced-motion。多 Agent 设计、实现及 QA 完成；TypeScript、生产构建、首页 SSR（6 个 Dialog 触发器）、每日轮换 4/4、`./init.sh` 与 `git diff --check` 通过。当前无可连接图形浏览器，未做截图级视觉复核；本功能尚未部署。
+
 - 2026-09-07：管理后台分析精简升级至 V2。全站以隐私最小化的第一方随机标识采集匿名/登录 UV 与 PV，数据库仅保存域分离 SHA-256；页面只保留 UV、PV、总交易转化率、趋势、四阶段交易漏斗和每日明细。客户端不能声明结账或支付成功；结账以 Dodo Session 成功写入的 `checkout_started_at` 为准，支付以正式环境签名 Webhook 履约为准。远端 migration `20260907120551`、23 项事务断言、权限回读、Deno 3/3、TypeScript、生产构建及线上匿名幂等/非法事件/管理员 V2 响应均通过；Edge v2、payment-checkout v44 与 Vercel Production `dpl_HXeHVBPejb6EURm9ErwQ9rMmKwj5` 已上线，临时账号和事件已清理。
 
 - 2026-09-07：完成管理后台数据分析 V1。新增北京时间每日产品活动幂等采集、仅 service role 可调用的管理员聚合 RPC 与双重鉴权 `admin-analytics` Edge Function；后台增加 7/30/90 天、8 张指标卡、4 张趋势图和每日明细，覆盖活动/核心 DAU、占卜、新增、正式付费与分币种基准收入。PRD 与技术设计已写入 docs；远端 migration `20260907044256`、15 项事务断言、权限回读、Deno 2/2、TypeScript、生产构建和 90 天约 20.4ms 聚合通过。Edge v1 与 Vercel Production 已部署；真实临时 JWT 验证 401/403/200、活动重复写入只计一次且响应无敏感字段，测试账号及数据已清理，www 首页/后台/占卜/充值均返回 200。

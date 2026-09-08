@@ -1,6 +1,6 @@
 {
   "project": "Ziwei",
-  "last_updated": "2026-09-07",
+  "last_updated": "2026-09-08",
   "rules": {
     "single_active_feature": true,
     "passing_requires_evidence": true,
@@ -13,6 +13,29 @@
     "passing": "要求的验证已经通过，并且证据已经记录。"
   },
   "features": [
+    {
+      "id": "homepage-preview-001",
+      "priority": 0,
+      "area": "homepage",
+      "title": "首页每日案例完整预览",
+      "user_visible_behavior": "用户点击首页每日案例卡片后，可在当前页面完整查看问题、解读摘要和全部星曜，并在桌面及移动端安全关闭。",
+      "status": "passing",
+      "verification": [
+        "整张案例卡片为原生按钮，鼠标、触控和键盘均具备可访问的 Dialog 触发语义。",
+        "卡片继续截断摘要，弹窗完整显示问题、解读摘要和全部本地化星曜。",
+        "桌面居中、移动端近全屏，长内容仅在弹窗正文区域滚动。",
+        "Radix Dialog 提供焦点锁定、Escape/遮罩关闭和焦点归还，关闭按钮具有本地化名称及 44px 触控区。",
+        "双语、reduced-motion、超长内容换行和每日案例轮换不受影响。",
+        "TypeScript、生产构建、首页 SSR smoke、每日轮换测试和 git diff 检查通过。"
+      ],
+      "evidence": [
+        "2026-09-08：多 Agent 完成产品交互设计、前端实现及独立 QA；设计记录在 docs/home-example-preview-design.md。",
+        "2026-09-08：线上数据只读检查确认首页下发完整 question、interpretation_summary 与 stars；200 条双语数据完整，最长英文摘要 2069 字符。",
+        "2026-09-08：本地首页 HTTP 200，SSR 包含 6 个 aria-haspopup=dialog 的案例触发器、12 处双语预览提示数据及 line-clamp-2/3 摘要结构。",
+        "2026-09-08：npx tsc --noEmit、Next.js 生产构建、每日轮换测试 4/4、./init.sh 和 git diff --check 通过。"
+      ],
+      "notes": "当前环境没有可连接的图形浏览器，未完成截图级视觉复核；Radix 行为、响应式样式、语义 DOM、构建和代码审查已验证。本功能未部署。"
+    },
     {
       "id": "analytics-001",
       "priority": 0,

@@ -11,8 +11,8 @@ import { Sparkles, Compass, Shield, Sun, ArrowRight, MapPin, Star } from 'lucide
 import { useEffect, useState, useMemo, useRef } from 'react'
 import { fortuneApi, referralApi } from '@/api'
 import { useDailyBlessing } from '@/hooks/useDailyBlessing'
-import { getCardById } from '@/lib/cards-data'
 import { setRefCookie } from '@/lib/referral'
+import ExamplePreviewCard, { type PreviewExample } from '@/components/home/ExamplePreviewCard'
 
 interface AlmanacData {
   date: string
@@ -24,14 +24,7 @@ interface AlmanacData {
   clash: string
 }
 
-interface Example {
-  id: string
-  locale: 'zh' | 'en'
-  pair_id: string
-  question: string
-  interpretation_summary: string
-  stars: string[]
-}
+type Example = PreviewExample
 
 interface HomePageClientProps {
   examples: Example[]
@@ -537,52 +530,10 @@ export default function HomePageClient({ examples: initialExamples }: HomePageCl
               className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
             >
               {examples.map((example, idx) => {
-                const starId = example.stars[0] || ''
-                const card = getCardById(starId)
-                const palaceName = card
-                  ? (language === 'zh' ? card.nameZh : card.nameEn)
-                  : (language === 'zh' ? '命宫' : 'Life Palace')
                 const gradient = PALACE_GRADIENTS[idx % PALACE_GRADIENTS.length]
                 return (
                   <motion.div key={example.id} variants={itemVariants}>
-                    <Card className="h-full bg-[#0D1E3C] border border-white/[0.08] hover:border-[#D4AF37]/30 transition-all hover:-translate-y-1 hover:shadow-xl overflow-hidden">
-                      {/* Palace header band */}
-                      <div className={`bg-gradient-to-r ${gradient} px-5 py-3`}>
-                        <span className="text-white font-semibold text-sm tracking-wide">
-                          {palaceName}
-                        </span>
-                      </div>
-                      <CardContent className="p-5">
-                        <div className="flex items-center gap-2 text-sm text-[#D4AF37]/70 mb-3">
-                          <Sparkles className="h-4 w-4" />
-                          {t('home.examples.question')}
-                        </div>
-                        <h3 className="text-base font-semibold text-white mb-3 line-clamp-2">
-                          {example.question}
-                        </h3>
-                        <p className="text-gray-300 text-sm line-clamp-3 mb-4">
-                          {example.interpretation_summary}
-                        </p>
-                        <div className="flex flex-wrap gap-1.5">
-                          {(example.stars.length > 1
-                            ? example.stars.slice(1, 4).map(id => {
-                                const c = getCardById(id)
-                                return c ? (language === 'zh' ? c.nameZh : c.nameEn) : id
-                              })
-                            : language === 'zh'
-                              ? ['财帛宫', '官禄宫']
-                              : ['Wealth', 'Career']
-                          ).map((tag, i) => (
-                            <span
-                              key={i}
-                              className="px-2 py-0.5 rounded text-xs bg-purple-500/20 text-purple-200 border border-purple-500/20"
-                            >
-                              {tag}
-                            </span>
-                          ))}
-                        </div>
-                      </CardContent>
-                    </Card>
+                    <ExamplePreviewCard example={example} language={language} gradient={gradient} />
                   </motion.div>
                 )
               })}
