@@ -4,9 +4,10 @@ import { createServiceClient } from '../_shared/client.ts'
 import { getAuthenticatedUser } from '../_shared/auth.ts'
 import { jsonOk, jsonError } from '../_shared/response.ts'
 
-type PackageId = 'standard' | 'premium' | 'ultimate'
+type PackageId = 'basic' | 'standard' | 'premium' | 'ultimate'
 
 const PACKAGES: Record<PackageId, { credits: number; price: number; currency: 'CNY' | 'USD'; productEnv: string }> = {
+  basic: { credits: 10, price: 3.99, currency: 'USD', productEnv: 'DODO_PRODUCT_ID_BASIC' },
   standard: { credits: 30, price: 9.99, currency: 'USD', productEnv: 'DODO_PRODUCT_ID_STANDARD' },
   premium: { credits: 60, price: 18.99, currency: 'USD', productEnv: 'DODO_PRODUCT_ID_PREMIUM' },
   ultimate: { credits: 120, price: 31.99, currency: 'USD', productEnv: 'DODO_PRODUCT_ID_ULTIMATE' },

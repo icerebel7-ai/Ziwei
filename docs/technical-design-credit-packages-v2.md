@@ -77,10 +77,10 @@
 
 ## 5. 应用改动
 
-- `payment-checkout`: 仅 `standard/premium/ultimate`，数值 30/$9.99、60/$18.99、120/$31.99；Test/Live 新商品分别使用现有环境后缀，缺配置安全失败。
+- `payment-checkout`: 仅 `basic/standard/premium/ultimate`，数值 10/$3.99、30/$9.99、60/$18.99、120/$31.99；Test/Live 商品分别使用现有环境后缀，缺配置安全失败。
 - `payment-webhook`: payment success 调新版 RPC；refund success 做严格对账。未确认的 Dodo 事件名或 payload 字段不凭猜测实现，先保存 fixture 并按官方当前文档/真实 Test webhook 固化。
 - `divination-draw`: 删除 read-modify-write，改用事务 RPC；只保存一次 divination。
-- `RechargePage`: 三列卡片、推荐/最划算、单次价格、可恢复支付状态。
+- `RechargePage`: 四档响应式卡片、推荐/最划算、单次价格、可恢复支付状态。
 - i18n/legal/Profile：统一中英文；退款政策改为 14 天内整包完全未使用；购买状态可查询。
 
 ## 6. 安全与一致性
@@ -96,13 +96,13 @@
 
 数据库：新用户仅发一次、历史余额不变、并发消费不超扣、跨批次 paid FIFO、同 request ID 不双扣、支付 webhook 重放只发一次、匿名/登录用户不可写敏感表、整包退款冻结/成功/失败/重复/乱序、异常余额进入人工审核。
 
-应用：三档中英文数值、basic 400、客户端伪造字段无效、支付回跳先于/晚于 webhook、延迟可重试、URL 终态清理、375/768/1280 布局和键盘焦点。
+应用：四档中英文数值、未知套餐 400、客户端伪造字段无效、支付回跳先于/晚于 webhook、延迟可重试、URL 终态清理、375/768/1280 布局和键盘焦点。
 
-命令：`./init.sh`、`npx tsc --noEmit`、`npm run build`、Deno check/test、迁移验证、`git diff --check`。外部验收：Test 三档各一笔支付与一笔整单退款；Live 先管理员白名单最低档一笔。
+命令：`./init.sh`、`npx tsc --noEmit`、`npm run build`、Deno check/test、迁移验证、`git diff --check`。外部验收：Test 四档各一笔支付与一笔整单退款；Live 先管理员白名单最低档一笔。
 
 ## 8. 部署与回滚
 
-1. 创建 Dodo Test/Live 三个新商品并准备六个 ID。
+1. 创建 Dodo Test/Live 四个商品并准备八个 ID。
 2. 进入短维护窗，暂停 Checkout/占卜。
 3. 应用向后兼容数据库迁移并完成 legacy 对账。
 4. 部署支付 webhook、checkout、占卜和奖励服务端。

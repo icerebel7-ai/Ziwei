@@ -1,6 +1,6 @@
 {
   "project": "Ziwei",
-  "last_updated": "2026-09-08",
+  "last_updated": "2026-09-09",
   "rules": {
     "single_active_feature": true,
     "passing_requires_evidence": true,
@@ -29,6 +29,7 @@
         "TypeScript、生产构建、首页 SSR smoke、每日轮换测试和 git diff 检查通过。"
       ],
       "evidence": [
+        "2026-09-09：新增 10 积分/$3.99 单次包；Test/Live Product ID 已更新至 Supabase Secrets，payment-checkout 与 Vercel Production dpl_6PGu1YUEPASFXhm4yihdrZrbVPjS 已部署。./init.sh、TypeScript、Next.js 生产构建、Deno check、线上未认证 401 smoke 与 git diff 检查通过；等待 Test Mode 真实支付验收。",
         "2026-09-08：多 Agent 完成产品交互设计、前端实现及独立 QA；设计记录在 docs/home-example-preview-design.md。",
         "2026-09-08：线上数据只读检查确认首页下发完整 question、interpretation_summary 与 stars；200 条双语数据完整，最长英文摘要 2069 字符。",
         "2026-09-08：本地首页 HTTP 200，SSR 包含 6 个 aria-haspopup=dialog 的案例触发器、12 处双语预览提示数据及 line-clamp-2/3 摘要结构。",
@@ -89,10 +90,10 @@
       "priority": 0,
       "area": "payment",
       "title": "重构积分套餐、免费体验与退款账本",
-      "user_visible_behavior": "新用户获得一次免费占卜，付费用户选择三档积分包，所有积分消费和退款均可追溯且不会重复处理。",
+      "user_visible_behavior": "新用户获得一次免费占卜，付费用户可选择包含单次包在内的四档积分包，所有积分消费和退款均可追溯且不会重复处理。",
       "status": "in_progress",
       "verification": [
-        "充值页与 Checkout 只接受 30/$9.99、60/$18.99、120/$31.99 三档。",
+        "充值页与 Checkout 只接受 10/$3.99、30/$9.99、60/$18.99、120/$31.99 四档。",
         "邮箱已验证的新用户只获得一次 10 积分免费体验。",
         "余额只能由服务端原子事务改动，并发消费不超扣。",
         "支付发放、积分消费和整包退款有批次流水且幂等。",
@@ -108,7 +109,7 @@
         "2026-09-01：六个 Test/Live 商品 ID 已配置；Ultimate 最终价格为 $31.99。远端账本迁移与权限加固已应用，6 个历史余额批次对账差异为 0。",
         "2026-09-01：支付环境已切 Test Mode，新 Checkout、占卜 Edge Function 与 Vercel 前端部署成功，www 充值页返回 200。"
       ],
-      "notes": "当前唯一实施功能。正式开放仍依赖三档 Test 支付、真实退款 webhook fixture、退款状态机和法律文案复核。"
+      "notes": "当前唯一实施功能。正式开放仍依赖四档 Test 支付、真实退款 webhook fixture、退款状态机和法律文案复核。"
     },
     {
       "id": "payment-001",

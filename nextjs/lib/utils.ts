@@ -82,6 +82,14 @@ export const CREDITS_PER_DIVINATION = 10
 
 export const RECHARGE_PACKAGES = [
   {
+    id: 'basic',
+    credits: 10,
+    price: 3.99,
+    label: { zh: '单次包', en: 'Single Reading' },
+    popular: false,
+    dodoProductId: 'DODO_PRODUCT_ID_BASIC',
+  },
+  {
     id: 'standard',
     credits: 30,
     price: 9.99,

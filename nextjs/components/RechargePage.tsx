@@ -77,7 +77,7 @@ export default function RechargePage() {
 
   return (
     <div className="min-h-screen py-8 px-4">
-      <div className="container mx-auto max-w-5xl">
+      <div className="container mx-auto max-w-6xl">
         <div className="flex items-center gap-4 mb-8">
           <Button
             variant="ghost"
@@ -141,7 +141,7 @@ export default function RechargePage() {
           </div>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6">
           {RECHARGE_PACKAGES.map((pkg, index) => (
             <motion.div
               key={pkg.id}
