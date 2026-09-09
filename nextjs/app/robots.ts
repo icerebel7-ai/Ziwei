@@ -5,6 +5,6 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       { userAgent: '*', allow: '/', disallow: ['/admin', '/profile', '/history', '/recharge'] }
     ],
-    sitemap: 'https://whatsfate.net/sitemap.xml',
+    sitemap: 'https://www.whatsfate.net/sitemap.xml',
   }
 }

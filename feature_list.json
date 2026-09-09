@@ -14,6 +14,28 @@
   },
   "features": [
     {
+      "id": "seo-sitemap-001",
+      "priority": 0,
+      "area": "seo",
+      "title": "补全动态 sitemap 并恢复公开文章读取",
+      "user_visible_behavior": "搜索引擎能读取已发布知识文章和分类的完整 sitemap，公开文章可匿名正常访问，登录及私人页面不进入站点地图。",
+      "status": "passing",
+      "verification": [
+        "app/sitemap.ts 自动分页加载全部已发布文章，按小时重新验证，查询错误不生成残缺 sitemap。",
+        "sitemap 包含公开文章、非空分类和公开静态入口，排除 auth/divination/admin/profile/history/recharge。",
+        "文章 lastmod 对应 updated_at；sitemap、robots 与公开 SEO 页 canonical 统一 www 域名。",
+        "匿名用户能读已发布文章，不能读草稿或写文章；非管理员不能修改文章。",
+        "init、TypeScript、生产构建及线上 XML/页面 smoke 通过。"
+      ],
+      "evidence": [
+        "2026-09-09：修复基线 articles RLS 调用 is_admin 权限错误造成的知识页 500；远端 migration 20260909141432 已应用，事务安全测试与策略回读通过。",
+        "2026-09-09：数据库逐条核对 110 篇文章及更新时间；XML 共 121 个唯一 URL（110 篇文章、6 个分类、5 个公开入口），排除路径和 robots 检查通过。",
+        "2026-09-09：./init.sh、TypeScript、Next.js 生产构建、git diff --check 通过；本地生产启动与线上各 17 页 HTTP/canonical smoke 通过。",
+        "2026-09-09：Vercel Production dpl_7yPe25hU6yhJRPV7GLntkwdyyQM3 已上线 www.whatsfate.net。"
+      ],
+      "notes": "GSC sitemap 尚未提交；实际 Google 收录非本功能完成条件。数据库安全 advisors 17 项既有告警无 articles 项，另行处理。"
+    },
+    {
       "id": "homepage-preview-001",
       "priority": 0,
       "area": "homepage",

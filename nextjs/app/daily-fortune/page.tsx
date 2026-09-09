@@ -10,16 +10,16 @@ export async function generateMetadata(): Promise<Metadata> {
     description: `Today's Gan-Zhi almanac and AI-powered Zi Wei Dou Shu fortune reading for ${today}. Discover auspicious activities, wealth direction, and daily guidance.`,
     keywords: ['daily fortune', 'zi wei dou shu today', 'gan zhi calendar', 'chinese almanac', 'daily horoscope'],
     alternates: {
-      canonical: 'https://whatsfate.net/daily-fortune',
+      canonical: 'https://www.whatsfate.net/daily-fortune',
       languages: {
-        'zh': 'https://whatsfate.net/daily-fortune?lang=zh',
-        'en': 'https://whatsfate.net/daily-fortune?lang=en',
+        'zh': 'https://www.whatsfate.net/daily-fortune?lang=zh',
+        'en': 'https://www.whatsfate.net/daily-fortune?lang=en',
       },
     },
     openGraph: {
       title: `Daily Fortune — ${today} | WhatsFate`,
       description: `Your Zi Wei Dou Shu daily reading for ${today}`,
-      url: 'https://whatsfate.net/daily-fortune',
+      url: 'https://www.whatsfate.net/daily-fortune',
     },
   }
 }
@@ -38,7 +38,7 @@ export default function DailyFortunePage() {
           '@type': 'Article',
           'headline': `Daily Zi Wei Dou Shu Fortune — ${todayLabel}`,
           'datePublished': today,
-          'publisher': { '@type': 'Organization', 'name': 'WhatsFate', 'url': 'https://whatsfate.net' },
+          'publisher': { '@type': 'Organization', 'name': 'WhatsFate', 'url': 'https://www.whatsfate.net' },
         })}}
       />
       <DailyFortuneClient />

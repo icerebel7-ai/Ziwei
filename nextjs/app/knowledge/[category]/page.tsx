@@ -53,11 +53,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: `${meta.zh} · 紫微斗数知识库 — WhatsFate`,
     description: meta.descZh,
-    alternates: { canonical: `https://whatsfate.net/knowledge/${category}` },
+    alternates: { canonical: `https://www.whatsfate.net/knowledge/${category}` },
     openGraph: {
       title: `${meta.en} — Zi Wei Dou Shu Knowledge Base`,
       description: meta.descEn,
-      url: `https://whatsfate.net/knowledge/${category}`,
+      url: `https://www.whatsfate.net/knowledge/${category}`,
     },
   }
 }

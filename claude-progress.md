@@ -2,10 +2,15 @@
 
 ## 当前功能
 
+- 本轮按用户指定完成 `seo-sitemap-001`：动态 sitemap 与公开文章读取修复，已部署并验证；后续恢复原 payment-002 验收。
 - `payment-002`：重构积分套餐、免费体验与退款账本。
 - 状态：进行中。
 
 ## 已验证状态
+
+- 2026-09-09：`seo-sitemap-001` 完成。沿用 Next.js `app/sitemap.ts`，使用无 Cookie 的匿名 Supabase 客户端分页读取已发布文章，按小时重新验证；当前包含 110 篇文章、6 个非空分类、首页/每日运势/三项政策页，共 121 个唯一 URL。移除 `/auth` 和需要登录的 `/divination`，其他私人页面不入表；文章 lastmod 使用数据库 updated_at，静态页不再伪造每日更新时间。sitemap、robots、首页/每日运势/知识页 canonical 与 metadataBase 统一 www 域名。
+- 2026-09-09：开工 smoke 发现知识页 HTTP 500，原因为 articles 管理策略对 PUBLIC 调用仅 authenticated 可执行的 is_admin()。窄范围 migration `20260909141432_restore_public_article_reads.sql` 将该策略限定 authenticated 并显式设置 WITH CHECK，保留匿名已发布文章只读策略；已应用远端。事务测试 `server/supabase/tests/public_article_reads.sql` 验证匿名公开读取、草稿不可读、不可增改删及非管理员不可读草稿/修改文章，测试数据全部回滚；权限回读正确。安全 advisors 的 17 项既有告警无 articles 项，未扩展到无关安全治理。本机无本地 Postgres，因此使用 CLI 创建迁移、远端事务验证和 linked push。
+- 2026-09-09：`./init.sh`、TypeScript、生产构建、`git diff --check` 通过；110 篇公开文章 URL 与 lastmod 逐条匹配数据库。开发 smoke 曾出现首页 webpack 模块错误，切换至生产启动后复核无报错。生产启动与线上均通过 XML 121 条/唯一性/排除路径/robots、6 类分类及各一篇代表文章和 5 个静态入口共 17 页 HTTP 200/canonical 检查。Vercel Production `dpl_7yPe25hU6yhJRPV7GLntkwdyyQM3` 已绑定 www.whatsfate.net。
 
 - 2026-09-09：增加 `basic` 单次占卜包（10 积分/$3.99 USD），充值页改为四档响应式布局，Checkout 恢复服务端 `basic` 白名单。Test/Live Product ID 已写入 Supabase Secrets，`payment-checkout` 与 Vercel Production `dpl_6PGu1YUEPASFXhm4yihdrZrbVPjS` 已部署；`./init.sh`、TypeScript、生产构建、Deno check 与线上未认证 401 smoke 通过，等待 Test Mode 真实支付验收。未提交代码。
 
@@ -85,6 +90,8 @@
 - 已移除 Paddle.js 依赖、前端适配器、运行时配置和公开品牌文案。
 
 ## 尚待外部验收
+
+- 将 `https://www.whatsfate.net/sitemap.xml` 提交至 GSC；本轮未操作 GSC，实际抓取和收录需后续观察。
 
 - 完成退款流程验证；当前 `refund.succeeded` 只确认事件，不会自动冲正积分。
 - 在 Dodo Dashboard 归档临时商品 `pdt_0Nmb33Tux3u9tBMs4r6SC`。

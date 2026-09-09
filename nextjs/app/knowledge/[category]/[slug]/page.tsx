@@ -26,11 +26,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: `${data.title_zh} — WhatsFate 紫微斗数知识库`,
     description: data.summary_zh || data.title_zh,
-    alternates: { canonical: `https://whatsfate.net/knowledge/${data.category}/${data.slug}` },
+    alternates: { canonical: `https://www.whatsfate.net/knowledge/${data.category}/${data.slug}` },
     openGraph: {
       title: `${data.title_en} — WhatsFate`,
       description: data.summary_en || data.title_en,
-      url: `https://whatsfate.net/knowledge/${data.category}/${data.slug}`,
+      url: `https://www.whatsfate.net/knowledge/${data.category}/${data.slug}`,
     },
   }
 }

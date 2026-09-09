@@ -12,7 +12,7 @@ import AnalyticsPageView from '@/components/AnalyticsPageView'
 const inter = Inter({ subsets: ['latin'] })
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://whatsfate.net'),
+  metadataBase: new URL('https://www.whatsfate.net'),
   title: { default: 'WhatsFate — Zi Wei Dou Shu AI Divination', template: '%s | WhatsFate' },
   description: 'Discover your destiny through AI-powered Zi Wei Dou Shu (Purple Star Astrology). Bilingual Chinese/English divination platform.',
   openGraph: {

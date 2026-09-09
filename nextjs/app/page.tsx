@@ -11,13 +11,13 @@ export const metadata: Metadata = {
   description: 'Unlock your destiny with AI-powered Purple Star Astrology. Free daily fortune, personalized Zi Wei Dou Shu readings in Chinese and English.',
   keywords: ['zi wei dou shu', 'purple star astrology', 'chinese astrology', 'daily fortune', 'divination'],
   alternates: {
-    canonical: 'https://whatsfate.net',
-    languages: { 'zh': 'https://whatsfate.net?lang=zh', 'en': 'https://whatsfate.net?lang=en' },
+    canonical: 'https://www.whatsfate.net',
+    languages: { 'zh': 'https://www.whatsfate.net?lang=zh', 'en': 'https://www.whatsfate.net?lang=en' },
   },
   openGraph: {
     title: 'WhatsFate — AI Zi Wei Dou Shu',
     description: 'Your personalized destiny reading powered by ancient Chinese astrology and modern AI.',
-    url: 'https://whatsfate.net',
+    url: 'https://www.whatsfate.net',
   },
 }
 
