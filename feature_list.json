@@ -1,6 +1,6 @@
 {
   "project": "Ziwei",
-  "last_updated": "2026-09-09",
+  "last_updated": "2026-09-10",
   "rules": {
     "single_active_feature": true,
     "passing_requires_evidence": true,
@@ -13,6 +13,31 @@
     "passing": "要求的验证已经通过，并且证据已经记录。"
   },
   "features": [
+    {
+      "id": "analytics-002",
+      "priority": 0,
+      "area": "admin",
+      "title": "管理统计 UV 按 UID 去重并单列未登录访客",
+      "user_visible_behavior": "管理页展示今日登录 UV、未登录访客、PV 和周期登录用户付费率；趋势与每日明细同时体现登录及未登录访问。",
+      "status": "in_progress",
+      "verification": [
+        "同一 UID 跨浏览器只计一次，共享浏览器的不同 UID 分别计数。",
+        "未登录访客按浏览器去重，匿名转登录可以出现在两项，不相加、不推断是否注册。",
+        "PV 包含两种状态，事件重放和 recharge_view 不额外增加 PV。",
+        "7/30/90 天日期、每日/今日一致性和周期 UID 去重通过。",
+        "聚合权限隔离、服务端认证 UID、支付事实来源保持有效。",
+        "TypeScript、生产构建、Edge 校验、数据库事务断言和启动 smoke 通过。",
+        "迁移、Edge Function、前端发布后，真实管理员验证新口径及页面。"
+      ],
+      "evidence": [
+        "2026-09-10：按用户要求实现 analytics-002（V3 登录 UID / 未登录浏览器分开统计），尚未发布。新增 get_admin_analytics_v3，今日 UV 按 user_id 去重、anonymousUv 按无 UID 事件的浏览器哈希去重，PV 保留全部浏览；漏斗访问和充值按 UID。四卡、三条趋势线、每日新增列及双语说明已接入，明确两类人数可重叠且不能相加。旧 V2 RPC 保留，前端拒绝旧响应冒充新口径。",
+        "2026-09-10：linked 事务运行新函数与 23 项 pgTAP 断言全部通过，并收集全部断言、失败即抛错；真实 SQL 的 7/30/90 天响应通过 Edge 校验。回读临时 V3 函数已回滚、临时账号及事件为 0。Deno 测试 3/3、Edge 类型检查、./init.sh、带系统 CA 的生产构建、生产启动首页及 /admin HTTP 200、git diff --check 通过。linked dry-run 仅识别 20260910024352_analytics_uid_v3.sql；未应用远端或部署 Edge/前端。",
+        "2026-09-10：排查管理页“数据加载失败”，真实管理员请求旧 Edge 返回 HTTP 200/definitionVersion=2；本地 getAnalytics 只接受 V3，触发 ANALYTICS_VERSION_MISMATCH 后被 UI 通用错误文案遮蔽。远端 get_admin_analytics_v3 不存在，下载的 Edge 源码仍调用 V2；Vercel 当时仍为 9 月 9 日版本。根因是上一轮仅提交代码、未完成后端/前端同步发布，非数据丢失或管理员权限故障。",
+        "2026-09-10：已应用 migration 20260910024352，部署 admin-analytics revision 4（definitionVersion=3，verify_jwt=true），发布 Vercel Production dpl_2Ki6nLRcFQv4PxaX9mTRFUTMtjYB 并绑定 www.whatsfate.net；页面针对版本不同步显示明确双语提示。",
+        "2026-09-10：正式已部署函数的 23 项事务断言全通过；真实管理员 7/30/90 天 HTTP 200、V3 契约校验与前端实际 getAnalytics() 经真实 HTTP 调用均通过。检查时今日登录 UV=1、未登录访客=3、PV=6。匿名 401、普通用户 403，聚合仅 service_role 可执行；17 项既有安全告警无新增。Deno 3/3、Edge check、./init.sh、生产构建与 git diff --check 通过；本地/线上 /admin HTTP 200，线上 JS 已包含 V3 字段、标签和专用错误提示。临时账号已撤销会话并删除，敏感测试状态文件已删除。当前浏览器工具仍无可用实例，未做截图验收。"
+      ],
+      "notes": "2026-09-10 已完成线上发布与真实管理员 API/前端 getAnalytics 验证，数据加载失败已消除；保留 in_progress 等待真实浏览器页面人工复核（工具无可连接浏览器）。未登录无法可靠区分是否注册、删除账号历史 UID 置空的限制保留。详见 docs/admin-analytics-v3.md。"
+    },
     {
       "id": "seo-sitemap-001",
       "priority": 0,
@@ -80,7 +105,8 @@
         "2026-09-07：线上匿名 RPC 首次写入返回 true、同 event_id 重放返回 false、伪造 payment_success 返回 400；数据库确认只保存一行 32 字节哈希，测试事件随后删除。",
         "2026-09-07：admin-analytics Edge v2 线上匿名返回 401，临时管理员真实 JWT 返回 200、definitionVersion 2、30 条连续日期及完整漏斗；测试账号/Profile 已删除。",
         "2026-09-07：Deno check、Deno 测试 3/3、./init.sh、TypeScript、Next.js 生产构建和 git diff --check 通过。",
-        "2026-09-07：admin-analytics v2、payment-checkout v44 与 Vercel Production dpl_HXeHVBPejb6EURm9ErwQ9rMmKwj5 已部署；首页、管理后台、充值和隐私页均返回 200。"
+        "2026-09-07：admin-analytics v2、payment-checkout v44 与 Vercel Production dpl_HXeHVBPejb6EURm9ErwQ9rMmKwj5 已部署；首页、管理后台、充值和隐私页均返回 200。",
+        "2026-09-09：按用户要求只读核查管理页 UV/PV 代码：顶部为北京时间今日值；趋势/明细为所选 7/30/90 天逐日值，漏斗访问为周期去重浏览器数。确认 localStorage UUID、1 秒客户端去重、event_id 入库幂等、白名单路径及上报失败不重试；未修改业务代码，未重新核验线上数据库，./init.sh 通过。"
       ],
       "notes": "UV 使用浏览器随机第一方标识，清理存储或更换设备会产生新访客，因此用于运营趋势而非财务审计。采集上线前日期显示不可用；管理后台不计入访问。"
     },
@@ -276,6 +302,24 @@
       ],
       "evidence": [],
       "notes": ""
+    },
+    {
+      "id": "domain-redirect-001",
+      "priority": 1,
+      "area": "deployment",
+      "title": "新增 fatehub.life 永久跳转域名",
+      "user_visible_behavior": "fatehub.life 与 www.fatehub.life 永久跳转至 https://www.whatsfate.net，保留路径和查询参数。",
+      "status": "in_progress",
+      "verification": [
+        "Vercel 两域名 redirect=www.whatsfate.net、redirectStatusCode=308。",
+        "DNS 指向 Vercel，HTTPS 证书有效，首页及带路径/查询参数的跳转实测通过。"
+      ],
+      "evidence": [
+        "2026-09-09：./init.sh 通过，现有主站 HTTP 200。Vercel 项目 prj_xrUBVRd9XEN8sx2eWPT9adwN9gqp 已新增两个域名，API 返回 verified=true、308 跳转。",
+        "2026-09-09：两域名 config API 均 misconfigured=true；NS 指向 Namecheap 联系信息验证服务器。推荐 A：216.198.79.1、64.29.17.1；www CNAME：d6dfabf0a41845eb.vercel-dns-017.com。",
+        "2026-09-09 22:59 CST：用户已配置 Host Records 后复查，Google DoH 仍返回验证 NS 及 A=198.54.117.242；两域名 Vercel misconfigured=true。HTTP 实测由 namecheap-web 返回联系人验证页，HTTPS 握手失败；尚未生效，需先解除 Namecheap 联系人验证限制。"
+      ],
+      "notes": "等待用户完成 Namecheap 联系邮箱验证及 DNS 设置，再验证 HTTPS、跳转目标、路径和查询参数；当前不可标记完成。"
     }
   ]
 }

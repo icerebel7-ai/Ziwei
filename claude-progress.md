@@ -2,11 +2,32 @@
 
 ## 当前功能
 
+- 本轮用户指定 `analytics-002`：登录 UV 按 UID 去重，未登录访客单列。已部署并通过真实管理员请求及前端 API 链路验证，待人工截图复核。
+
 - 本轮按用户指定完成 `seo-sitemap-001`：动态 sitemap 与公开文章读取修复，已部署并验证；后续恢复原 payment-002 验收。
 - `payment-002`：重构积分套餐、免费体验与退款账本。
 - 状态：进行中。
 
+## 域名配置待续（2026-09-09）
+
+- 2026-09-09 22:59 CST：用户已配置 Host Records 后复查，Google DoH 仍返回验证 NS 及 A=198.54.117.242；两域名 Vercel misconfigured=true。HTTP 实测由 namecheap-web 返回联系人验证页，HTTPS 握手失败；尚未生效，需先解除 Namecheap 联系人验证限制。
+
+- 用户指定新增 fatehub.life（Namecheap），使用统一跳转方案。Vercel 已添加根域及 www，均为 308 → www.whatsfate.net，verified=true。
+- DNS 尚未生效：两域名 misconfigured=true，NS 为 verify-contact-details.namecheap.com / failed-whois-verification.namecheap.com；等待用户完成联系人邮箱验证。
+- Namecheap DNS：@ 两条 A 分别为 216.198.79.1、64.29.17.1；www CNAME 为 d6dfabf0a41845eb.vercel-dns-017.com。来源为 Vercel config API。
+- ./init.sh 通过，现有主站 HTTP 200。后续需回读 DNS/config，实测两域名 HTTPS 及路径/查询参数保留，之后再将 domain-redirect-001 标记 passing。未修改应用代码或重新部署。
+
 ## 已验证状态
+
+- 2026-09-10：排查管理页“数据加载失败”，真实管理员请求旧 Edge 返回 HTTP 200/definitionVersion=2；本地 getAnalytics 只接受 V3，触发 ANALYTICS_VERSION_MISMATCH 后被 UI 通用错误文案遮蔽。远端 get_admin_analytics_v3 不存在，下载的 Edge 源码仍调用 V2；Vercel 当时仍为 9 月 9 日版本。根因是上一轮仅提交代码、未完成后端/前端同步发布，非数据丢失或管理员权限故障。
+- 2026-09-10：已应用 migration 20260910024352，部署 admin-analytics revision 4（definitionVersion=3，verify_jwt=true），发布 Vercel Production dpl_2Ki6nLRcFQv4PxaX9mTRFUTMtjYB 并绑定 www.whatsfate.net；页面针对版本不同步显示明确双语提示。
+- 2026-09-10：正式已部署函数的 23 项事务断言全通过；真实管理员 7/30/90 天 HTTP 200、V3 契约校验与前端实际 getAnalytics() 经真实 HTTP 调用均通过。检查时今日登录 UV=1、未登录访客=3、PV=6。匿名 401、普通用户 403，聚合仅 service_role 可执行；17 项既有安全告警无新增。Deno 3/3、Edge check、./init.sh、生产构建与 git diff --check 通过；本地/线上 /admin HTTP 200，线上 JS 已包含 V3 字段、标签和专用错误提示。临时账号已撤销会话并删除，敏感测试状态文件已删除。当前浏览器工具仍无可用实例，未做截图验收。
+
+- 2026-09-10：按用户要求实现 analytics-002（V3 登录 UID / 未登录浏览器分开统计），尚未发布。新增 get_admin_analytics_v3，今日 UV 按 user_id 去重、anonymousUv 按无 UID 事件的浏览器哈希去重，PV 保留全部浏览；漏斗访问和充值按 UID。四卡、三条趋势线、每日新增列及双语说明已接入，明确两类人数可重叠且不能相加。旧 V2 RPC 保留，前端拒绝旧响应冒充新口径。
+- 2026-09-10：linked 事务运行新函数与 23 项 pgTAP 断言全部通过，并收集全部断言、失败即抛错；真实 SQL 的 7/30/90 天响应通过 Edge 校验。回读临时 V3 函数已回滚、临时账号及事件为 0。Deno 测试 3/3、Edge 类型检查、./init.sh、带系统 CA 的生产构建、生产启动首页及 /admin HTTP 200、git diff --check 通过。linked dry-run 仅识别 20260910024352_analytics_uid_v3.sql；未应用远端或部署 Edge/前端。
+- 本轮无可连接图形浏览器（browser 列表为空），未做真实管理员页面/截图验收；发布顺序为 migration → admin-analytics Edge → Next.js，之后验证真实管理员 7/30/90 天页面。未登录状态无法可靠区分是否注册；账号删除使旧事件 UID 置空的既有限制保留。详见 docs/admin-analytics-v3.md。
+
+- 2026-09-09：按用户要求只读核查管理页 UV/PV 代码：顶部为北京时间今日值；趋势/明细为所选 7/30/90 天逐日值，漏斗访问为周期去重浏览器数。确认 localStorage UUID、1 秒客户端去重、event_id 入库幂等、白名单路径及上报失败不重试；未修改业务代码，未重新核验线上数据库，./init.sh 通过。
 
 - 2026-09-09：`seo-sitemap-001` 完成。沿用 Next.js `app/sitemap.ts`，使用无 Cookie 的匿名 Supabase 客户端分页读取已发布文章，按小时重新验证；当前包含 110 篇文章、6 个非空分类、首页/每日运势/三项政策页，共 121 个唯一 URL。移除 `/auth` 和需要登录的 `/divination`，其他私人页面不入表；文章 lastmod 使用数据库 updated_at，静态页不再伪造每日更新时间。sitemap、robots、首页/每日运势/知识页 canonical 与 metadataBase 统一 www 域名。
 - 2026-09-09：开工 smoke 发现知识页 HTTP 500，原因为 articles 管理策略对 PUBLIC 调用仅 authenticated 可执行的 is_admin()。窄范围 migration `20260909141432_restore_public_article_reads.sql` 将该策略限定 authenticated 并显式设置 WITH CHECK，保留匿名已发布文章只读策略；已应用远端。事务测试 `server/supabase/tests/public_article_reads.sql` 验证匿名公开读取、草稿不可读、不可增改删及非管理员不可读草稿/修改文章，测试数据全部回滚；权限回读正确。安全 advisors 的 17 项既有告警无 articles 项，未扩展到无关安全治理。本机无本地 Postgres，因此使用 CLI 创建迁移、远端事务验证和 linked push。

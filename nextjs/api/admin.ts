@@ -18,18 +18,20 @@ export type AnalyticsDays = 7 | 30 | 90
 export interface AnalyticsDailyRow {
   date: string
   uv: number | null
+  anonymousUv: number | null
   pv: number | null
   isPartial: boolean
 }
 
 export interface AdminAnalyticsResponse {
   timezone: 'Asia/Shanghai'
-  definitionVersion: '2'
+  definitionVersion: '3'
   generatedAt: string
   range: { days: AnalyticsDays; startDate: string; endDate: string }
   trackingStartedDate: string | null
   summary: {
     uv: number | null
+    anonymousUv: number | null
     pv: number | null
     overallConversionRate: number | null
   }
@@ -46,8 +48,13 @@ export interface AdminAnalyticsResponse {
   }
 }
 
-export function getAnalytics(days: AnalyticsDays): Promise<ApiResponse<AdminAnalyticsResponse>> {
-  return invokeFunction<AdminAnalyticsResponse>('admin-analytics', { days })
+export async function getAnalytics(days: AnalyticsDays): Promise<ApiResponse<AdminAnalyticsResponse>> {
+  const result = await invokeFunction<AdminAnalyticsResponse>('admin-analytics', { days })
+  // Do not label an older browser-based response as UID-based UV during rollout.
+  if (result.data && result.data.definitionVersion !== '3') {
+    return { data: null, error: { code: 'ANALYTICS_VERSION_MISMATCH', message: 'Analytics backend needs the V3 update.' } }
+  }
+  return result
 }
 
 // ---- Overview ----

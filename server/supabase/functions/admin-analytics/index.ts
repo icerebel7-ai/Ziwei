@@ -102,7 +102,7 @@ export async function handler(req: Request): Promise<Response> {
   const adminClient = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   })
-  const { data, error } = await adminClient.rpc('get_admin_analytics', {
+  const { data, error } = await adminClient.rpc('get_admin_analytics_v3', {
     p_requester_id: authData.user.id,
     p_days: days,
   })

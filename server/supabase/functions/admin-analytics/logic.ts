@@ -32,23 +32,23 @@ function nextDate(value: string): string {
 }
 
 export function isAdminAnalyticsResponse(value: unknown, days: AnalyticsDays): boolean {
-  if (!isRecord(value) || value.timezone !== 'Asia/Shanghai' || value.definitionVersion !== '2') return false
+  if (!isRecord(value) || value.timezone !== 'Asia/Shanghai' || value.definitionVersion !== '3') return false
   if (typeof value.generatedAt !== 'string' || !Number.isFinite(Date.parse(value.generatedAt))) return false
   if (!isRecord(value.range) || value.range.days !== days) return false
   if (!isIsoDate(value.range.startDate) || !isIsoDate(value.range.endDate)) return false
   if (value.trackingStartedDate !== null && !isIsoDate(value.trackingStartedDate)) return false
 
   if (!isRecord(value.summary) || !isNullableCount(value.summary.uv) ||
-    !isNullableCount(value.summary.pv) || !isRate(value.summary.overallConversionRate)) return false
+    !isNullableCount(value.summary.anonymousUv) || !isNullableCount(value.summary.pv) || !isRate(value.summary.overallConversionRate)) return false
 
   if (!Array.isArray(value.daily) || value.daily.length !== days) return false
   if (!value.daily.every((row) => isRecord(row) && isIsoDate(row.date) &&
-    isNullableCount(row.uv) && isNullableCount(row.pv) && typeof row.isPartial === 'boolean')) return false
+    isNullableCount(row.uv) && isNullableCount(row.anonymousUv) && isNullableCount(row.pv) && typeof row.isPartial === 'boolean')) return false
   const daily = value.daily as Array<Record<string, unknown>>
   if (daily[0].date !== value.range.startDate || daily.at(-1)?.date !== value.range.endDate) return false
   if (!daily.every((row, index) => index === 0 || row.date === nextDate(daily[index - 1].date as string))) return false
   if (!daily.every((row, index) => row.isPartial === (index === daily.length - 1))) return false
-  if (value.summary.uv !== daily.at(-1)?.uv || value.summary.pv !== daily.at(-1)?.pv) return false
+  if (value.summary.uv !== daily.at(-1)?.uv || value.summary.anonymousUv !== daily.at(-1)?.anonymousUv || value.summary.pv !== daily.at(-1)?.pv) return false
 
   if (!isRecord(value.funnel)) return false
   const funnel = value.funnel
