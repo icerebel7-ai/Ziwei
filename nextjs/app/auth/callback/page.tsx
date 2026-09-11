@@ -1,6 +1,7 @@
 'use client'
 import { Suspense, useEffect } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
+import { safeAuthRedirect } from '@/lib/referral'
 import { createClient } from '@/lib/supabase/client'
 
 function AuthCallbackContent() {
@@ -9,7 +10,7 @@ function AuthCallbackContent() {
   const supabase = createClient()
 
   useEffect(() => {
-    const redirectTo = searchParams.get('redirect') || '/'
+    const redirectTo = safeAuthRedirect(searchParams.get('redirect'))
     supabase.auth.getUser().then(({ data: { user } }) => {
       router.replace(user ? redirectTo : '/auth')
     })

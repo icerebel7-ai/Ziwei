@@ -1,5 +1,5 @@
 import type { AppProfile } from '@/types/profile'
-import { getRefCookie, clearRefCookie } from '@/lib/referral'
+import { captureReferralFromUrl, clearRefCookie } from '@/lib/referral'
 import { referralApi } from '@/api'
 
 export interface AuthConfig {
@@ -14,16 +14,17 @@ export const authConfig: AuthConfig = {
   profileFields: '*',
   oauthProviders: ['google', 'apple', 'facebook'],
   onNewUser: async (_userId, profile) => {
-    if (!profile.invited_by) {
-      const refCode = getRefCookie()
-      if (refCode) {
-        try {
-          await referralApi.completeReferral(refCode)
-          clearRefCookie()
-        } catch {
-          // Referral binding is best-effort
-        }
-      }
+    if (profile.invited_by) {
+      clearRefCookie()
+      return
     }
+    const refCode = captureReferralFromUrl()
+    if (!refCode) return
+    const result = await referralApi.completeReferral(refCode)
+    // Keep the candidate after a transport/server error so a later login/focus can retry.
+    if (!result.error && result.data && (result.data.success || [
+      'already_invited', 'invalid_code', 'self_referral', 'not_new_user',
+      'already_participated', 'missing_code',
+    ].includes(result.data.reason || ''))) clearRefCookie()
   },
 }

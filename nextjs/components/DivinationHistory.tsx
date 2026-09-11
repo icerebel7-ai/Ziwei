@@ -6,12 +6,13 @@ import { motion } from 'framer-motion'
 import { useAuth } from '@/contexts/AuthContext'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { Button } from '@/components/ui/button'
+import ShareModal from '@/components/ShareModal'
 import InterpretationMarkdown from '@/components/InterpretationMarkdown'
 import { Card, CardContent } from '@/components/ui/card'
 import { parseStoredDrawnCard } from '@/lib/cards-data'
 import { divinationApi } from '@/api'
 import { formatDateTime } from '@/lib/utils'
-import { ArrowLeft, Sparkles, Eye, Loader2 } from 'lucide-react'
+import { ArrowLeft, Sparkles, Eye, Loader2, Share2 } from 'lucide-react'
 
 interface DivinationRecord {
   id: string
@@ -29,6 +30,7 @@ export default function DivinationHistory() {
   const [records, setRecords] = useState<DivinationRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [selectedRecord, setSelectedRecord] = useState<DivinationRecord | null>(null)
+  const [shareRecord, setShareRecord] = useState<DivinationRecord | null>(null)
 
   useEffect(() => {
     if (!user) {
@@ -244,11 +246,13 @@ export default function DivinationHistory() {
                     <InterpretationMarkdown content={selectedRecord.interpretation} />
                   </div>
                 </div>
+                <Button variant="accent" className="min-h-12 w-full" onClick={() => { setShareRecord(selectedRecord); setSelectedRecord(null) }}><Share2 className="mr-2 h-4 w-4" aria-hidden="true" />{language === 'zh' ? '分享这次结果' : 'Share this reading'}</Button>
               </div>
             </motion.div>
           </div>
         )}
       </div>
+      <ShareModal open={Boolean(shareRecord)} onOpenChange={open => { if (!open) setShareRecord(null) }} result={shareRecord} />
     </div>
   )
 }

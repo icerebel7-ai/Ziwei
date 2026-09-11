@@ -27,12 +27,12 @@ serve(async (req) => {
 
       return jsonOk({
         invite_code: data,
-        invite_url: `https://whatsfate.net/?ref=${data}`,
+        invite_url: `https://www.whatsfate.net/?ref=${data}`,
       })
     }
 
     if (action === 'completeReferral') {
-      if (!invite_code) {
+      if (typeof invite_code !== 'string' || !/^[a-zA-Z0-9]{8,64}$/.test(invite_code)) {
         return jsonOk({ success: false, reason: 'missing_code' })
       }
 
@@ -49,30 +49,9 @@ serve(async (req) => {
     }
 
     if (action === 'getReferralStats') {
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('invite_code')
-        .eq('id', user!.id)
-        .single()
-
-      const { data: referrals, error } = await supabase
-        .from('referrals')
-        .select('id, invitee_id, credits_awarded, created_at')
-        .eq('inviter_id', user!.id)
-        .order('created_at', { ascending: false })
-
-      if (error) {
-        return jsonError(error.message)
-      }
-
-      const totalCredits = (referrals || []).reduce((sum, r) => sum + r.credits_awarded, 0)
-
-      return jsonOk({
-        invite_code: profile?.invite_code || null,
-        total_referrals: referrals?.length || 0,
-        total_credits_earned: totalCredits,
-        referrals: referrals || [],
-      })
+      const { data, error } = await supabase.rpc('get_referral_stats', { p_user_id: user!.id })
+      if (error) return jsonError('Could not load referral statistics')
+      return jsonOk(data)
     }
 
     return jsonError('Invalid action', 400)

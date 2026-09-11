@@ -13,6 +13,8 @@ import { Label } from '@/components/ui/label'
 import { Card, CardContent } from '@/components/ui/card'
 import { Sparkles, Mail, Lock, User, Eye, EyeOff, X, ShieldCheck } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { captureReferralFromUrl, normalizeInviteCode, safeAuthRedirect, setRefCookie } from '@/lib/referral'
+import { referralApi } from '@/api'
 
 const loginSchema = z.object({
   email: z.string().email(),
@@ -40,7 +42,7 @@ type ForgotPasswordFormData = z.infer<typeof forgotPasswordSchema>
 export default function AuthPage() {
   const searchParams = useSearchParams()
   const mode = searchParams.get('mode') || 'login'
-  const redirectTo = searchParams.get('redirect') || '/'
+  const redirectTo = safeAuthRedirect(searchParams.get('redirect'))
   const router = useRouter()
   const { user, signIn, signUp, signInWithOAuth, resetPassword, verifyOtp, resendOtp } = useAuth()
   const { t, language } = useLanguage()
@@ -53,6 +55,20 @@ export default function AuthPage() {
   const [resetEmailSent, setResetEmailSent] = useState(false)
 
   const isLogin = mode === 'login'
+
+  useEffect(() => {
+    if (!user) captureReferralFromUrl()
+  }, [searchParams, user])
+
+  useEffect(() => {
+    const candidate = normalizeInviteCode(searchParams.get('ref'))
+    if (!candidate || user) return
+    let live = true
+    referralApi.getInviterByCode(candidate).then(result => {
+      if (live && result.data) setRefCookie(candidate)
+    })
+    return () => { live = false }
+  }, [searchParams, user])
 
   // If returned from a failed OAuth flow, the URL may contain a `code` param
   // that Supabase SDK picks up and tries to exchange repeatedly. Strip it.

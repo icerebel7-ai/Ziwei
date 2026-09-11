@@ -1,6 +1,6 @@
 {
   "project": "Ziwei",
-  "last_updated": "2026-09-10",
+  "last_updated": "2026-09-11",
   "rules": {
     "single_active_feature": true,
     "passing_requires_evidence": true,
@@ -13,6 +13,28 @@
     "passing": "要求的验证已经通过，并且证据已经记录。"
   },
   "features": [
+    {
+      "id": "sharing-001",
+      "priority": 1,
+      "area": "growth",
+      "title": "结果分享与双向邀请奖励",
+      "user_visible_behavior": "分享结果链接和图片；新用户注册10积分，首次有效占卜后邀请人10积分，不设奖励上限。",
+      "status": "passing",
+      "verification": [
+        "分享隐私与撤销验证",
+        "图片下载与二维码实机验收",
+        "邀请归因及奖励幂等验证",
+        "桌面和手机视觉交互验收"
+      ],
+      "evidence": [
+        "2026-09-10：完成 docs/design/share-v1 独立UI原型和说明，包含五个场景。init.sh、首页及原型HTTP 200、JS语法、DOM交互检查通过。",
+        "2026-09-11：分享链接、可撤销快照、精简/完整分页 PNG、邀请卡及双向邀请奖励上线；新用户确认邮箱领取10积分，首次有效占卜后邀请人领取10积分且不限次数。",
+        "2026-09-11：生产数据库事务断言通过；邀请逻辑19/19、Deno check、TypeScript、生产构建、init.sh通过；真实Canvas二维码回读和9页长图通过。",
+        "2026-09-11：Chrome完成桌面与390×844手机公开页、邀请弹窗验收，无横向溢出，主要按钮48px；生产公开响应、401边界、撤销404与测试数据清理通过。",
+        "2026-09-11：根据上线截图优化弹窗层级并发布 dpl_Ddpzhehor4QZM7U287QeudqTKqw6；1280×800 生成前后无双滚动，390×844 仅一个主滚动区，图片输出改为缩略图加保存操作。"
+      ],
+      "notes": "已部署数据库 migration、result-share/referral Edge Functions 与 www.whatsfate.net 前端。真实邮箱/OAuth 注册未逐提供商在生产创建账号重跑；归因由前端逻辑测试覆盖，发奖由生产数据库事务断言覆盖。"
+    },
     {
       "id": "analytics-002",
       "priority": 0,

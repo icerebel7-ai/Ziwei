@@ -301,6 +301,8 @@ export type Database = {
           inviter_id: string
           invitee_id: string
           credits_awarded: number
+          status: 'pending' | 'completed' | 'revoked'
+          completed_at: string | null
           created_at: string
         }
         Insert: {

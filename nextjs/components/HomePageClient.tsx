@@ -65,9 +65,11 @@ export default function HomePageClient({ examples: initialExamples }: HomePageCl
     if (user) return         // already logged in: no action (PRD §2.2)
 
     refHandledRef.current = true
-    setRefCookie(ref)
     referralApi.getInviterByCode(ref).then(result => {
-      if (result.data) setInviterName(result.data as string)
+      if (result.data) {
+        setRefCookie(ref)
+        setInviterName(result.data as string)
+      }
     })
   }, [ref, user, authLoading])
 

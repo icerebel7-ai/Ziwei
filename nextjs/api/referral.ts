@@ -3,14 +3,15 @@ import type { ApiResponse } from './types'
 
 export interface ReferralRecord {
   id: string
-  invitee_id: string
   credits_awarded: number
+  status: 'pending' | 'completed' | 'revoked'
+  completed_at: string | null
   created_at: string
 }
 
 export async function completeReferral(
   inviteCode: string,
-): Promise<ApiResponse<any>> {
+): Promise<ApiResponse<{ success: boolean; reason?: string }>> {
   return invokeFunction('referral', {
     action: 'completeReferral',
     invite_code: inviteCode,
@@ -25,24 +26,17 @@ export async function generateInviteCode(
   )
 }
 
-export async function getInviteCodeFromProfile(
-  userId: string,
-): Promise<ApiResponse<{ invite_code: string | null }>> {
-  return queryTable(() =>
-    supabase.from('profiles').select('invite_code').eq('id', userId).single(),
-  )
+export interface ReferralStats {
+  invite_code: string | null
+  total_referrals: number
+  completed_referrals: number
+  pending_referrals: number
+  total_credits_earned: number
+  referrals: ReferralRecord[]
 }
 
-export async function getReferralHistory(
-  userId: string,
-): Promise<ApiResponse<ReferralRecord[]>> {
-  return queryTable(() =>
-    supabase
-      .from('referrals')
-      .select('id, invitee_id, credits_awarded, created_at')
-      .eq('inviter_id', userId)
-      .order('created_at', { ascending: false }),
-  )
+export async function getReferralStats(): Promise<ApiResponse<ReferralStats>> {
+  return invokeFunction('referral', { action: 'getReferralStats' })
 }
 
 export async function getInviterByCode(

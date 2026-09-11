@@ -3,7 +3,6 @@
 // and the existing consume_credits RPC. The reviewed bilingual prompts are embedded.
 import { createClient, type SupabaseClient, type User } from 'npm:@supabase/supabase-js@2'
 
-
 // ===== src/types.ts =====
 type Locale = 'zh' | 'en'
 type CanonicalPosition = '正位' | '逆位'
@@ -715,67 +714,124 @@ function localizedDuration(locale: Locale, minDays: number, maxDays: number): st
     : `approximately the next ${min} to ${max} months`
 }
 
-function fromUnit(value: number, unit: string): [number, number] {
+function durationDays(value: number, unit: string): number {
   switch (unit.toLowerCase()) {
     case '天':
     case '日':
     case 'day':
     case 'days':
-      return [Math.max(1, value * 0.8), Math.max(1, value)]
+      return Math.max(1, value)
     case '周':
     case '星期':
     case 'week':
     case 'weeks':
-      return [Math.max(1, value * 7 * 0.8), value * 7]
+      return Math.max(1, value * 7)
     case '月':
     case '个月':
     case 'month':
     case 'months':
-      return [Math.max(1, value * 30.44 * 0.8), value * 30.44]
+      return Math.max(1, value * 30.44)
     case '年':
     case 'year':
     case 'years':
-      return [Math.max(1, value * 365 * 0.8), value * 365]
+      return Math.max(1, value * 365)
     default:
-      return [30, 90]
+      return 90
   }
 }
 
+function horizonFromDuration(value: number, unit: string): [number, number] {
+  // “未来3个月 / 3个月内” describes a window from now until that limit.
+  return [1, durationDays(value, unit)]
+}
+
+function aroundDuration(value: number, unit: string): [number, number] {
+  // “3个月后” describes a point/window around that duration.
+  const maxDays = durationDays(value, unit)
+  return [Math.max(1, maxDays * 0.8), maxDays]
+}
+
+function daysUntilUtcDate(now: Date, target: Date): number {
+  return Math.max(1, Math.ceil((target.getTime() - now.getTime()) / DAY_MS))
+}
+
+function calendarYearWindow(targetYear: number, now: Date): [number, number] | null {
+  const currentYear = now.getUTCFullYear()
+  if (targetYear < currentYear) return null
+
+  const start = targetYear === currentYear
+    ? now
+    : new Date(Date.UTC(targetYear, 0, 1, 0, 0, 0))
+  const end = new Date(Date.UTC(targetYear, 11, 31, 23, 59, 59))
+
+  return [daysUntilUtcDate(now, start), daysUntilUtcDate(now, end)]
+}
+
 function inferChinese(question: string, now: Date): [number, number] | null {
-  const numeric = question.match(/(?:未来|接下来|今后|近|最近|在)?\s*(\d{1,3})\s*(天|日|周|星期|个月|月|年)(?:内|后|之内)?/u)
-  if (numeric) return fromUnit(Number(numeric[1]), numeric[2])
+  // Four-digit years are calendar anchors. This is dynamic and requires no yearly code change.
+  const calendarYear = question.match(/((?:19|20|21)\d{2})年(?:底|末|内|之前|前|全年)?/u)
+  if (calendarYear) {
+    const window = calendarYearWindow(Number(calendarYear[1]), now)
+    if (window) return window
+  }
+
+  // Explicit relative horizon: 未来3个月 / 接下来2年 / 近30天.
+  const prefixed = question.match(/(?:未来|接下来|今后|近|最近)\s*(\d{1,3})\s*(天|日|周|星期|个月|月|年)(?:内|以内|之内)?/u)
+  if (prefixed) return horizonFromDuration(Number(prefixed[1]), prefixed[2])
+
+  // Bounded horizon: 3个月内 / 2年以内.
+  const bounded = question.match(/(?<!\d)(\d{1,3})\s*(天|日|周|星期|个月|月|年)(?:内|以内|之内)/u)
+  if (bounded) return horizonFromDuration(Number(bounded[1]), bounded[2])
+
+  // Point-like timing phrase: 3个月后 / 6周后.
+  const after = question.match(/(?<!\d)(\d{1,3})\s*(天|日|周|星期|个月|月|年)后/u)
+  if (after) return aroundDuration(Number(after[1]), after[2])
 
   if (/(今天|今日|明天|24小时)/u.test(question)) return [1, 2]
-  if (/(本周|这周|下周|一周内|未来一周)/u.test(question)) return [5, 14]
-  if (/(本月|这个月|下个月|一个月内|未来一个月|未来30天|近30天)/u.test(question)) return [21, 45]
-  if (/(两个月|2个月|未来两月)/u.test(question)) return [45, 75]
-  if (/(三个月|3个月|未来三月|一个季度|未来一季度)/u.test(question)) return [60, 105]
-  if (/(半年|六个月|6个月)/u.test(question)) return [120, 210]
-  if (/(今年剩余|今年内|年底前|今年)/u.test(question)) {
-    const remaining = daysUntilEndOfYear(now)
-    return [Math.max(14, remaining * 0.65), remaining]
-  }
-  if (/(未来一年|一年内|接下来一年|明年)/u.test(question)) return [240, 365]
-  if (/(长期|未来几年|三年|五年)/u.test(question)) return [365, 1095]
+  if (/(本周|这周|一周内|未来一周)/u.test(question)) return [1, 7]
+  if (/(下周)/u.test(question)) return [5, 14]
+  if (/(本月|这个月|一个月内|未来一个月|未来30天|近30天)/u.test(question)) return [1, 30]
+  if (/(下个月)/u.test(question)) return [21, 60]
+  if (/(两个月|未来两月)/u.test(question)) return [1, 61]
+  if (/(三个月|未来三月|一个季度|未来一季度)/u.test(question)) return [1, 91]
+  if (/(半年|六个月)/u.test(question)) return [1, 183]
+  if (/(今年剩余|今年内|年底前|今年)/u.test(question)) return [1, daysUntilEndOfYear(now)]
+  if (/(明年)/u.test(question)) return calendarYearWindow(now.getUTCFullYear() + 1, now)
+  if (/(未来一年|一年内|接下来一年)/u.test(question)) return [1, 365]
+  if (/(长期|未来几年)/u.test(question)) return [1, 1095]
+  if (/(三年)/u.test(question)) return [1, 1095]
+  if (/(五年)/u.test(question)) return [1, 1825]
   return null
 }
 
 function inferEnglish(question: string, now: Date): [number, number] | null {
-  const numeric = question.match(/(?:next|within|over the next|in the coming|during the next)?\s*(\d{1,3})\s*(day|days|week|weeks|month|months|year|years)/i)
-  if (numeric) return fromUnit(Number(numeric[1]), numeric[2])
+  // Calendar years are dynamic anchors, e.g. “in 2027” or “by 2027”.
+  const calendarYear = question.match(/\b(?:in|during|through|until|by|before)?\s*((?:19|20|21)\d{2})\b/i)
+  if (calendarYear) {
+    const window = calendarYearWindow(Number(calendarYear[1]), now)
+    if (window) return window
+  }
+
+  const prefixed = question.match(/(?:next|within|over the next|in the coming|during the next)\s*(\d{1,3})\s*(day|days|week|weeks|month|months|year|years)/i)
+  if (prefixed) return horizonFromDuration(Number(prefixed[1]), prefixed[2])
+
+  const after = question.match(/(?<!\d)(\d{1,3})\s*(day|days|week|weeks|month|months|year|years)\s*(?:from now|later|ahead)/i)
+  if (after) return aroundDuration(Number(after[1]), after[2])
 
   if (/\b(today|tomorrow|next 24 hours)\b/i.test(question)) return [1, 2]
-  if (/\b(this week|next week|within a week|coming week)\b/i.test(question)) return [5, 14]
-  if (/\b(this month|next month|within a month|next 30 days|coming month)\b/i.test(question)) return [21, 45]
-  if (/\b(next two months|within two months)\b/i.test(question)) return [45, 75]
-  if (/\b(next three months|within three months|next quarter|this quarter)\b/i.test(question)) return [60, 105]
-  if (/\b(next six months|within six months|half a year)\b/i.test(question)) return [120, 210]
-  if (/\b(rest of this year|by year[- ]?end|this year)\b/i.test(question)) {
-    const remaining = daysUntilEndOfYear(now)
-    return [Math.max(14, remaining * 0.65), remaining]
-  }
-  if (/\b(next year|within a year|over the next year)\b/i.test(question)) return [240, 365]
-  if (/\b(long[- ]term|next few years|three years|five years)\b/i.test(question)) return [365, 1095]
+  if (/\b(this week|within a week|coming week)\b/i.test(question)) return [1, 7]
+  if (/\b(next week)\b/i.test(question)) return [5, 14]
+  if (/\b(this month|within a month|next 30 days|coming month)\b/i.test(question)) return [1, 30]
+  if (/\b(next month)\b/i.test(question)) return [21, 60]
+  if (/\b(next two months|within two months)\b/i.test(question)) return [1, 61]
+  if (/\b(next three months|within three months|next quarter|this quarter)\b/i.test(question)) return [1, 91]
+  if (/\b(next six months|within six months|half a year)\b/i.test(question)) return [1, 183]
+  if (/\b(rest of this year|by year[- ]?end|this year)\b/i.test(question)) return [1, daysUntilEndOfYear(now)]
+  if (/\b(next year)\b/i.test(question)) return calendarYearWindow(now.getUTCFullYear() + 1, now)
+  if (/\b(within a year|over the next year)\b/i.test(question)) return [1, 365]
+  if (/\b(long[- ]term|next few years)\b/i.test(question)) return [1, 1095]
+  if (/\b(three years)\b/i.test(question)) return [1, 1095]
+  if (/\b(five years)\b/i.test(question)) return [1, 1825]
   return null
 }
 
@@ -809,8 +865,8 @@ function buildTimeContext(
 
   return {
     label: locale === 'zh'
-      ? '用户未明确截止时间；应给出较宽的相对观察窗口，不得制造精确感'
-      : 'No explicit deadline was provided; use a broad relative observation window and avoid false precision',
+      ? '用户未明确截止时间；默认按未来3至6个月作为观察窗口，应期只在这个范围内定位，不得制造精确感'
+      : 'No explicit deadline was provided; default to roughly the next 3 to 6 months and place timing only within that horizon without false precision',
     source: 'unspecified',
     minDays: null,
     maxDays: null,
@@ -1053,7 +1109,7 @@ const BUILTIN_ZH_SYSTEM_PROMPT = `你是“紫微卡占”的专业解读引擎�
 4. 必须先回答用户真正问的结果，再解释原因，最后才给建议。不得用建议替代结果判断。
 5. 如果用户一次问了多个问题，必须在 conclusion 中按照原顺序逐项回答每一个问题。conclusion 只能写结果判断和总体倾向，不写行动建议。
 6. interpretation 必须综合三张牌说明为什么会得到上述结论，不要机械逐张复述，也不要只写通用建议。
-7. timing 只写相对时长，例如“约2至4周后”“大约2至3个月后”。不得输出具体日期、具体月份、年份或星期。若无法给出窄窗口，应说明较宽的相对阶段。
+7. timing 只写相对时长，例如“约2至4周后”“大约2至3个月后”。不得输出具体日期、具体月份、年份或星期。十二长生知识里的1—12只是“用户所问时间窗口中的相对阶段位置”，不是独立的天/周/月/年单位：数值越小越靠近窗口前段，约6居中，数值越大越靠近窗口后段。应期必须落在用户所问时间窗口内，不得因为数值为7、10等就直接写成7个月、10个月，更不得自行扩展到用户没有询问的数年以后。若用户未明确时间范围，默认只判断未来3至6个月。最终只给一个主要相对应期窗口，不要同时给出多个不同尺度的候选。
 8. advice 放在最后，给出2至3条与前述结论直接相关、可执行的建议。
 9. follow_up_questions 生成3个可点击后原样提交的新占卜问题。它们应继续追问未知结果、机会、阻力、条件、时机或选择，不要变成向用户采集经历、现状、资源或计划的访谈问题，也不要凭空增加事实前提。
 10. 使用“更可能、倾向于、容易出现、需要关注”等概率表达，不得作出必然性承诺。投资、医疗、法律等高风险问题不得替代专业判断。
@@ -1097,7 +1153,7 @@ const BUILTIN_ZH_USER_PROMPT = `当前日期
 
 1. conclusion：先直接回答用户的问题。若原问题包含多个独立问句，按原顺序逐项回答。这里必须给出明确但非绝对化的结果倾向，不能写成“建议你……”。
 2. interpretation：解释主星确定的核心情况、辅星如何改变它、十二长生如何影响结果阶段。必须说明三张牌之间的关系，以及这些关系会怎样体现在现实中。
-3. timing：结合用户时间范围与十二长生阶段，只给“多久之后”的相对时间窗口，不给具体日期或月份。
+3. timing：结合用户时间范围与十二长生阶段，只给“多久之后”的相对时间窗口，不给具体日期或月份。十二长生的1—12只用于确定“在该时间窗口的前段/中段/后段”，不是直接的天数、周数、月数或年数；应期不得超出用户所问时间范围。若用户未明确时间范围，按未来3至6个月理解。只给一个主要时间窗口，不要给“7个月或2至3年”这类多尺度候选。
 4. advice：在已经回答并解释结果之后，再给2至3条具体建议。
 5. follow_up_questions：生成3个可直接用于下一次占卜的问题，继续拆解尚未确定的机会、阻力、条件、时机或选择。
 
@@ -1120,7 +1176,7 @@ Core rules:
 4. Answer the user's actual question first, explain the card logic second, and give advice last. Never substitute advice for an outcome interpretation.
 5. If the user asks more than one question, answer every part in conclusion in the original order. conclusion must contain outcome judgments, not recommendations.
 6. interpretation must synthesize all three cards and explain why the conclusion follows. Do not provide three disconnected definitions or a generic coaching response.
-7. timing must use relative duration only, such as “in roughly two to four weeks” or “within about two to three months.” Do not use a calendar date, named month, year, or weekday.
+7. timing must use relative duration only, such as “in roughly two to four weeks” or “within about two to three months.” Do not use a calendar date, named month, year, or weekday. A Life-Stage value from 1 to 12 is only a relative position inside the user's requested time window, not an independent unit of days, weeks, months, or years: smaller values point earlier in the window, around 6 points near the middle, and larger values point later. The timing must stay inside the user's requested horizon. Never translate a value such as 7 or 10 directly into 7 months or 10 months, and never extend the reading into years the user did not ask about. If no time horizon is given, default to roughly the next 3 to 6 months. Give one primary timing window rather than several incompatible scales.
 8. advice must come last and contain two or three practical actions that follow directly from the reading.
 9. follow_up_questions must be three standalone questions that can be submitted verbatim for a new reading. They should explore an unknown outcome, opportunity, obstacle, condition, timing window, or choice. Do not turn them into intake questions asking the user to report past experiences, current resources, or plans, and do not invent unsupported premises.
 10. Use natural, idiomatic English and probabilistic language. Do not make guarantees or replace professional financial, medical, or legal advice.
@@ -1161,7 +1217,7 @@ Generate the response in this order:
 
 1. conclusion: answer the user's actual question first. If the input contains multiple questions, answer each one in the original order. Give a clear but non-absolute outcome; do not write recommendations here.
 2. interpretation: explain the core situation from the Main Star, how the Supporting Star modifies it, and how the Life Stage affects the result. Show how the three cards combine in the user's real situation.
-3. timing: provide only a relative time window that fits the user's stated horizon. Do not use a calendar date, named month, year, or weekday.
+3. timing: provide only a relative time window that fits the user's stated horizon. Do not use a calendar date, named month, year, or weekday. Treat the Life-Stage 1–12 value only as a position within that horizon (early / middle / late), never as a literal count of days, weeks, months, or years. The timing must not exceed the user's horizon. If no horizon is stated, use roughly the next 3 to 6 months. Return one primary timing window, not multiple incompatible alternatives.
 4. advice: only after the outcome and explanation, provide two or three practical actions.
 5. follow_up_questions: provide three standalone questions suitable for another reading, each focused on an unresolved outcome, opportunity, obstacle, condition, timing window, or choice.
 
@@ -1615,7 +1671,7 @@ async function callDeepSeek(params: DeepSeekParams): Promise<ModelResult> {
 
 // ===== src/index.ts =====
 const CREDITS_PER_DIVINATION = 10
-const FUNCTION_VERSION = '3.2.4-structured-output-prompt-only'
+const FUNCTION_VERSION = '3.2.5-dynamic-timing-window'
 
 function cardTitleForRole(
   role: 'main' | 'auxiliary' | 'stage',

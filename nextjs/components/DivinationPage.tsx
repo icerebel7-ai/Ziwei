@@ -411,7 +411,10 @@ export default function DivinationPage() {
           )}
         </AnimatePresence>
       </div>
-      <ShareModal open={shareModalOpen} onOpenChange={setShareModalOpen} />
+      <ShareModal open={shareModalOpen} onOpenChange={setShareModalOpen} result={result ? {
+        id: result.id, question: result.question, interpretation: result.interpretation,
+        cards: result.drawnCards.map(drawn => `${drawn.card.id}:${drawn.isReversed ? 'reversed' : 'upright'}`),
+      } : null} />
     </div>
   )
 }

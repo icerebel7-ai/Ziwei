@@ -11,7 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import ShareModal from '@/components/ShareModal'
 import InterpretationMarkdown from '@/components/InterpretationMarkdown'
 import { useReferral } from '@/hooks/useReferral'
-import { User, CreditCard, History, Settings, LogOut, Globe, Mail, Sparkles, Eye, Loader2, Gift, Copy, Check } from 'lucide-react'
+import { User, CreditCard, History, Settings, LogOut, Globe, Mail, Sparkles, Eye, Loader2, Gift, Copy, Check, Share2 } from 'lucide-react'
 import { formatDate, formatDateTime } from '@/lib/utils'
 import { divinationApi } from '@/api'
 import { parseStoredDrawnCard } from '@/lib/cards-data'
@@ -50,7 +50,7 @@ const profileTranslations: Record<string, Record<string, string>> = {
     'referral.referralHistory': '邀请记录',
     'referral.noReferrals': '还没有邀请记录，分享链接给好友吧！',
     'referral.inviteFriend': '邀请好友',
-    'referral.perReferralReward': '每次邀请奖励10积分',
+    'referral.perReferralReward': '好友注册得 10 积分，完成首次占卜后你得 10 积分，奖励不设上限。',
   },
   'en': {
     'profile.title': 'Profile',
@@ -76,7 +76,7 @@ const profileTranslations: Record<string, Record<string, string>> = {
     'referral.referralHistory': 'Referral History',
     'referral.noReferrals': 'No referrals yet. Share your link with friends!',
     'referral.inviteFriend': 'Invite Friends',
-    'referral.perReferralReward': '10 credits per referral',
+    'referral.perReferralReward': 'Friends get 10 credits at signup. You earn 10 after their first completed reading. No reward limit.',
   }
 }
 
@@ -90,8 +90,9 @@ export default function ProfilePage() {
   const [historyLoading, setHistoryLoading] = useState(true)
   const [selectedRecord, setSelectedRecord] = useState<DivinationRecord | null>(null)
   const [shareModalOpen, setShareModalOpen] = useState(false)
+  const [shareRecord, setShareRecord] = useState<DivinationRecord | null>(null)
   const [codeCopied, setCodeCopied] = useState(false)
-  const { inviteUrl, stats, loading: referralLoading, fetchInviteCode, fetchReferralStats } = useReferral()
+  const { inviteUrl, stats, loading: referralLoading, error: referralError, fetchInviteCode, fetchReferralStats } = useReferral()
 
   useEffect(() => {
     if (user) fetchHistory()
@@ -381,6 +382,11 @@ export default function ProfilePage() {
                   </div>
                 ) : (
                   <>
+                    <div className="rounded-xl border border-yellow-400/20 bg-yellow-400/5 p-4">
+                      <p className="font-semibold text-yellow-300">{language === 'zh' ? '送好友一次，你也得一次' : 'A reading for them. A reading for you.'}</p>
+                      <p className="mt-2 text-sm leading-6 text-gray-300">{t('referral.perReferralReward')}</p>
+                    </div>
+                    {referralError && <div role="alert" className="rounded-lg border border-red-400/30 p-3 text-sm text-red-200"><p>{language === 'zh' ? '邀请记录加载失败，请重试。' : 'Could not load invitations. Please retry.'}</p><Button variant="ghost" className="mt-2 min-h-11" onClick={() => void fetchReferralStats()}>{language === 'zh' ? '重新加载' : 'Retry'}</Button></div>}
                     <div className="p-4 rounded-lg bg-white/5 border border-white/10">
                       <p className="text-sm text-gray-400 mb-2">{t('referral.inviteCode')}</p>
                       <div className="flex items-center gap-2">
@@ -391,13 +397,14 @@ export default function ProfilePage() {
                           variant="secondary"
                           size="sm"
                           onClick={async () => {
-                            if (!inviteUrl) await fetchInviteCode()
-                            const url = inviteUrl
-                            if (url) {
-                              await navigator.clipboard.writeText(url)
+                            try {
+                              const generated = await fetchInviteCode()
+                              if (!generated) return
+                              await navigator.clipboard.writeText(generated.invite_url)
                               setCodeCopied(true)
                               toast.success(t('referral.copied'))
-                              setTimeout(() => setCodeCopied(false), 2000)
+                            } catch {
+                              toast.error(language === 'zh' ? '复制失败，请重试' : 'Could not copy. Please retry.')
                             }
                           }}
                         >
@@ -422,19 +429,19 @@ export default function ProfilePage() {
                       <div>
                         <h3 className="text-sm text-gray-400 mb-3">{t('referral.referralHistory')}</h3>
                         <div className="space-y-2">
-                          {stats.referrals.map((ref) => (
+                          {stats.referrals.map((ref, index) => (
                             <div key={ref.id} className="flex items-center justify-between p-3 rounded-lg bg-white/5 border border-white/10">
                               <div className="flex items-center gap-2">
                                 <div className="w-8 h-8 rounded-full bg-purple-500/20 flex items-center justify-center">
                                   <User className="h-4 w-4 text-purple-400" />
                                 </div>
                                 <span className="text-sm text-gray-300">
-                                  {ref.invitee_id.slice(0, 4)}****{ref.invitee_id.slice(-2)}
+                                  {language === 'zh' ? `好友 ${stats.referrals.length - index}` : `Friend ${stats.referrals.length - index}`}
                                 </span>
                               </div>
                               <div className="text-right">
-                                <span className="text-sm text-yellow-400 font-medium">+{ref.credits_awarded}</span>
-                                <p className="text-xs text-gray-500">{formatDate(ref.created_at, language)}</p>
+                                <span className={`text-sm font-medium ${ref.status === 'completed' ? 'text-yellow-400' : 'text-gray-300'}`}>{ref.status === 'completed' ? `+${ref.credits_awarded} · ${language === 'zh' ? '已到账' : 'Rewarded'}` : ref.status === 'revoked' ? (language === 'zh' ? '邀请无效' : 'Not eligible') : (language === 'zh' ? '已注册 · 待首次占卜' : 'Signed up · Awaiting first reading')}</span>
+                                <p className="text-xs text-gray-400">{formatDate(ref.completed_at || ref.created_at, language)}</p>
                               </div>
                             </div>
                           ))}
@@ -449,7 +456,7 @@ export default function ProfilePage() {
                     <Button
                       variant="accent"
                       className="w-full"
-                      onClick={() => setShareModalOpen(true)}
+                      onClick={() => { setShareRecord(null); setShareModalOpen(true) }}
                     >
                       <Gift className="h-4 w-4 mr-2" />
                       {t('referral.inviteFriend')}
@@ -550,12 +557,13 @@ export default function ProfilePage() {
                     <InterpretationMarkdown content={selectedRecord.interpretation} />
                   </div>
                 </div>
+                <Button variant="accent" className="min-h-12 w-full" onClick={() => { setShareRecord(selectedRecord); setSelectedRecord(null); setShareModalOpen(true) }}><Share2 className="mr-2 h-4 w-4" aria-hidden="true" />{language === 'zh' ? '分享这次结果' : 'Share this reading'}</Button>
               </div>
             </motion.div>
           </div>
         )}
       </div>
-      <ShareModal open={shareModalOpen} onOpenChange={setShareModalOpen} />
+      <ShareModal open={shareModalOpen} onOpenChange={setShareModalOpen} result={shareRecord} />
     </div>
   )
 }

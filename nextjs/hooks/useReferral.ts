@@ -1,99 +1,75 @@
 'use client'
 
-import { useState, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { referralApi } from '@/api'
-import { createClient } from '@/lib/supabase/client'
+import type { ReferralStats } from '@/api/referral'
+import { useAuth } from '@/contexts/AuthContext'
 
-interface ReferralRecord {
-  id: string
-  invitee_id: string
-  credits_awarded: number
-  created_at: string
-}
-
-interface ReferralStats {
-  invite_code: string | null
-  total_referrals: number
-  total_credits_earned: number
-  referrals: ReferralRecord[]
-}
-
-let cachedInviteCode: string | null = null
+const inviteLink = (code: string) => `https://www.whatsfate.net/auth?mode=register&redirect=%2Fdivination&ref=${encodeURIComponent(code)}`
 
 export function useReferral() {
-  const [inviteCode, setInviteCode] = useState<string | null>(cachedInviteCode)
-  const [inviteUrl, setInviteUrl] = useState<string | null>(
-    cachedInviteCode ? `https://whatsfate.net/?ref=${cachedInviteCode}` : null
-  )
+  const { user } = useAuth()
+  const userId = user?.id
+  const [inviteCode, setInviteCode] = useState<string | null>(null)
   const [stats, setStats] = useState<ReferralStats | null>(null)
   const [loading, setLoading] = useState(false)
-  const fetchingRef = useRef(false)
+  const [error, setError] = useState<string | null>(null)
+  const currentUser = useRef(userId)
+  currentUser.current = userId
+  const inflight = useRef<Promise<{ invite_code: string; invite_url: string } | null> | null>(null)
 
-  const fetchInviteCode = async () => {
-    if (cachedInviteCode) {
-      setInviteCode(cachedInviteCode)
-      setInviteUrl(`https://whatsfate.net/?ref=${cachedInviteCode}`)
-      return { invite_code: cachedInviteCode, invite_url: `https://whatsfate.net/?ref=${cachedInviteCode}` }
-    }
-    if (fetchingRef.current) return null
-    fetchingRef.current = true
-    setLoading(true)
-    try {
-      const supabase = createClient()
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) return null
+  useEffect(() => {
+    setInviteCode(null)
+    setStats(null)
+    setError(null)
+    setLoading(false)
+    inflight.current = null
+  }, [userId])
 
-      const { data, error } = await referralApi.generateInviteCode(user.id)
-
-      if (error) throw new Error(error.message)
-
-      cachedInviteCode = data
-      setInviteCode(data)
-      setInviteUrl(`https://whatsfate.net/?ref=${data}`)
-      return { invite_code: data, invite_url: `https://whatsfate.net/?ref=${data}` }
-    } catch (err) {
-      console.error('Failed to fetch invite code:', err)
-      return null
-    } finally {
-      setLoading(false)
-      fetchingRef.current = false
-    }
-  }
-
-  const fetchReferralStats = async () => {
-    setLoading(true)
-    try {
-      const supabase = createClient()
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) return null
-
-      const { data: profileData } = await referralApi.getInviteCodeFromProfile(user.id)
-      const { data: referrals, error } = await referralApi.getReferralHistory(user.id)
-
-      if (error) throw new Error(error.message)
-
-      const totalCredits = (referrals || []).reduce((sum, r) => sum + r.credits_awarded, 0)
-      const result: ReferralStats = {
-        invite_code: profileData?.invite_code || null,
-        total_referrals: referrals?.length || 0,
-        total_credits_earned: totalCredits,
-        referrals: referrals || [],
+  const fetchInviteCode = useCallback(async () => {
+    if (!userId) return null
+    if (inviteCode) return { invite_code: inviteCode, invite_url: inviteLink(inviteCode) }
+    if (inflight.current) return inflight.current
+    const requestUser = userId
+    const request = (async () => {
+      setLoading(true)
+      setError(null)
+      try {
+        const { data, error } = await referralApi.generateInviteCode(requestUser)
+        if (error || !data) throw new Error(error?.message || 'Unable to create invite link')
+        if (currentUser.current !== requestUser) return null
+        setInviteCode(data)
+        return { invite_code: data, invite_url: inviteLink(data) }
+      } catch (err) {
+        if (currentUser.current === requestUser) setError(err instanceof Error ? err.message : 'Unable to create invite link')
+        return null
+      } finally {
+        if (currentUser.current === requestUser) { setLoading(false); inflight.current = null }
       }
+    })()
+    inflight.current = request
+    return request
+  }, [userId, inviteCode])
 
-      setStats(result)
-      if (profileData?.invite_code) {
-        cachedInviteCode = profileData.invite_code
-        setInviteCode(profileData.invite_code)
-        setInviteUrl(`https://whatsfate.net/?ref=${profileData.invite_code}`)
-      }
+  const fetchReferralStats = useCallback(async () => {
+    if (!userId) return null
+    const requestUser = userId
+    setLoading(true)
+    setError(null)
+    try {
+      const { data: result, error } = await referralApi.getReferralStats()
+      if (error || !result) throw new Error(error?.message || 'Unable to load referral history')
+      if (currentUser.current !== requestUser) return null
+      setStats({ ...result, total_referrals: result.completed_referrals })
+      setInviteCode(result.invite_code)
       return result
     } catch (err) {
-      console.error('Failed to fetch referral stats:', err)
+      if (currentUser.current === requestUser) setError(err instanceof Error ? err.message : 'Unable to load referral history')
       return null
     } finally {
-      setLoading(false)
+      if (currentUser.current === requestUser) setLoading(false)
     }
-  }
+  }, [userId])
 
-  return { inviteCode, inviteUrl, stats, loading, fetchInviteCode, fetchReferralStats }
+  return { inviteCode, inviteUrl: inviteCode ? inviteLink(inviteCode) : null, stats, loading, error, fetchInviteCode, fetchReferralStats }
 }

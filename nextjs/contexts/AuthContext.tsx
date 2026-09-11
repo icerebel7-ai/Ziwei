@@ -4,8 +4,10 @@ import { createContext, useContext, useState, useEffect, useLayoutEffect, useRef
 import { User, Session, AuthChangeEvent } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/client'
 import { toast } from 'sonner'
+import { referralApi } from '@/api'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { onAuthError } from '@/api'
+import { captureReferralFromUrl, clearRefCookie, safeAuthRedirect } from '@/lib/referral'
 import { authConfig } from '@/lib/auth-config'
 import type { AppProfile } from '@/types/profile'
 
@@ -80,6 +82,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Ref tracks current profile value inside async callbacks without stale closures
   const profileRef = useRef<AppProfile | null>(null)
   const profileRequestRef = useRef(0)
+  const activeUserIdRef = useRef<string | null>(null)
 
   // Keep ref in sync with state
   useEffect(() => { profileRef.current = profile }, [profile])
@@ -89,6 +92,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useIsomorphicLayoutEffect(() => {
     const cached = readCachedSession()
     if (!cached) return
+    activeUserIdRef.current = cached.user.id
     setUser(cached.user)
     setSession(cached.session)
     const cachedProfile = readCachedProfile(cached.user.id)
@@ -101,13 +105,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const checkNewReferrals = async (userId: string) => {
     try {
-      const cacheKey = `wf_ref_count_${userId}`
-      const { count } = await supabase
-        .from('referrals')
-        .select('*', { count: 'exact', head: true })
-        .eq('inviter_id', userId)
-
-      const currentCount = count ?? 0
+      const cacheKey = `wf_ref_rewarded_count_${userId}`
+      const { data, error } = await referralApi.getReferralStats()
+      if (error || !data) return
+      const currentCount = data.completed_referrals
+      if (activeUserIdRef.current !== userId) return
       const cachedStr = localStorage.getItem(cacheKey)
 
       if (cachedStr === null) {
@@ -173,14 +175,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   const refreshProfile = async () => {
-    if (!user) return
+    const userId = user?.id
+    if (!userId) return
 
     const requestId = ++profileRequestRef.current
-    const newProfile = await fetchProfile(user.id)
-    if (newProfile && requestId === profileRequestRef.current && user.id === newProfile.id) {
+    const newProfile = await fetchProfile(userId)
+    if (newProfile && requestId === profileRequestRef.current && activeUserIdRef.current === userId && userId === newProfile.id) {
       setProfile(newProfile)
       profileRef.current = newProfile
-      writeCachedProfile(user.id, newProfile)
+      writeCachedProfile(userId, newProfile)
     }
   }
 
@@ -192,17 +195,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const loadProfile = async (user: User) => {
       const currentFetchId = ++profileFetchId
       let userProfile = await fetchProfile(user.id)
+      if (activeUserIdRef.current !== user.id) return
       if (!userProfile) userProfile = await createProfile(user)
+      if (activeUserIdRef.current !== user.id) return
       if (user.email_confirmed_at && userProfile) {
+        await authConfig.onNewUser?.(user.id, userProfile)
+        if (activeUserIdRef.current !== user.id) return
         const { error: trialError } = await supabase.rpc('claim_signup_trial')
+        if (activeUserIdRef.current !== user.id) return
         if (!trialError) userProfile = await fetchProfile(user.id)
       }
-      if (currentFetchId === profileFetchId) {
+      if (currentFetchId === profileFetchId && activeUserIdRef.current === user.id) {
         setProfile(userProfile)
         profileRef.current = userProfile
         if (userProfile) {
           writeCachedProfile(user.id, userProfile)
-          authConfig.onNewUser?.(user.id, userProfile)
           checkNewReferrals(user.id)
         }
       }
@@ -211,6 +218,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Synchronous — setUser/setLoading flush in their own batch so the
     // AuthPage useEffect fires (and navigates) before profile loading finishes.
     const handleSession = (session: Session | null, event?: AuthChangeEvent) => {
+      const nextUserId = session?.user.id || null
+      if (activeUserIdRef.current !== nextUserId) {
+        activeUserIdRef.current = nextUserId
+        profileRequestRef.current++
+        profileFetchId++
+      }
       setSession(session)
       setUser(session?.user || null)
       setLoading(false)
@@ -243,6 +256,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
+    if (!user?.id) return
+    const onFocus = async () => {
+      if (profileRef.current?.id === user.id) {
+        await authConfig.onNewUser?.(user.id, profileRef.current)
+      }
+      await refreshProfile()
+      await checkNewReferrals(user.id)
+    }
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
+  }, [user?.id])
+
+  useEffect(() => {
     return onAuthError(() => {
       signOut()
     })
@@ -256,6 +282,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         options: {
           data: {
             full_name: fullName,
+            invite_code: captureReferralFromUrl() || undefined,
           },
         },
       })
@@ -349,6 +376,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signInWithOAuth = async (provider: string, redirectPath?: string) => {
     try {
+      captureReferralFromUrl()
+      redirectPath = safeAuthRedirect(redirectPath)
       const callbackUrl = redirectPath && redirectPath !== '/'
         ? `${window.location.origin}/auth/callback?redirect=${encodeURIComponent(redirectPath)}`
         : `${window.location.origin}/auth/callback`
@@ -374,6 +403,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = async () => {
     const userId = user?.id
+    activeUserIdRef.current = null
+    profileRequestRef.current++
     setUser(null)
     setSession(null)
     setProfile(null)
@@ -386,8 +417,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })
     if (userId) {
       clearCachedProfile(userId)
-      localStorage.removeItem(`wf_ref_count_${userId}`)
+      localStorage.removeItem(`wf_ref_rewarded_count_${userId}`)
     }
+    clearRefCookie()
     localStorage.removeItem('language')
 
     toast.success(t('toast.logoutSuccess'))

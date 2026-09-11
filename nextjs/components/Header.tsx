@@ -188,6 +188,11 @@ export default function Header() {
             size="icon"
             className="md:hidden text-gray-300"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            aria-label={mobileMenuOpen
+              ? (language === 'zh' ? '关闭导航菜单' : 'Close navigation menu')
+              : (language === 'zh' ? '打开导航菜单' : 'Open navigation menu')}
+            aria-expanded={mobileMenuOpen}
+            aria-controls="mobile-navigation"
           >
             {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </Button>
@@ -195,7 +200,7 @@ export default function Header() {
 
         {/* Mobile Menu */}
         {mobileMenuOpen && (
-          <div className="md:hidden py-4 border-t border-white/10">
+          <div id="mobile-navigation" className="md:hidden py-4 border-t border-white/10">
             <nav className="flex flex-col gap-1">
               {/* Language */}
               <button
