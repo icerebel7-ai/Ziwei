@@ -102,9 +102,10 @@
         "2026-09-08：多 Agent 完成产品交互设计、前端实现及独立 QA；设计记录在 docs/home-example-preview-design.md。",
         "2026-09-08：线上数据只读检查确认首页下发完整 question、interpretation_summary 与 stars；200 条双语数据完整，最长英文摘要 2069 字符。",
         "2026-09-08：本地首页 HTTP 200，SSR 包含 6 个 aria-haspopup=dialog 的案例触发器、12 处双语预览提示数据及 line-clamp-2/3 摘要结构。",
-        "2026-09-08：npx tsc --noEmit、Next.js 生产构建、每日轮换测试 4/4、./init.sh 和 git diff --check 通过。"
+        "2026-09-08：npx tsc --noEmit、Next.js 生产构建、每日轮换测试 4/4、./init.sh 和 git diff --check 通过。",
+        "2026-09-11：修复 whileInView once 导致切换语言后新卡片停在透明状态；线上连续验证中文6张、英文6张、中文6张均显示，发布 dpl_9tWy9cEzhyQL7BDEtU2UrLLiW11G。"
       ],
-      "notes": "当前环境没有可连接的图形浏览器，未完成截图级视觉复核；Radix 行为、响应式样式、语义 DOM、构建和代码审查已验证。本功能未部署。"
+      "notes": "已上线并完成真实 Chrome 双语切换复核。"
     },
     {
       "id": "analytics-001",
@@ -254,7 +255,8 @@
         "2026-09-02：以 ca6d882 初版流程为主干适配现有框架；按线上真实 metadata.star_key/category/source/version 精确读取 knowledge_base 并注入原版 {stars} Prompt，线上 70 张牌完整覆盖。查询失败、DeepSeek 非 2xx/空响应和保存失败不会扣积分；多 Agent QA、Deno check、TypeScript、生产构建和 git diff --check 通过，divination-draw v33 已部署，等待真实占卜验收。",
         "2026-09-02：用户在线上完成真实占卜验收，确认抽取卡牌、AI 解读结果和占卜历史卡牌信息一致。",
         "2026-09-02：多 Agent 修复卡牌一致性：移除渲染期二次随机抽牌，增加抽牌单飞和定时器清理；Prompt 同时兼容旧 {stars} 与新版细分变量，并校验卡牌 ID/名称/层级；新记录使用 id:upright|reversed，历史页兼容中文旧格式。契约测试 11/11、Deno check、TypeScript、生产构建和 git diff --check 通过。divination-draw v30 与 Vercel Production 已部署，三个相关页面返回 200。",
-        "2026-09-02：修复顶层请求字段和两个辅星拼写错误；新增共享 InterpretationMarkdown，新结果页、独立占卜记录和个人中心详情统一支持 Markdown。Next.js 生产构建、TypeScript、Deno check 与 git diff --check 通过。"
+        "2026-09-02：修复顶层请求字段和两个辅星拼写错误；新增共享 InterpretationMarkdown，新结果页、独立占卜记录和个人中心详情统一支持 Markdown。Next.js 生产构建、TypeScript、Deno check 与 git diff --check 通过。",
+        "2026-09-11：结果成功挂载后自动平滑定位到解读区域，减少动态效果时即时定位；TypeScript、生产构建、init.sh 和 diff 检查通过，发布 dpl_D4Ek8Z9amgdRbTJ9RTbYZvDJB2cb。"
       ],
       "notes": "初版占卜流程已适配现有框架并接入真实 knowledge_base；需要真实登录账号验证知识内容、三牌顺序、解读质量和单次扣除 10 积分。"
     },

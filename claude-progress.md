@@ -1,5 +1,15 @@
 # 项目进度
 
+## 占卜结果自动定位（2026-09-11）
+
+- 占卜成功且结果区域完成挂载后，页面自动滚动到解读结果顶部，并预留固定导航间距；系统开启“减少动态效果”时改用即时定位。加载中、失败、语言切换和普通重渲染不会触发滚动。
+- TypeScript、生产构建、`./init.sh` 与 `git diff --check` 通过。Vercel Production `dpl_D4Ek8Z9amgdRbTJ9RTbYZvDJB2cb` 已绑定主域名；未额外消耗真实账号 10 积分重跑完整占卜。
+
+## 首页案例语言切换修复（2026-09-11）
+
+- 根因是案例容器使用 Framer Motion `whileInView` 与 `viewport.once`：首次进入视口后观察器停止，切换语言新挂载的卡片仍保持 `opacity: 0`，数据实际已在 DOM 中。改为以 `language` 作为容器 key，并由 `animate="visible"` 明确驱动每次语言切换。
+- TypeScript、生产构建、`./init.sh` 与 `git diff --check` 通过。Vercel Production `dpl_9tWy9cEzhyQL7BDEtU2UrLLiW11G` 已绑定主域名；Chrome 线上连续验证中文 6 张 → 英文 6 张 → 中文 6 张，动画结束后 opacity 均为 1。
+
 ## 分享与邀请奖励上线（2026-09-11）
 
 - 根据上线截图重做分享弹窗基础布局：桌面调整为 44/56 预览与操作比例，弹窗固定头部并消除短卡双滚动；奖励信息降噪，主操作统一紫色；生成结果改为缩略图、保存按钮和查看大图的紧凑文件行，不再重复嵌入完整图片。Vercel Production `dpl_Ddpzhehor4QZM7U287QeudqTKqw6` 已绑定主域名。Chrome 验证 1280×800 生成前后无滚动条，390×844 仅一个主滚动区、无横向溢出，主要按钮 48px。
