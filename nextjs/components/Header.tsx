@@ -1,11 +1,12 @@
 'use client'
 
 import Link from 'next/link'
+import Image from 'next/image'
 import { usePathname, useRouter } from 'next/navigation'
 import { useAuth } from '@/contexts/AuthContext'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { Button } from '@/components/ui/button'
-import ShareModal from '@/components/ShareModal'
+import DeferredShareModal from '@/components/DeferredShareModal'
 import {
   User,
   CreditCard,
@@ -54,7 +55,7 @@ export default function Header() {
         <div className="flex h-16 items-center justify-between">
           {/* Logo */}
           <Link href="/" className="flex items-center gap-2">
-            <img src="/logo.png" alt="Logo" className="h-9 w-9 rounded-full" />
+            <Image src="/logo.png" alt="Logo" width={36} height={36} sizes="36px" loading="eager" className="h-9 w-9 rounded-full" />
             <div className="flex flex-col">
               <span className="text-lg font-bold text-white">
                 {t('brandName')}
@@ -316,7 +317,7 @@ export default function Header() {
           </div>
         )}
       </div>
-      <ShareModal open={shareModalOpen} onOpenChange={setShareModalOpen} />
+      <DeferredShareModal open={shareModalOpen} onOpenChange={setShareModalOpen} />
     </header>
   )
 }

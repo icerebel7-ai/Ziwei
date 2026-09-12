@@ -1,6 +1,6 @@
 {
   "project": "Ziwei",
-  "last_updated": "2026-09-11",
+  "last_updated": "2026-09-12",
   "rules": {
     "single_active_feature": true,
     "passing_requires_evidence": true,
@@ -13,6 +13,27 @@
     "passing": "要求的验证已经通过，并且证据已经记录。"
   },
   "features": [
+    {
+      "id": "performance-001",
+      "priority": 0,
+      "area": "homepage",
+      "title": "修复移动首页 PageSpeed 性能与无障碍问题",
+      "user_visible_behavior": "首屏文字直接显示，星空使用静态纹理，Logo 按显示尺寸优化，页脚标题层级正确。",
+      "status": "in_progress",
+      "verification": [
+        "生产构建、init.sh 与首页 HTTP smoke 通过。",
+        "移动端与桌面布局、双语六张案例、说明展开和案例弹窗正常。",
+        "背景无逐粒子动画节点，Logo 优化接口返回 WebP，页脚使用 h2。",
+        "部署后复测移动端 PageSpeed，记录 TBT、LCP 与剩余审计项。"
+      ],
+      "evidence": [
+        "2026-09-12：用户报告 61561rv69i 为性能61、无障碍93；LCP3.5s、TBT1470ms、CLS0.003，无CrUX数据。",
+        "2026-09-12：删除1200个背景动画节点及运行期采样，以静态SVG背景替代；首屏取消初始透明。生产构建、init.sh通过，首页HTTP200；未压缩HTML由299423降至96048字节（Logo改动前）。",
+        "2026-09-12：390×844移动截图、说明展开、案例弹窗和1280×800英文六案例通过。Logo优化接口96px WebP为2768字节，相比原图63717字节显著缩小；页脚h2已由浏览器确认。",
+        "2026-09-12第二轮：Header分享模块按需加载；首页HTML直接引用JS从19个/1410821字节降为16个/1217957字节，gzip估算421472→359863字节。生产构建与首页HTTP200通过；真实登录桌面首次打开、二维码、图片生成、关闭重开清理和移动菜单入口通过，390×844无横向溢出。临时测试页已删除，生产404。"
+      ],
+      "notes": "两轮均未部署，需上线后复测得分才能标记passing。Header分享模块拆包与真实图片生成回归已完成；CSS内联涉及全站缓存取舍，待新报告再判断。原报告菜单按钮名称问题在当前代码已修复。"
+    },
     {
       "id": "sharing-001",
       "priority": 1,

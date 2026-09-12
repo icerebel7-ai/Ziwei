@@ -35,9 +35,9 @@ export default function Footer() {
 
           {/* Quick Links */}
           <div>
-            <h4 className="text-white font-semibold mb-4">
+            <h2 className="text-white font-semibold mb-4">
               {language === 'zh' ? '快速链接' : 'Quick Links'}
-            </h4>
+            </h2>
             <ul className="space-y-2">
               <li>
                 <Link href="/" className="text-gray-400 hover:text-white transition-colors text-sm">
@@ -64,9 +64,9 @@ export default function Footer() {
 
           {/* Contact */}
           <div>
-            <h4 className="text-white font-semibold mb-4">
+            <h2 className="text-white font-semibold mb-4">
               {t('footer.contact')}
-            </h4>
+            </h2>
             <ul className="space-y-2">
               <li>
                 <a

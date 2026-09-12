@@ -73,78 +73,6 @@ export default function HomePageClient({ examples: initialExamples }: HomePageCl
     })
   }, [ref, user, authLoading])
 
-  /* Gold starfield — Poisson disk sampling ensures no two stars overlap */
-  const starParticles = useMemo(() => {
-    let s = 42
-    const rand = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff }
-
-    const minDist = 2.2
-    const cellSize = minDist / Math.SQRT2
-    const gridW = Math.ceil(100 / cellSize)
-    const gridH = Math.ceil(100 / cellSize)
-    const grid: (number | null)[] = new Array(gridW * gridH).fill(null)
-    const points: { x: number; y: number }[] = []
-    const active: number[] = []
-
-    const gridIdx = (x: number, y: number) => Math.floor(x / cellSize) + Math.floor(y / cellSize) * gridW
-
-    const tooClose = (x: number, y: number) => {
-      const ci = Math.floor(x / cellSize)
-      const cj = Math.floor(y / cellSize)
-      for (let di = -2; di <= 2; di++) {
-        for (let dj = -2; dj <= 2; dj++) {
-          const ni = ci + di, nj = cj + dj
-          if (ni < 0 || ni >= gridW || nj < 0 || nj >= gridH) continue
-          const idx = grid[ni + nj * gridW]
-          if (idx === null) continue
-          const dx = points[idx].x - x, dy = points[idx].y - y
-          if (dx * dx + dy * dy < minDist * minDist) return true
-        }
-      }
-      return false
-    }
-
-    const addPoint = (x: number, y: number) => {
-      const i = points.length
-      points.push({ x, y })
-      active.push(i)
-      grid[gridIdx(x, y)] = i
-    }
-
-    addPoint(rand() * 100, rand() * 100)
-
-    const maxAttempts = 16
-    while (active.length > 0 && points.length < 1200) {
-      const ai = Math.floor(rand() * active.length)
-      const pt = points[active[ai]]
-      let found = false
-      for (let attempt = 0; attempt < maxAttempts; attempt++) {
-        const angle = rand() * Math.PI * 2
-        const dist = minDist + rand() * minDist
-        const nx = pt.x + Math.cos(angle) * dist
-        const ny = pt.y + Math.sin(angle) * dist
-        if (nx < 0 || nx >= 100 || ny < 0 || ny >= 100) continue
-        if (tooClose(nx, ny)) continue
-        addPoint(nx, ny)
-        found = true
-        break
-      }
-      if (!found) active.splice(ai, 1)
-    }
-
-    return points.map((p, i) => {
-      let type: 'dot' | 'bright' | 'cross' = 'dot'
-      if (i % 14 === 0) type = 'cross'
-      else if (i % 6 === 0) type = 'bright'
-      return {
-        x: p.x, y: p.y, type,
-        opacity: type === 'cross' ? 0.3 : type === 'bright' ? 0.2 : 0.1 + rand() * 0.15,
-        duration: 3 + rand() * 4,
-        delay: rand() * 3,
-      }
-    })
-  }, [])
-
   /* Zodiac ring — deterministic golden-angle star distribution */
   const zodiacSegments = useMemo(() =>
     [...Array(12)].map((_, i) => {
@@ -199,30 +127,12 @@ export default function HomePageClient({ examples: initialExamples }: HomePageCl
   return (
     <div className="min-h-screen relative">
 
-      {/* Gold particle starfield — full page */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none z-0">
-        {starParticles.map((p, i) => (
-          <motion.div
-            key={i}
-            className="absolute"
-            style={{ left: `${p.x}%`, top: `${p.y}%` }}
-            animate={{ opacity: [p.opacity, p.opacity + 0.6, p.opacity] }}
-            transition={{ duration: p.duration, repeat: Infinity, delay: p.delay }}
-          >
-            {p.type === 'cross' ? (
-              <svg width="18" height="18" viewBox="0 0 18 18" className="text-[#D4AF37]">
-                <line x1="9" y1="0" x2="9" y2="18" stroke="currentColor" strokeWidth="1.2" opacity="0.8" />
-                <line x1="0" y1="9" x2="18" y2="9" stroke="currentColor" strokeWidth="1.2" opacity="0.8" />
-                <circle cx="9" cy="9" r="2.5" fill="currentColor" />
-              </svg>
-            ) : p.type === 'bright' ? (
-              <div className="w-[4px] h-[4px] rounded-full bg-[#D4AF37] shadow-[0_0_6px_#D4AF37]" />
-            ) : (
-              <div className="w-[2px] h-[2px] rounded-full bg-[#D4AF37]/70" />
-            )}
-          </motion.div>
-        ))}
-      </div>
+      {/* Decorative texture: no per-star DOM, hydration or animation work. */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 pointer-events-none z-0"
+        style={{ backgroundImage: "url('/home-starfield.svg')", backgroundSize: '480px 720px' }}
+      />
 
       {/* Referral invite banner — shown to unauthenticated visitors arriving via a ref link */}
       {ref && !user && !authLoading && !bannerDismissed && (
@@ -282,7 +192,7 @@ export default function HomePageClient({ examples: initialExamples }: HomePageCl
 
         {/* Centered content */}
         <div className="container mx-auto relative z-10 text-center">
-          <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8 }}>
+          <div>
 
             {/* Badge */}
             <div className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-[#D4AF37]/10 border border-[#D4AF37]/30 mb-6">
@@ -339,7 +249,7 @@ export default function HomePageClient({ examples: initialExamples }: HomePageCl
               )}
             </AnimatePresence>
 
-          </motion.div>
+          </div>
         </div>
       </section>
 
