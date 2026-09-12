@@ -33,7 +33,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <div className="min-h-screen flex flex-col">
               <Header />
               <NavigationLoader />
-              <main className="flex-1">
+              {/* Reserve the viewport while streamed page content is pending. */}
+              <main className="flex-1 min-h-[calc(100svh-4rem)]">
                 {children}
               </main>
               <Footer />

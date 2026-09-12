@@ -2,12 +2,17 @@
 
 ## PageSpeed 移动首页优化（2026-09-12）
 
+- 第三轮：用户已部署前两轮（仓库合并提交12eb7e7）。线上确认静态星空、优化Logo、h2页脚与16个首屏脚本生效。新移动报告：https://pagespeed.web.dev/analysis/https-www-whatsfate-net/vu1kpg9qzv?form_factor=mobile （21:55）：性能69、无障碍/最佳做法/SEO均100，FCP0.9s、LCP3.0s、TBT90ms、CLS0.775、SI3.5s。相比旧报告TBT1470ms显著下降，但CLS成为主要问题；仍无CrUX数据。
+- 新报告将0.775布局位移归于footer。线上原始HTML确认main先输出空Suspense占位，再流入首页内容，导致首屏页脚被推出视口。RootLayout为main增加min-height:calc(100svh - 4rem)，按固定64px导航预留主内容区，保留流式加载。该规则覆盖共享布局的页面，短页面页脚位于首屏下方。
+- 使用本次生产构建的真实导航/页脚/CSS生成隔离实验，在1500ms后插入3000px高内容：移动浏览器实际视口高783px，旧footer从425→3065px，记录CLS约0.5397；新footer从784→3065px，全程在首屏下方，未记录布局偏移事件。实验只验证空内容→流式内容的机制，不代表真实首页CLS为0；未把实验文件加入仓库。
+- 第三轮生产构建、首页HTTP200、移动及桌面首页/桌面登录页无横向溢出通过。新布局修复尚未部署，下一步由最新线上报告继续复测CLS、LCP和总分；CSS阻塞预计830ms、未使用JS153KiB仍为后续候选。performance-001保持in_progress。
+
 - 第二轮：Header改为通过DeferredShareModal按需加载分享模块，首次点击显示可关闭、双语的加载弹窗；首次打开后保留组件，让原有关闭时清理图片/异步任务的逻辑继续执行。
 - 最终生产首页直接引用JS由19个/1410821字节降为16个/1217957字节；逐文件gzip估算421472→359863字节，减少61609字节（14.6%）。这是HTML脚本引用统计，不含交互加载/路由预取，不等同于PSI网络与性能分数。
 - 浏览器真实登录入口完成桌面首次加载提示→分享内容/二维码→生成图片成功→关闭→重开清除旧图片；390×844无横向溢出，移动菜单邀请入口正常。临时perf-fixture测试页已删除，最终生产请求404；清除其遗留.next/dev类型缓存后重跑init.sh。未重新测试创建/撤销结果公开链接与奖励发放，相关业务未改动。
 - 第二轮生产构建通过。CSS阻塞目前来自全站样式表，未启用实验性内联CSS或改变全站缓存策略；下一步部署两轮改动并复测移动PageSpeed，再决定是否继续处理CSS及剩余JS。performance-001保持in_progress。
 
-- 当前用户指定功能为 `performance-001`，保持 in_progress，尚未部署及复测线上分数。
+- 当前用户指定功能为 `performance-001`，保持 in_progress；前两轮已部署并复测，第三轮CLS修复待部署。
 - 报告：https://pagespeed.web.dev/analysis/https-whatsfate-net/61561rv69i?form_factor=mobile 。2026-09-11报告：性能61、无障碍93、最佳做法100、SEO100；FCP1.1s、LCP3.5s、TBT1470ms、CLS0.003、SI5.4s，无CrUX数据。
 - 主要线索：6002个DOM元素、背景1200个无限循环动画节点；LCP是首屏介绍段落，其父容器初始透明。已删除运行期粒子采样及动画节点，以约7KB静态SVG纹理保留金色星空（不再闪烁）；首屏容器改为普通div直接显示。
 - Header Logo改用Next Image，固定36×36并声明sizes；96px优化请求HTTP200、WebP2768字节，原图63717字节。Footer两个h4改为h2，视觉样式不变。报告菜单按钮名称问题已在既有代码修复。
