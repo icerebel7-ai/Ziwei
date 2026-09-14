@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import { createClient } from '@/lib/supabase/server'
 import HomePageClient from '@/components/HomePageClient'
+import HomeExamples from '@/components/home/HomeExamples'
 import { getShanghaiDateKey, selectDailyPairIds } from '@/lib/daily-examples'
 
 export const dynamic = 'force-dynamic'
@@ -59,11 +60,19 @@ async function getHomeData() {
   }
 }
 
-export default async function HomePage() {
+async function DailyExamples() {
   const { examples } = await getHomeData()
+  return <HomeExamples examples={examples} />
+}
+
+export default function HomePage() {
   return (
     <Suspense>
-      <HomePageClient examples={examples} />
+      <HomePageClient examplesSlot={
+        <Suspense fallback={<HomeExamples />}>
+          <DailyExamples />
+        </Suspense>
+      } />
     </Suspense>
   )
 }

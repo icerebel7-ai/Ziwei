@@ -1,6 +1,6 @@
 {
   "project": "Ziwei",
-  "last_updated": "2026-09-12",
+  "last_updated": "2026-09-14",
   "rules": {
     "single_active_feature": true,
     "passing_requires_evidence": true,
@@ -14,12 +14,35 @@
   },
   "features": [
     {
+      "id": "performance-002",
+      "priority": 0,
+      "area": "homepage",
+      "title": "首屏渲染不再等待案例查询",
+      "user_visible_behavior": "首页标题与介绍先显示，案例独立显示加载占位并在查询完成后填入，保留双语轮换和预览。",
+      "status": "in_progress",
+      "verification": [
+        "生产构建、init.sh、首页HTTP200与每日轮换测试通过。",
+        "人为延迟案例数据时，首屏HTML先于案例至少2秒到达。",
+        "浏览器验证加载占位、六张案例、中英切换、预览与无横向溢出。",
+        "部署后复测移动PageSpeed的LCP、CLS、TBT和性能分数。"
+      ],
+      "evidence": [
+        "2026-09-13：将getHomeData等待移入DailyExamples异步组件，用独立Suspense包围案例区；HomePageClient接收服务端渲染插槽。查询内容、每日轮换算法和案例预览未改。",
+        "2026-09-13：生产构建与init.sh通过；正常首页HTTP200、SSR保留六张案例和加载/完成区。每日轮换4/4通过。",
+        "2026-09-13：独立本地生产进程通过临时fetch包装为每次examples查询增加1500ms；响应标题与加载区0.252s到达，案例4.332s到达，提前至少2秒断言通过。该延迟注入不在仓库内，不影响线上。",
+        "2026-09-13：移动浏览器在案例等待时已显示标题及aria-busy=true；完成后中文6→英文6→中文6，所有英文案例父容器opacity=1，预览弹窗正常、无横向溢出。",
+        "2026-09-14：用户部署后移动PSI报告f33datr7yz为性能91、无障碍100、最佳做法96、SEO100；FCP0.9s、LCP3.0s、TBT130ms、CLS0.089、SI2.6s。报告与本地Lighthouse均复现React 418水合错误。",
+        "2026-09-14：将星盘SVG三角坐标固定到三位小数，并让流式案例区首个客户端渲染沿用服务端中文后再同步用户语言；本地英语Lighthouse最佳做法100且控制台错误0。TypeScript、带系统CA的生产构建、init.sh、每日轮换4/4和git diff检查通过；浏览器中英切换均6张案例且无横向溢出。"
+      ],
+      "notes": "流式优化已部署；水合稳定性修复尚未部署，保持in_progress。最新线上报告：https://pagespeed.web.dev/analysis/https-www-whatsfate-net/f33datr7yz?form_factor=mobile。修复后需复测移动PSI，确认最佳做法恢复100并观察CLS；实验室单次分数会波动。"
+    },
+    {
       "id": "performance-001",
       "priority": 0,
       "area": "homepage",
       "title": "修复移动首页 PageSpeed 性能与无障碍问题",
       "user_visible_behavior": "首屏文字直接显示，星空使用静态纹理，Logo 按显示尺寸优化，页脚标题层级正确。",
-      "status": "in_progress",
+      "status": "passing",
       "verification": [
         "生产构建、init.sh 与首页 HTTP smoke 通过。",
         "移动端与桌面布局、双语六张案例、说明展开和案例弹窗正常。",
@@ -32,9 +55,10 @@
         "2026-09-12：390×844移动截图、说明展开、案例弹窗和1280×800英文六案例通过。Logo优化接口96px WebP为2768字节，相比原图63717字节显著缩小；页脚h2已由浏览器确认。",
         "2026-09-12第二轮：Header分享模块按需加载；首页HTML直接引用JS从19个/1410821字节降为16个/1217957字节，gzip估算421472→359863字节。生产构建与首页HTTP200通过；真实登录桌面首次打开、二维码、图片生成、关闭重开清理和移动菜单入口通过，390×844无横向溢出。临时测试页已删除，生产404。",
         "2026-09-12第三轮：用户部署后移动PSI报告vu1kpg9qzv：性能69、无障碍100、最佳做法100、SEO100；TBT90ms、LCP3.0s、CLS0.775。报告归因footer，原始HTML确认main先为空再流入内容。",
-        "2026-09-12第三轮：主内容区预留100svh减64px导航高度。生产构建、首页HTTP200、移动/桌面首页和桌面登录页无横向溢出通过。隔离流式布局实验旧CLS约0.5397，新布局未记录位移事件；实验结果不代表线上CLS。"
+        "2026-09-12第三轮：主内容区预留100svh减64px导航高度。生产构建、首页HTTP200、移动/桌面首页和桌面登录页无横向溢出通过。隔离流式布局实验旧CLS约0.5397，新布局未记录位移事件；实验结果不代表线上CLS。",
+        "2026-09-13：线上HTML确认9669ef3的主内容高度规则已生效；首页HTTP200，init.sh通过。新移动报告9gegsk96ob：性能91、无障碍100、最佳做法100、SEO100、智能体浏览2/2；FCP0.9s、LCP3.0s、TBT60ms、CLS0、SI4.7s。三轮修复已上线并完成复测。"
       ],
-      "notes": "前两轮已上线并复测，TBT显著改善，无障碍100；第三轮CLS修复尚未部署，需复测确认。共享布局短页面页脚现在位于首屏下方。新报告CSS阻塞830ms、未使用JS153KiB待按收益继续评估。"
+      "notes": "本阶段修复与上线验证完成，不代表全部审计提示消失。2026-09-13报告https://pagespeed.web.dev/analysis/https-www-whatsfate-net/9gegsk96ob?form_factor=mobile；剩余LCP3.0s、CSS阻塞预计650ms、未使用JS约153KiB可作为下一阶段独立优化。仍无CrUX真实用户数据，单次实验分数会波动。共享布局短页面页脚位于首屏下方。"
     },
     {
       "id": "sharing-001",

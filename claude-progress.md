@@ -1,5 +1,29 @@
 # 项目进度
 
+## 流式首页水合稳定性修复（2026-09-14）
+
+- 用户部署performance-002后，移动报告https://pagespeed.web.dev/analysis/https-www-whatsfate-net/f33datr7yz?form_factor=mobile 为性能91、无障碍100、最佳做法96、SEO100；FCP0.9s、LCP3.0s、TBT130ms、CLS0.089、SI2.6s。报告控制台出现React 418，本地英语Lighthouse也能稳定复现。
+- 根因有两类：服务端与客户端计算SVG三角坐标时出现末位浮点差异；案例流式边界到达前，全局语言已从服务端默认中文切到英语，使案例标题首帧不一致。星盘坐标统一保留三位小数；HomeExamples首个客户端渲染固定沿用服务端中文，水合完成后再同步当前语言。全局LanguageContext逻辑未改变。
+- 修复后本地英语Lighthouse最佳做法100、控制台错误0。TypeScript、带系统CA的生产构建、init.sh、每日轮换4/4、git diff检查通过。浏览器验证英语直达6张、中文6张再切回英语6张，标题同步且无横向溢出。
+- 当前修复尚未部署，performance-002保持in_progress。部署后复测移动PSI，重点确认最佳做法100、CLS是否消除，并观察LCP背景资源与TBT的实验波动。
+
+## 首屏与案例查询解耦（2026-09-13）
+
+- 用户要求继续优化，当前功能performance-002，in_progress，未部署。线上基线保持移动91分、LCP3.0s、CLS0、TBT60ms。
+- 原HomePage先await两次案例查询，才返回整个HomePageClient。现首屏直接渲染，案例查询等待移入DailyExamples异步组件，以独立Suspense与HomeExamples加载占位流式填入。HomePageClient接收ReactNode插槽，不接收/等待案例数组。
+- 从HomePageClient精准提取案例展示组件，保留语言切换key、动画、梯度、空状态和ExamplePreviewCard。加载阶段aria-busy=true，六张min-h-64骨架卡支持reduced-motion。查询、认证、缓存策略、轮换算法与数据写入均未改动。
+- 生产构建、init.sh、首页HTTP200、SSR六案例/加载及完成状态、每日轮换4/4、git diff检查通过。移动浏览器在等待案例时已显示标题；完成后中文6→英文6→中文6、预览弹窗与无横向溢出通过，英文六卡动画后opacity均1。
+- 延迟实验：临时Node预加载脚本仅对/rest/v1/examples的fetch增加每次1500ms延迟，独立3102生产进程测试。HTTP标题/骨架0.252s到达，案例4.332s到达；首屏至少提前2秒断言通过。注入文件仅在/tmp，测试进程已停止，正式本地3100无延迟注入。该数据是隔离服务端输出实验，不是LCP测量。
+- 下一步：部署后重复移动PageSpeed，确认LCP收益且CLS保持稳定。案例仍从服务端输出供搜索读取；总查询耗时并未缩短。首屏语言初始化、CSS阻塞及剩余JS仍可按新报告再评估。
+
+## PageSpeed 上线验收完成（2026-09-13）
+
+- 已确认9669ef3在线上生效，首页HTTP200，main包含min-h-[calc(100svh-4rem)]；仓库干净，./init.sh通过。本轮无应用代码变更，仅验收及记录。
+- 新移动报告：https://pagespeed.web.dev/analysis/https-www-whatsfate-net/9gegsk96ob?form_factor=mobile 。13:51，Moto G Power/低速4G/Lighthouse13.4.1：性能91、无障碍100、最佳做法100、SEO100、智能体浏览2/2；FCP0.9s、LCP3.0s、TBT60ms、CLS0、Speed Index4.7s。
+- 对比初始报告性能61、TBT1470ms；上一轮线上CLS0.775本次降为0。三轮修复已部署且要求的复测完成，performance-001标记passing。
+- 本阶段完成不意味着所有性能提示消失。剩余首屏介绍段落LCP3.0s（报告归因TTFB210ms、元素渲染延迟2570ms）、CSS阻塞预计650ms、未使用JS约153KiB、旧版JS约14KiB。继续优化可独立研究首屏数据/语言初始化与依赖拆分；不得直接按未使用覆盖率删除登录或交互所需代码。
+- 仍无CrUX真实用户数据；报告是单次实验室测量，不能保证所有设备/每次运行都为91分或CLS0。前文“待部署/待复测”均为历史记录，以本节最新状态为准。
+
 ## PageSpeed 移动首页优化（2026-09-12）
 
 - 第三轮：用户已部署前两轮（仓库合并提交12eb7e7）。线上确认静态星空、优化Logo、h2页脚与16个首屏脚本生效。新移动报告：https://pagespeed.web.dev/analysis/https-www-whatsfate-net/vu1kpg9qzv?form_factor=mobile （21:55）：性能69、无障碍/最佳做法/SEO均100，FCP0.9s、LCP3.0s、TBT90ms、CLS0.775、SI3.5s。相比旧报告TBT1470ms显著下降，但CLS成为主要问题；仍无CrUX数据。

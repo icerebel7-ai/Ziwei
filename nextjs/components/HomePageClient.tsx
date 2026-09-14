@@ -12,7 +12,7 @@ import { useEffect, useState, useMemo, useRef } from 'react'
 import { fortuneApi, referralApi } from '@/api'
 import { useDailyBlessing } from '@/hooks/useDailyBlessing'
 import { setRefCookie } from '@/lib/referral'
-import ExamplePreviewCard, { type PreviewExample } from '@/components/home/ExamplePreviewCard'
+import type { ReactNode } from 'react'
 
 interface AlmanacData {
   date: string
@@ -24,31 +24,15 @@ interface AlmanacData {
   clash: string
 }
 
-type Example = PreviewExample
-
 interface HomePageClientProps {
-  examples: Example[]
+  examplesSlot: ReactNode
 }
 
-const PALACE_GRADIENTS = [
-  'from-purple-900/70 to-indigo-900/70',
-  'from-amber-900/70 to-yellow-900/70',
-  'from-teal-900/70 to-emerald-900/70',
-  'from-rose-900/70 to-pink-900/70',
-  'from-blue-900/70 to-sky-900/70',
-  'from-violet-900/70 to-purple-900/70',
-]
-
-export default function HomePageClient({ examples: initialExamples }: HomePageClientProps) {
+export default function HomePageClient({ examplesSlot }: HomePageClientProps) {
   const { t, language } = useLanguage()
   const { user, loading: authLoading } = useAuth()
   const searchParams = useSearchParams()
   const ref = searchParams.get('ref')
-  const examples = useMemo(
-    () => initialExamples.filter((example) => example.locale === language),
-    [initialExamples, language],
-  )
-  const [loading] = useState(false)
   const [aiFortune, setAiFortune] = useState<string>('')
   const [almanac, setAlmanac] = useState<AlmanacData | null>(null)
   const [fortuneLoading, setFortuneLoading] = useState(true)
@@ -78,10 +62,10 @@ export default function HomePageClient({ examples: initialExamples }: HomePageCl
     [...Array(12)].map((_, i) => {
       const angle = (i * 30) * (Math.PI / 180)
       return {
-        x1: 400 + 190 * Math.cos(angle),
-        y1: 400 + 190 * Math.sin(angle),
-        x2: 400 + 360 * Math.cos(angle),
-        y2: 400 + 360 * Math.sin(angle),
+        x1: Number((400 + 190 * Math.cos(angle)).toFixed(3)),
+        y1: Number((400 + 190 * Math.sin(angle)).toFixed(3)),
+        x2: Number((400 + 360 * Math.cos(angle)).toFixed(3)),
+        y2: Number((400 + 360 * Math.sin(angle)).toFixed(3)),
       }
     }), [])
 
@@ -90,8 +74,8 @@ export default function HomePageClient({ examples: initialExamples }: HomePageCl
       const angle = i * (137.508 * Math.PI / 180)
       const r = 70 + (i % 22) * 14
       return {
-        cx: 400 + r * Math.cos(angle),
-        cy: 400 + r * Math.sin(angle),
+        cx: Number((400 + r * Math.cos(angle)).toFixed(3)),
+        cy: Number((400 + r * Math.sin(angle)).toFixed(3)),
         r: i % 4 === 0 ? 1.8 : i % 2 === 0 ? 1.1 : 0.55,
         opacity: 0.12 + (i % 6) * 0.07,
       }
@@ -403,64 +387,7 @@ export default function HomePageClient({ examples: initialExamples }: HomePageCl
       </section>
       )}
 
-      {/* ── Examples Showcase ── */}
-      <section className="py-16 px-4">
-        <div className="container mx-auto">
-          <div className="text-center mb-8">
-            <h2 className="text-2xl font-bold font-display text-white tracking-wide">
-              {t('home.examples.title')}
-            </h2>
-            {examples.length > 0 && (
-              <p className="text-gray-400 text-sm mt-2">
-                {language === 'zh'
-                  ? '命盘改变了他们的认知 · Chart Readings That Hit Home'
-                  : 'Chart Readings That Hit Home'}
-              </p>
-            )}
-          </div>
-
-          {loading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {[...Array(6)].map((_, i) => (
-                <Card key={i} className="animate-pulse bg-[#0D1E3C] border border-white/10">
-                  <CardContent className="p-0">
-                    <div className="h-12 bg-white/10 rounded-t-xl" />
-                    <div className="p-6 space-y-3">
-                      <div className="h-4 bg-white/10 rounded w-3/4" />
-                      <div className="h-16 bg-white/10 rounded" />
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          ) : (
-            <motion.div
-              key={language}
-              variants={containerVariants}
-              initial="hidden"
-              animate="visible"
-              className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
-            >
-              {examples.map((example, idx) => {
-                const gradient = PALACE_GRADIENTS[idx % PALACE_GRADIENTS.length]
-                return (
-                  <motion.div key={example.id} variants={itemVariants}>
-                    <ExamplePreviewCard example={example} language={language} gradient={gradient} />
-                  </motion.div>
-                )
-              })}
-            </motion.div>
-          )}
-
-          {examples.length === 0 && !loading && (
-            <div className="text-center py-12">
-              <p className="text-gray-400">
-                {language === 'zh' ? '暂无案例展示，敬请期待' : 'No examples yet, stay tuned'}
-              </p>
-            </div>
-          )}
-        </div>
-      </section>
+      {examplesSlot}
 
       {/* ── Features ── */}
       <section className="py-16 px-4">
