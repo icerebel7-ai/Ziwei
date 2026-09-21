@@ -1,6 +1,6 @@
 {
   "project": "Ziwei",
-  "last_updated": "2026-09-14",
+  "last_updated": "2026-09-21",
   "rules": {
     "single_active_feature": true,
     "passing_requires_evidence": true,
@@ -13,6 +13,31 @@
     "passing": "要求的验证已经通过，并且证据已经记录。"
   },
   "features": [
+    {
+      "id": "homepage-design-001",
+      "priority": 0,
+      "area": "homepage",
+      "title": "首页六主题线稿案例与行动区页脚",
+      "user_visible_behavior": "桌面两排六个动态案例使用固定位置的六款独立背景，接横向提问入口与统一页脚，保留轮换、双语和完整预览。",
+      "status": "passing",
+      "verification": [
+        "六款React内联SVG按展示位置匹配原六色系，同屏不重复、不绑定案例，零背景文件请求；卡片比例紧凑。",
+        "查询、每日轮换、排序、认证、扣费与详情逻辑不变。",
+        "1440/768/375布局、跨日案例变化与主题稳定、长短文案、中英切换与键盘详情通过。",
+        "init.sh、每日轮换测试、生产构建、实际截图与diff检查通过。"
+      ],
+      "evidence": [
+        "2026-09-21：开工/收尾init.sh、生产构建24页、每日轮换4/4和git diff检查通过。app/page.tsx与daily-examples.ts无改动。",
+        "2026-09-21：从用户确认的六格图提取6张512×512 WebP共393644字节；按显示索引匹配主题，React key仍为案例ID。",
+        "2026-09-21：本地临时页面调用真实selectDailyPairIds，100候选/2026-09-21与22两天，Pair变化且六主题稳定唯一；长短问题/摘要与完整详情通过。临时页面及类型缓存已删除，生产返回404。",
+        "2026-09-21：生产浏览器1440/768/375三种列数和无溢出、6个真实详情、CTA登录跳转、页脚6路由HTTP200、单一版权、键盘开关与焦点恢复、中英文六卡通过，页面错误0。",
+        "2026-09-21：实际字体加载确认；素材与生产截图、记录见docs/design/home-refresh-2026-09-21/README.md。",
+        "2026-09-21后续：按用户反馈将案例卡片648px收紧为350px，六张WebP改成6张手写SVG共2936字节（-99.25%），主题与动态内容分离。TypeScript、build、init.sh和1440/768/375浏览器检查通过；最新截图记录见docs/design/home-compact-2026-09-21/README.md。",
+        "2026-09-21最新：CaseLineArt内联六款图形，删除6个SVG文件和13张截图/参考图；init.sh、TypeScript、build通过，浏览器三种宽度、中英文、六详情、六唯一图形、零背景请求及零页面错误通过。验收记录inline-verification.txt，无图片文件进入本次提交。",
+        "2026-09-21背景衔接：.examples以180px透明至深蓝渐变替代实色硬切。开工init.sh/HTTP200、生产构建24页通过；1440/375视觉截图、六案例、无溢出与无页面错误通过。无图片加入提交，未部署。"
+      ],
+      "notes": "当前实现为纯组件代码线稿，独立SVG与本轮截图已按用户要求移除；保留文字验收记录。未部署或复测线上PageSpeed，动态查询、轮换、认证与扣费未改。"
+    },
     {
       "id": "performance-002",
       "priority": 0,

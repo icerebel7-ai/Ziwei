@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { Sparkles, Mail, Heart } from 'lucide-react'
+import HomeFooter from '@/components/home/HomeFooter'
 
 export default function Footer() {
   const { t, language } = useLanguage()
@@ -12,6 +13,8 @@ export default function Footer() {
   if (pathname === '/auth/callback' || pathname === '/auth/reset-password') {
     return null
   }
+
+  if (pathname === '/') return <HomeFooter />
 
   return (
     <footer className="border-t border-white/10 bg-black/30 backdrop-blur-md mt-auto">

@@ -6,8 +6,8 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { useAuth } from '@/contexts/AuthContext'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
-import { Sparkles, Compass, Shield, Sun, ArrowRight, MapPin, Star } from 'lucide-react'
+import HomeAction from '@/components/home/HomeAction'
+import { Sparkles, Sun, ArrowRight, MapPin } from 'lucide-react'
 import { useEffect, useState, useMemo, useRef } from 'react'
 import { fortuneApi, referralApi } from '@/api'
 import { useDailyBlessing } from '@/hooks/useDailyBlessing'
@@ -96,16 +96,6 @@ export default function HomePageClient({ examplesSlot }: HomePageClientProps) {
     } finally {
       setFortuneLoading(false)
     }
-  }
-
-  const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: { opacity: 1, transition: { staggerChildren: 0.1 } },
-  }
-
-  const itemVariants = {
-    hidden: { opacity: 0, y: 20 },
-    visible: { opacity: 1, y: 0 },
   }
 
   return (
@@ -389,105 +379,7 @@ export default function HomePageClient({ examplesSlot }: HomePageClientProps) {
 
       {examplesSlot}
 
-      {/* ── Features ── */}
-      <section className="py-16 px-4">
-        <div className="container mx-auto">
-          <div className="text-center mb-12">
-            <h2 className="text-2xl font-bold font-display text-white tracking-wide">
-              {t('home.features.title')}
-            </h2>
-            <p className="text-gray-400 text-base mt-3 max-w-xl mx-auto font-serif">
-              {language === 'zh'
-                ? '超过1000年的命理智慧，现在以AI的方式触手可及'
-                : 'Over 1,000 years of destiny wisdom, now accessible through AI'}
-            </p>
-          </div>
-          <motion.div
-            variants={containerVariants}
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true }}
-            className="grid grid-cols-1 md:grid-cols-3 gap-8"
-          >
-            <motion.div variants={itemVariants}>
-              <Card className="h-full bg-[#0D1E3C] border border-white/10 hover:border-[#D4AF37]/30 transition-all hover:-translate-y-1">
-                <CardContent className="p-6 text-center">
-                  <div className="inline-flex p-4 rounded-full bg-gradient-to-br from-[#D4AF37]/10 to-purple-600/10 mb-4">
-                    <Compass className="h-8 w-8 text-[#D4AF37]" />
-                  </div>
-                  <h3 className="text-xl font-semibold text-white mb-2">
-                    {t('home.features.aiInterpretation')}
-                  </h3>
-                  <p className="text-gray-300">{t('home.features.aiInterpretationDesc')}</p>
-                </CardContent>
-              </Card>
-            </motion.div>
-
-            <motion.div variants={itemVariants}>
-              <Card className="h-full bg-[#0D1E3C] border border-white/10 hover:border-[#D4AF37]/30 transition-all hover:-translate-y-1">
-                <CardContent className="p-6 text-center">
-                  <div className="inline-flex p-4 rounded-full bg-gradient-to-br from-[#D4AF37]/10 to-purple-600/10 mb-4">
-                    <Sun className="h-8 w-8 text-[#D4AF37]" />
-                  </div>
-                  <h3 className="text-xl font-semibold text-white mb-2">
-                    {t('home.features.dailyLuck')}
-                  </h3>
-                  <p className="text-gray-300">{t('home.features.dailyLuckDesc')}</p>
-                </CardContent>
-              </Card>
-            </motion.div>
-
-            <motion.div variants={itemVariants}>
-              <Card className="h-full bg-[#0D1E3C] border border-white/10 hover:border-[#D4AF37]/30 transition-all hover:-translate-y-1">
-                <CardContent className="p-6 text-center">
-                  <div className="inline-flex p-4 rounded-full bg-gradient-to-br from-[#D4AF37]/10 to-purple-600/10 mb-4">
-                    <Shield className="h-8 w-8 text-[#D4AF37]" />
-                  </div>
-                  <h3 className="text-xl font-semibold text-white mb-2">
-                    {t('home.features.privacyFirst')}
-                  </h3>
-                  <p className="text-gray-300">{t('home.features.privacyFirstDesc')}</p>
-                </CardContent>
-              </Card>
-            </motion.div>
-          </motion.div>
-        </div>
-      </section>
-
-      {/* ── CTA Section ── */}
-      <section className="py-20 px-4">
-        <div className="container mx-auto max-w-3xl text-center">
-          <motion.div initial={{ opacity: 0, scale: 0.9 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: true }}>
-            <Card className="bg-gradient-to-br from-[#0D1E3C] to-[#0A1628] border border-[#D4AF37]/20">
-              <CardContent className="p-12">
-                <Star className="h-12 w-12 text-[#D4AF37] mb-6 mx-auto" />
-                <h2 className="text-2xl font-bold font-display text-white tracking-wide mb-4">
-                  {language === 'zh' ? '你的命盘，正在等待被解读' : 'Your destiny chart is waiting to be read'}
-                </h2>
-                <p className="text-gray-300 font-serif mb-8">
-                  {language === 'zh' ? '每一次占卜，都是与星宿的一次对话' : 'Every reading is a conversation with the stars'}
-                </p>
-                <Link href={user ? '/divination' : '/auth?mode=login&redirect=/divination'}>
-                  <Button variant="accent" size="xl">{t('home.hero.cta')}</Button>
-                </Link>
-                <p className="text-gray-400 text-sm mt-4">
-                  {language === 'zh'
-                    ? '✦ 每次占卜消耗 10 积分'
-                    : '✦ 10 credits per reading'}
-                </p>
-              </CardContent>
-            </Card>
-          </motion.div>
-        </div>
-      </section>
-
-      {/* ── Bottom Bar ── */}
-      <div className="border-t border-white/10 bg-[#091422]">
-        <p className="text-gray-500 text-sm text-center py-6">
-          © {new Date().getFullYear()} WhatsFate.net · Zi Wei Dou Shu · All rights reserved
-        </p>
-      </div>
-
+      <HomeAction href={user ? '/divination' : '/auth?mode=login&redirect=/divination'} language={language} />
     </div>
   )
 }
