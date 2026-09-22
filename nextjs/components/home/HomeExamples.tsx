@@ -4,10 +4,11 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import { useLanguage } from '@/contexts/LanguageContext'
 import ExamplePreviewCard, { type PreviewExample } from '@/components/home/ExamplePreviewCard'
 import { CASE_THEMES } from './case-themes'
-import { homeSerif } from './typography'
+import { useHomeSerif } from './useHomeSerif'
 import styles from './home-lower.module.css'
 
 export default function HomeExamples({ examples: initialExamples }: { examples?: PreviewExample[] }) {
+  const serifClassName = useHomeSerif()
   const { language } = useLanguage()
   // The streamed boundary can arrive after the language provider has switched from
   // the server default. Keep its first client render identical to the server HTML.
@@ -20,7 +21,7 @@ export default function HomeExamples({ examples: initialExamples }: { examples?:
   const loading = initialExamples === undefined
   const examples = initialExamples?.filter(example => example.locale === renderLanguage) ?? []
   return (
-    <section id="real-examples" className={`${styles.surface} ${styles.examples} ${homeSerif.variable}`} aria-busy={loading} aria-labelledby="examples-heading">
+    <section id="real-examples" className={`${styles.surface} ${styles.examples} ${serifClassName}`} aria-busy={loading} aria-labelledby="examples-heading">
       <div className={styles.container}>
         <div className={styles.heading}>
           <h2 id="examples-heading" className={`${styles.title} ${styles.serif}`}>

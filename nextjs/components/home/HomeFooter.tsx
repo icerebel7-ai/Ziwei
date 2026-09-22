@@ -2,14 +2,15 @@
 
 import Link from 'next/link'
 import { useLanguage } from '@/contexts/LanguageContext'
-import { homeSerif } from './typography'
+import { useHomeSerif } from './useHomeSerif'
 import styles from './home-lower.module.css'
 
 export default function HomeFooter() {
+  const serifClassName = useHomeSerif()
   const { t, language } = useLanguage()
   const zh = language === 'zh'
   return (
-    <footer className={`${styles.surface} ${styles.footer} ${homeSerif.variable}`}>
+    <footer className={`${styles.surface} ${styles.footer} ${serifClassName}`}>
       <div className={styles.container}>
         <div className={styles.footerMain}>
           <div>

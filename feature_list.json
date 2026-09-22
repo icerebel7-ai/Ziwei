@@ -1,6 +1,6 @@
 {
   "project": "Ziwei",
-  "last_updated": "2026-09-21",
+  "last_updated": "2026-09-22",
   "rules": {
     "single_active_feature": true,
     "passing_requires_evidence": true,
@@ -13,6 +13,26 @@
     "passing": "要求的验证已经通过，并且证据已经记录。"
   },
   "features": [
+    {
+      "id": "performance-003",
+      "priority": 0,
+      "area": "homepage",
+      "title": "提前加载星空并移除中文字体首屏样式阻塞",
+      "user_visible_behavior": "首页先显示内容，中文字体水合后异步加载，保留案例、行动区与页脚的原有字体及交互。",
+      "status": "in_progress",
+      "verification": [
+        "生产构建、init.sh、HTTP200和每日轮换验证通过。",
+        "响应头含星空高优先级预加载；初始HTML不含中文字体stylesheet，水合后字体正常加载。",
+        "手机和桌面无横向溢出，中英六案例及完整预览正常。",
+        "部署后复测移动PSI，确认LCP/FCP收益并检查字体交换的CLS。"
+      ],
+      "evidence": [
+        "2026-09-22：报告p4ccrrdemf性能81、其余三项100；FCP1.8s、LCP4.8s、TBT70ms、CLS0.004、SI2.6s。CSS阻塞预计1800ms，中文字体33.1KiB；星空LCP资源加载延迟790ms。",
+        "2026-09-22：生产HTTP Link头含/home-starfield.svg、as=image、fetchpriority=high；首屏stylesheet由4份降为3份，未压缩341480→155146字节。186346字节字体CSS与线上原文件相同，改为水合后加载，不减少最终总流量。",
+        "2026-09-22：开工/收尾init.sh、每日轮换4/4、清理生成缓存后的生产构建24页、HTTP200及diff检查通过。Chrome390px中英各6卡、1440px英文6→中文6，无溢出；6英文详情开关通过，error日志为空，计算font-family确认Noto Serif SC。"
+      ],
+      "notes": "本轮唯一实施功能；未部署，未复测线上PSI。慢网字体交换的CLS需发布后测量。可变字体与扫描范围试验均已撤回。详细证据及构建缓存异常处理见claude-progress.md；标准入口./init.sh，本地生产3103。"
+    },
     {
       "id": "homepage-design-001",
       "priority": 0,

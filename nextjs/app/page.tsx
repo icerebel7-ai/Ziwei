@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
+import { preload } from 'react-dom'
 import { createClient } from '@/lib/supabase/server'
 import HomePageClient from '@/components/HomePageClient'
 import HomeExamples from '@/components/home/HomeExamples'
@@ -66,6 +67,9 @@ async function DailyExamples() {
 }
 
 export default function HomePage() {
+  // Discover the above-the-fold CSS background before styles and hydration.
+  preload('/home-starfield.svg', { as: 'image', fetchPriority: 'high' })
+
   return (
     <Suspense>
       <HomePageClient examplesSlot={

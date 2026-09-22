@@ -1,14 +1,15 @@
 import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
 import type { Language } from '@/i18n'
-import { homeSerif } from './typography'
+import { useHomeSerif } from './useHomeSerif'
 import styles from './home-lower.module.css'
 
 export default function HomeAction({ href, language }: { href: string; language: Language }) {
+  const serifClassName = useHomeSerif()
   const zh = language === 'zh'
   const steps = zh ? ['提出问题', '抽取卡牌', '获得解读'] : ['Ask a question', 'Draw your cards', 'Explore your reading']
   return (
-    <section className={`${styles.surface} ${styles.cta} ${homeSerif.variable}`} aria-labelledby="home-action-title">
+    <section className={`${styles.surface} ${styles.cta} ${serifClassName}`} aria-labelledby="home-action-title">
       <div className={`${styles.container} ${styles.ctaInner}`}>
         <svg className={styles.orbits} viewBox="0 0 590 450" fill="none" aria-hidden="true">
           <g stroke="currentColor" strokeWidth=".65" opacity=".7">

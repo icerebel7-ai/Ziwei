@@ -10,7 +10,7 @@
 }
 
 .container { width: min(1400px, calc(100% - 80px)); margin-inline: auto; }
-.serif { font-family: var(--font-home-serif), 'Songti SC', serif; }
+.serif { font-family: var(--font-home-serif, 'Songti SC'), 'Songti SC', serif; }
 .examples {
   padding: 40px 0 32px;
   /* Reveal the shared starfield at the boundary, then fade into the lower surface. */
