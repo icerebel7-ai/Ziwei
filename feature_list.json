@@ -14,6 +14,26 @@
   },
   "features": [
     {
+      "id": "footer-design-001",
+      "priority": 0,
+      "area": "layout",
+      "title": "参考首页统一全站页脚设计",
+      "user_visible_behavior": "所有显示页脚的页面使用同一深蓝金色星标设计，手机布局紧凑、双语链接完整。",
+      "status": "passing",
+      "verification": [
+        "全站只有一套Footer实现，无旧样式分支或重复版权。",
+        "原有导航、联系邮箱、三项政策链接和双语切换保留。",
+        "1440/768/390/320无横向溢出，链接至少44px且具有可见键盘焦点。",
+        "生产构建、init.sh与路由HTTP/SSR检查通过。"
+      ],
+      "evidence": [
+        "2026-09-22：合并Footer与HomeFooter，独立Footer.module.css，移除旧Made with AI及首页专属分支；系统衬线字体无需额外中文字体下载。",
+        "2026-09-22：生产构建24页、开工/收尾init.sh和diff检查通过。18路由SSR检查，16路由各1个新版页脚与9个正确链接，auth/callback及reset-password保留0页脚；未知路由404含新版页脚。",
+        "2026-09-22：Chrome四种宽度无溢出，页脚链接均至少44px，中英文截图通过；政策与探索链接实际跨页导航保持单一页脚。键盘Tab焦点2px可见，error日志为空。"
+      ],
+      "notes": "本地实现及验证完成，尚未部署。受保护页检查SSR外壳，分享检查无效token状态；无账号或业务写入。最新生产预览3105，标准入口./init.sh。"
+    },
+    {
       "id": "performance-003",
       "priority": 0,
       "area": "homepage",

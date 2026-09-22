@@ -53,29 +53,12 @@
 .cost { margin-top: 14px; color: var(--home-muted); font-size: 15px; }
 .orbits { position: absolute; right: -125px; top: 50%; width: 590px; height: 450px; transform: translateY(-50%); pointer-events: none; color: var(--home-gold); opacity: .55; }
 
-.footer { border-top: 1px solid var(--home-line); margin-top: auto; }
-.footerMain { display: grid; grid-template-columns: 1.2fr 1fr .8fr; gap: 56px; padding: 40px 16px 28px; }
-.brand { display: inline-flex; align-items: center; gap: 20px; }
-.brandIcon { width: 52px; height: 52px; color: var(--home-gold); }
-.brandName { display: block; font-size: 28px; line-height: 1.5; }
-.brandEnglish { display: block; font-size: 12px; letter-spacing: .3em; }
-.brandDescription { margin-top: 18px; color: var(--home-muted); font-size: 15px; line-height: 1.8; }
-.footerTitle { margin: 8px 0 18px; font-size: 17px; font-weight: 400; }
-.footerLinks { display: flex; flex-wrap: wrap; gap: 0 24px; }
-.footer a:not(.brand) { display: inline-flex; align-items: center; min-height: 44px; color: var(--home-muted); font-size: 16px; transition: color 180ms; }
-.footer a:hover { color: var(--home-gold); }
-.footerBottom { display: flex; align-items: center; justify-content: space-between; gap: 12px 32px; border-top: 1px solid var(--home-line); padding: 12px 16px 22px; color: var(--home-muted); font-size: 13px; }
-.policies { display: flex; flex-wrap: wrap; gap: 0 24px; }
-
 @media (max-width: 1023px) {
   .container { width: calc(100% - 48px); }
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ctaInner { grid-template-columns: 1.25fr 1fr; gap: 24px; padding-inline: 0; }
   .ctaTitle { font-size: 34px; }
   .ctaButton { min-width: 220px; font-size: 22px; }
-  .footerMain { grid-template-columns: 1fr 1fr; gap: 24px; padding-inline: 0; }
-  .footerMain > :first-child { grid-column: 1 / -1; }
-  .footerBottom { padding-inline: 0; }
 }
 
 @media (max-width: 639px) {
@@ -98,12 +81,8 @@
   .ctaAction { justify-self: stretch; }
   .ctaButton { width: 100%; min-width: 0; min-height: 60px; }
   .orbits { width: 420px; right: -200px; top: 75%; opacity: .25; }
-  .footerMain { grid-template-columns: minmax(0, 1fr); gap: 20px; padding-top: 30px; }
-  .footerTitle { margin-bottom: 4px; }
-  .footerBottom { align-items: flex-start; flex-direction: column; }
-  .footerLinks, .policies { gap: 0 20px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .card, .ctaButton, .footer a { transition: none; }
+  .card, .ctaButton { transition: none; }
 }
