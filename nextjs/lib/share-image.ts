@@ -140,7 +140,7 @@ export async function renderShareImages(input: ShareImageInput): Promise<Blob[]>
     ctx.fillStyle = palette.gold; ctx.font = `36px ${displayFont}`
     ctx.fillText(zh ? '看看属于你的解读' : 'Discover your reading', 90, footerY + 65)
     ctx.fillStyle = palette.ink; ctx.font = `28px ${bodyFont}`
-    ctx.fillText(zh ? '注册领 10 积分 · 体验一次占卜' : 'Sign up for 10 credits · One reading', 90, footerY + 120)
+    ctx.fillText(zh ? '注册并探索你的占卜' : 'Sign up and explore your reading', 90, footerY + 120)
     ctx.fillStyle = palette.muted; ctx.font = `26px ${bodyFont}`; ctx.fillText('www.whatsfate.net', 90, footerY + 175)
     ctx.font = `22px ${bodyFont}`
     ctx.fillText((zh ? '仅供娱乐与自我探索' : 'For entertainment and self-reflection') + (pages.length > 1 ? ` · ${page + 1}/${pages.length}` : ''), 90, footerY + 230)

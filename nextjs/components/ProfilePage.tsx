@@ -50,7 +50,7 @@ const profileTranslations: Record<string, Record<string, string>> = {
     'referral.referralHistory': '邀请记录',
     'referral.noReferrals': '还没有邀请记录，分享链接给好友吧！',
     'referral.inviteFriend': '邀请好友',
-    'referral.perReferralReward': '好友注册得 10 积分，完成首次占卜后你得 10 积分，奖励不设上限。',
+    'referral.perReferralReward': '好友通过邀请码完成注册后，你得 10 积分，奖励不设上限。',
   },
   'en': {
     'profile.title': 'Profile',
@@ -76,7 +76,7 @@ const profileTranslations: Record<string, Record<string, string>> = {
     'referral.referralHistory': 'Referral History',
     'referral.noReferrals': 'No referrals yet. Share your link with friends!',
     'referral.inviteFriend': 'Invite Friends',
-    'referral.perReferralReward': 'Friends get 10 credits at signup. You earn 10 after their first completed reading. No reward limit.',
+    'referral.perReferralReward': 'Earn 10 credits after a friend completes signup with your invite. No reward limit.',
   }
 }
 
@@ -440,7 +440,7 @@ export default function ProfilePage() {
                                 </span>
                               </div>
                               <div className="text-right">
-                                <span className={`text-sm font-medium ${ref.status === 'completed' ? 'text-yellow-400' : 'text-gray-300'}`}>{ref.status === 'completed' ? `+${ref.credits_awarded} · ${language === 'zh' ? '已到账' : 'Rewarded'}` : ref.status === 'revoked' ? (language === 'zh' ? '邀请无效' : 'Not eligible') : (language === 'zh' ? '已注册 · 待首次占卜' : 'Signed up · Awaiting first reading')}</span>
+                                <span className={`text-sm font-medium ${ref.status === 'completed' ? 'text-yellow-400' : 'text-gray-300'}`}>{ref.status === 'completed' ? `+${ref.credits_awarded} · ${language === 'zh' ? '已到账' : 'Rewarded'}` : ref.status === 'revoked' ? (language === 'zh' ? '邀请无效' : 'Not eligible') : (language === 'zh' ? '待验证邮箱' : 'Awaiting email verification')}</span>
                                 <p className="text-xs text-gray-400">{formatDate(ref.completed_at || ref.created_at, language)}</p>
                               </div>
                             </div>
