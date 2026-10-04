@@ -188,7 +188,7 @@ export default function HomePageClient({ examplesSlot }: HomePageClientProps) {
 
             {/* Dual CTA */}
             <div className="flex flex-wrap gap-3 justify-center mb-4">
-              <Link href={user ? '/divination' : '/auth?mode=login&redirect=/divination'}>
+              <Link href="/divination">
                 <Button variant="accent" size="xl" className="text-lg group">
                   {t('home.hero.cta')}
                   <ArrowRight className="ml-2 h-5 w-5 group-hover:translate-x-1 transition-transform" />
@@ -379,7 +379,7 @@ export default function HomePageClient({ examplesSlot }: HomePageClientProps) {
 
       {examplesSlot}
 
-      <HomeAction href={user ? '/divination' : '/auth?mode=login&redirect=/divination'} language={language} />
+      <HomeAction href="/divination" language={language} />
     </div>
   )
 }

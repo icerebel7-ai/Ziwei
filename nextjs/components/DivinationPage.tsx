@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useForm } from 'react-hook-form'
@@ -8,6 +8,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import CardDeck from '@/components/CardDeck'
 import ShareModal from '@/components/ShareModal'
 import InterpretationMarkdown from '@/components/InterpretationMarkdown'
@@ -16,6 +17,7 @@ import { divinationApi } from '@/api'
 import { toast } from 'sonner'
 import { ArrowLeft, ArrowRight, Sparkles, Loader2, AlertCircle, CreditCard, Share2 } from 'lucide-react'
 import { CREDITS_PER_DIVINATION, cn } from '@/lib/utils'
+import { clearDivinationDraft, pauseDivinationDraft, readDivinationDraft, saveDivinationDraft, setDivinationDraftPending } from '@/lib/divination-draft'
 
 type DivinationState = 'input' | 'drawing' | 'revealing' | 'interpreting' | 'result'
 
@@ -34,7 +36,7 @@ interface DivinationResult {
 
 export default function DivinationPage() {
   const router = useRouter()
-  const { user, profile, refreshProfile } = useAuth()
+  const { user, profile, profileStatus, loading: authLoading, signInWithOAuth, refreshProfile } = useAuth()
   const { language, t } = useLanguage()
 
   const [state, setState] = useState<DivinationState>('input')
@@ -42,52 +44,147 @@ export default function DivinationPage() {
   const [result, setResult] = useState<DivinationResult | null>(null)
   const [question, setQuestion] = useState('')
   const [shareModalOpen, setShareModalOpen] = useState(false)
+  const [authOpen, setAuthOpen] = useState(false)
+  const [oauthLoading, setOauthLoading] = useState(false)
+  const [draftRestored, setDraftRestored] = useState(false)
+  const [resumePending, setResumePending] = useState(false)
+  const [hasUnfinishedDraw, setHasUnfinishedDraw] = useState(false)
   const drawFlowStartedRef = useRef(false)
+  const requestStartedRef = useRef(false)
+  const requestIdRef = useRef<string | null>(null)
+  const authNavigationRef = useRef(false)
 
-  const { register, handleSubmit, formState: { errors }, watch } = useForm<{ question: string }>()
+  const { register, handleSubmit, setValue, reset, formState: { errors }, watch } = useForm<{ question: string }>()
   const questionValue = watch('question', '')
+  const questionField = register('question', { required: true, minLength: 5, maxLength: 500 })
 
   useEffect(() => {
-    if (!user) {
-      router.push('/auth?mode=login&redirect=/divination')
+    const draft = readDivinationDraft()
+    if (draft?.question) {
+      setValue('question', draft.question)
+      setResumePending(draft.pendingAuth)
+      setHasUnfinishedDraw(Boolean(draft.requestId && draft.cards?.length === 3))
     }
-  }, [user, router])
+    setDraftRestored(true)
+  }, [setValue])
 
-  const onSubmit = async (data: { question: string }) => {
-    if (!user || !profile) return
+  useEffect(() => {
+    if (!draftRestored || authLoading || !user) return
+    const draft = readDivinationDraft()
+    if (draft?.ownerUserId && draft.ownerUserId !== user.id) {
+      clearDivinationDraft()
+      reset({ question: '' })
+      setResumePending(false)
+      setHasUnfinishedDraw(false)
+    }
+  }, [draftRestored, authLoading, user, reset])
 
-    if (profile.credits < CREDITS_PER_DIVINATION) {
-      toast.error(t('divination.insufficientCredits'))
-      router.push('/recharge')
+  const beginDraw = useCallback(async (nextQuestion: string, fresh = false) => {
+    if (!user || drawFlowStartedRef.current) return
+    const draft = readDivinationDraft()
+    const canReuse = !fresh && draft?.question === nextQuestion && (!draft.ownerUserId || draft.ownerUserId === user.id)
+    const cards = canReuse && draft?.cards?.length === 3 ? draft.cards : drawCards()
+    const requestId = canReuse && draft?.requestId ? draft.requestId : crypto.randomUUID()
+
+    if (!saveDivinationDraft({ question: nextQuestion, pendingAuth: false, requestId, cards, ownerUserId: user.id })) {
+      toast.error(language === 'zh' ? '浏览器无法保存本次占卜，请检查存储设置后重试。' : 'Your browser could not save this reading. Check storage settings and retry.')
       return
     }
-
-    if (drawFlowStartedRef.current) return
     drawFlowStartedRef.current = true
-
-    setQuestion(data.question)
-    const cards = drawCards()
+    requestStartedRef.current = false
+    requestIdRef.current = requestId
+    setResumePending(false)
+    setHasUnfinishedDraw(false)
+    setQuestion(nextQuestion)
+    setResult(null)
     setDrawnCards(cards)
     setState('drawing')
 
     await new Promise((resolve) => setTimeout(resolve, 2500))
-
     setState('revealing')
+  }, [user, language])
+
+  useEffect(() => {
+    if (!draftRestored || !resumePending || !user || profileStatus !== 'ready' || profile?.id !== user.id) return
+    const draft = readDivinationDraft()
+    if (!draft?.pendingAuth || !draft.question) return
+    if (draft.ownerUserId && draft.ownerUserId !== user.id) {
+      clearDivinationDraft()
+      reset({ question: '' })
+      setResumePending(false)
+      return
+    }
+    if (!user.email_confirmed_at) return
+    const canRecover = Boolean(draft.requestId && draft.cards?.length === 3 && draft.ownerUserId === user.id)
+    if (profile.credits < CREDITS_PER_DIVINATION && !canRecover) {
+      setDivinationDraftPending(draft.question, false)
+      setResumePending(false)
+      toast.error(language === 'zh' ? '问题已保存，充值后返回占卜页继续。' : 'Your question is saved. Return after adding credits.')
+      router.push('/recharge')
+      return
+    }
+    void beginDraw(draft.question)
+  }, [draftRestored, resumePending, user, profileStatus, profile, router, beginDraw, reset])
+
+  const onSubmit = async (data: { question: string }) => {
+    if (drawFlowStartedRef.current || authLoading) return
+    if (!user) {
+      if (!setDivinationDraftPending(data.question, false)) {
+        toast.error(language === 'zh' ? '浏览器无法保存问题，请检查存储设置后重试。' : 'Your browser could not save your question. Check storage settings and retry.')
+        return
+      }
+      setAuthOpen(true)
+      return
+    }
+    if (profileStatus === 'error') return
+    if (profileStatus !== 'ready' || profile?.id !== user.id) {
+      if (!setDivinationDraftPending(data.question, true)) {
+        toast.error(language === 'zh' ? '浏览器无法保存问题，请检查存储设置后重试。' : 'Your browser could not save your question. Check storage settings and retry.')
+        return
+      }
+      setResumePending(true)
+      return
+    }
+    if (!user.email_confirmed_at) {
+      if (!setDivinationDraftPending(data.question, true)) {
+        toast.error(language === 'zh' ? '浏览器无法保存问题，请检查存储设置后重试。' : 'Your browser could not save your question. Check storage settings and retry.')
+        return
+      }
+      setResumePending(true)
+      return
+    }
+    const draft = readDivinationDraft()
+    const canRecover = Boolean(draft?.question === data.question && draft.requestId && draft.cards?.length === 3 && draft.ownerUserId === user.id)
+    if (profile.credits < CREDITS_PER_DIVINATION && !canRecover) {
+      setDivinationDraftPending(data.question, false)
+      toast.error(language === 'zh' ? '积分不足。问题已保存，充值后返回占卜页继续。' : 'Not enough credits. Your question is saved for later.')
+      router.push('/recharge')
+      return
+    }
+    await beginDraw(data.question)
   }
 
   const handleDrawComplete = async () => {
-    if (!user || !question) return
+    if (!user || !question || requestStartedRef.current) return
+    requestStartedRef.current = true
 
     setState('interpreting')
 
     try {
       const star = buildStarInput(drawnCards)
 
-      const { data, error } = await divinationApi.drawDivination(question, star)
+      const { data, error } = await divinationApi.drawDivination(question, star, requestIdRef.current || undefined)
 
+      if (error?.status === 402) {
+        toast.error(t('divination.insufficientCredits'))
+        drawFlowStartedRef.current = false
+        requestStartedRef.current = false
+        setHasUnfinishedDraw(true)
+        setState('input')
+        router.push('/recharge')
+        return
+      }
       if (error || !data) throw new Error(error?.message || 'Divination failed')
-
-      await refreshProfile()
 
       setResult({
         id: data.id,
@@ -103,11 +200,16 @@ export default function DivinationPage() {
       })
 
       setState('result')
+      clearDivinationDraft()
+      setHasUnfinishedDraw(false)
       toast.success(t('toast.divinationComplete'))
+      try { await refreshProfile() } catch (error) { console.error('Could not refresh credits:', error) }
     } catch (error) {
       console.error('Divination error:', error)
       toast.error(t('toast.divinationFailed'))
       drawFlowStartedRef.current = false
+      requestStartedRef.current = false
+      setHasUnfinishedDraw(true)
       setDrawnCards([])
       setState('input')
     }
@@ -118,7 +220,12 @@ export default function DivinationPage() {
     setDrawnCards([])
     setResult(null)
     setQuestion('')
+    reset({ question: '' })
+    clearDivinationDraft()
+    setHasUnfinishedDraw(false)
     drawFlowStartedRef.current = false
+    requestStartedRef.current = false
+    requestIdRef.current = null
   }
 
   const handleFollowUpQuestion = async (followUpQuestion: string) => {
@@ -130,18 +237,33 @@ export default function DivinationPage() {
       return
     }
 
-    drawFlowStartedRef.current = true
-    setQuestion(followUpQuestion)
-    setResult(null)
-    setDrawnCards(drawCards())
-    setState('drawing')
-
-    await new Promise((resolve) => setTimeout(resolve, 2500))
-    setState('revealing')
+    await beginDraw(followUpQuestion, true)
   }
 
-  if (!user) {
-    return null
+  const continueWithAuth = async (mode: 'google' | 'login' | 'register') => {
+    if (authNavigationRef.current) return
+    const draft = readDivinationDraft()
+    if (!draft?.question) return
+    if (!setDivinationDraftPending(draft.question, true)) {
+      toast.error(language === 'zh' ? '浏览器无法保存问题，请检查存储设置后重试。' : 'Your browser could not save your question. Check storage settings and retry.')
+      return
+    }
+    setResumePending(true)
+    authNavigationRef.current = true
+    if (mode === 'google') {
+      setOauthLoading(true)
+      try {
+        await signInWithOAuth('google', '/divination')
+      } catch {
+        setDivinationDraftPending(draft.question, false)
+        setResumePending(false)
+        authNavigationRef.current = false
+        setOauthLoading(false)
+        toast.error(language === 'zh' ? 'Google 登录未完成，请重试。' : 'Google sign-in did not complete. Please try again.')
+      }
+      return
+    }
+    router.push(`/auth?mode=${mode}&redirect=/divination`)
   }
 
   return (
@@ -152,17 +274,18 @@ export default function DivinationPage() {
           <Button
             variant="ghost"
             size="icon"
+            aria-label={language === 'zh' ? '返回首页' : 'Back to home'}
             onClick={() => router.push('/')}
           >
             <ArrowLeft className="h-5 w-5" />
           </Button>
           <h1 className="text-2xl font-bold text-white">{t('divination.title')}</h1>
-          <div className="ml-auto flex items-center gap-2 px-3 py-1 rounded-full bg-yellow-400/20 border border-yellow-400/30">
+          {user && <div className="ml-auto flex items-center gap-2 px-3 py-1 rounded-full bg-yellow-400/20 border border-yellow-400/30">
             <CreditCard className="h-4 w-4 text-yellow-400" />
             <span className="text-sm font-medium text-yellow-400">
-              {profile?.credits || 0}
+              {profileStatus === 'ready' ? profile?.credits ?? 0 : '…'}
             </span>
-          </div>
+          </div>}
         </div>
 
         <AnimatePresence mode="wait">
@@ -185,7 +308,18 @@ export default function DivinationPage() {
                   <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
                     <div>
                       <textarea
-                        {...register('question', { required: true, minLength: 5 })}
+                        {...questionField}
+                        id="divination-question"
+                        aria-label={t('divination.selectQuestion')}
+                        onChange={(event) => {
+                          questionField.onChange(event)
+                          const current = readDivinationDraft()
+                          if (event.target.value !== current?.question) {
+                            saveDivinationDraft({ question: event.target.value, pendingAuth: false })
+                            setResumePending(false)
+                            setHasUnfinishedDraw(false)
+                          }
+                        }}
                         placeholder={t('divination.inputPlaceholder')}
                         className="w-full h-32 px-4 py-3 bg-white/5 border border-white/20 rounded-lg text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500 resize-none"
                         onKeyDown={(e) => {
@@ -197,7 +331,7 @@ export default function DivinationPage() {
                       />
                       {errors.question && (
                         <p className="text-red-500 text-sm mt-2">
-                          {t('divination.selectQuestion')}
+                          {language === 'zh' ? '请输入 5 到 500 个字符的问题。' : 'Enter a question between 5 and 500 characters.'}
                         </p>
                       )}
                       <p className="text-gray-400 text-sm mt-2">
@@ -208,20 +342,43 @@ export default function DivinationPage() {
                       </p>
                     </div>
 
-                    <div className="flex items-center justify-between pt-4">
+                    <div className="flex flex-col gap-3 pt-4 sm:flex-row sm:items-center sm:justify-between">
                       <p className="text-sm text-gray-400">
                         {t('divination.costHint')}
                       </p>
-                      <Button type="submit" variant="accent" size="lg">
+                      <Button type="submit" variant="accent" size="lg" className="w-full sm:w-auto" disabled={authLoading || profileStatus === 'error' || drawFlowStartedRef.current}>
                         <Sparkles className="h-5 w-5 mr-2" />
-                        {t('divination.drawButton')}
+                        {hasUnfinishedDraw ? (language === 'zh' ? '继续上次占卜' : 'Resume reading') : t('divination.drawButton')}
                       </Button>
                     </div>
                   </form>
                 </CardContent>
               </Card>
 
-              {(profile?.credits || 0) < CREDITS_PER_DIVINATION && (
+              {hasUnfinishedDraw && <p role="status" className="text-sm text-yellow-200">
+                {language === 'zh' ? '上次占卜尚未确认结果。继续会使用同一次请求，不会重复扣费。' : 'Your last result is still being checked. Resuming uses the same request without another charge.'}
+              </p>}
+
+              {user && profileStatus === 'loading' && (
+                <p role="status" className="text-sm text-gray-300">
+                  {language === 'zh' ? '正在确认账号和积分，请稍候…' : 'Checking your account and credits…'}
+                </p>
+              )}
+              {user && profileStatus === 'error' && (
+                <Card className="bg-red-900/20 border-red-500/30">
+                  <CardContent className="p-4 flex items-center justify-between gap-4">
+                    <p className="text-sm text-red-200">{language === 'zh' ? '暂时无法确认账号积分，请重试。你的问题已保留。' : 'We could not check your credits. Your question is saved.'}</p>
+                    <Button type="button" variant="outline" onClick={() => window.location.reload()}>{language === 'zh' ? '重试' : 'Retry'}</Button>
+                  </CardContent>
+                </Card>
+              )}
+              {user && !user.email_confirmed_at && (
+                <div role="status" className="flex flex-wrap items-center gap-3 text-sm text-yellow-200">
+                  <span>{language === 'zh' ? '请先完成邮箱验证，验证后即可领取首次占卜积分。' : 'Verify your email to receive your first reading credits.'}</span>
+                  {user.email && <Button type="button" variant="outline" onClick={() => router.push('/auth?mode=register&redirect=/divination')}>{language === 'zh' ? '输入或重发验证码' : 'Enter or resend code'}</Button>}
+                </div>
+              )}
+              {user && !hasUnfinishedDraw && profileStatus === 'ready' && profile?.id === user.id && profile.credits < CREDITS_PER_DIVINATION && (
                 <Card className="bg-red-900/20 border-red-500/30">
                   <CardContent className="p-4 flex items-center gap-4">
                     <AlertCircle className="h-6 w-6 text-red-400" />
@@ -411,6 +568,60 @@ export default function DivinationPage() {
           )}
         </AnimatePresence>
       </div>
+      <Dialog open={authOpen} onOpenChange={(open) => {
+        setAuthOpen(open)
+        if (!open && !authNavigationRef.current) {
+          pauseDivinationDraft()
+          setResumePending(false)
+        }
+      }}>
+        <DialogContent
+          closeLabel={language === 'zh' ? '关闭' : 'Close'}
+          closeButtonClassName="flex h-11 w-11 items-center justify-center text-[#A7B4C9] hover:text-white"
+          className="mx-4 w-[calc(100%-2rem)] max-w-[420px] overflow-hidden gap-0 border-[#D4AF37]/25"
+          style={{ padding: 0, borderRadius: 20, background: 'radial-gradient(ellipse at 20% 0%, #1A2B48 0%, #0E182B 58%)', boxShadow: '0 28px 80px rgba(0, 0, 0, .55)' }}
+        >
+          <div className="border-b border-white/10 px-6 pb-5 pt-7 sm:px-8">
+            <div className="mb-4 flex items-center gap-2 text-xs font-medium tracking-[0.16em] text-[#E2BD75]">
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              {language === 'zh' ? '继续你的占卜' : 'CONTINUE YOUR READING'}
+            </div>
+            <DialogHeader className="text-left">
+              <DialogTitle className="font-display text-[26px] font-semibold leading-tight text-[#F7F2E8]">
+                {language === 'zh' ? '你的问题已保存' : 'Your question is saved'}
+              </DialogTitle>
+              <DialogDescription className="mt-2 text-sm leading-6 text-[#AEBBD0]">
+                {language === 'zh' ? '登录后，接着完成这次占卜。' : 'Sign in to continue your reading.'}
+              </DialogDescription>
+            </DialogHeader>
+            <p className="mt-4 border-l-2 border-[#D4AF37]/70 pl-3 text-xs leading-5 text-[#C9D3E1]">
+              {language === 'zh' ? '新用户验证邮箱后可领 10 积分，足够占卜一次。' : 'New members get 10 credits after email verification — enough for one reading.'}
+            </p>
+          </div>
+          <div className="grid gap-3 px-6 pb-5 pt-5 sm:px-8">
+            <Button type="button" variant="outline" className="h-12 w-full gap-3 rounded-xl border-white bg-white text-sm font-semibold text-[#14233B] shadow-none hover:bg-[#E9EDF4]" disabled={oauthLoading} onClick={() => void continueWithAuth('google')}>
+              {oauthLoading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : (
+                <svg className="h-5 w-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
+                  <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
+                  <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z" fill="#FBBC05" />
+                  <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
+                </svg>
+              )}
+              {language === 'zh' ? '使用 Google 继续' : 'Continue with Google'}
+            </Button>
+            <Button type="button" variant="outline" className="h-12 w-full rounded-xl border-[#56647D] bg-[#14233B] text-sm font-medium text-[#F7F2E8] hover:bg-[#1D3151]" disabled={oauthLoading} onClick={() => void continueWithAuth('register')}>
+              {language === 'zh' ? '使用邮箱注册' : 'Sign up with email'}
+            </Button>
+          </div>
+          <div className="flex min-h-14 items-center justify-center gap-1 border-t border-white/10 px-6 text-sm text-[#AEBBD0]">
+            <span>{language === 'zh' ? '已有账号？' : 'Already have an account?'}</span>
+            <button type="button" className="min-h-11 rounded px-2 font-medium text-[#E2BD75] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E2BD75]" disabled={oauthLoading} onClick={() => void continueWithAuth('login')}>
+              {language === 'zh' ? '登录' : 'Sign in'}
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
       <ShareModal open={shareModalOpen} onOpenChange={setShareModalOpen} result={result ? {
         id: result.id, question: result.question, interpretation: result.interpretation,
         cards: result.drawnCards.map(drawn => `${drawn.card.id}:${drawn.isReversed ? 'reversed' : 'upright'}`),

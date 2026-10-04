@@ -51,11 +51,13 @@ function readCachedSession(): { user: User; session: Session } | null {
 }
 
 export type { BaseProfile, AppProfile, Profile } from '@/types/profile'
+export type ProfileStatus = 'idle' | 'loading' | 'ready' | 'error'
 
 interface AuthContextType {
   user: User | null
   session: Session | null
   profile: AppProfile | null
+  profileStatus: ProfileStatus
   loading: boolean
   isAdmin: boolean
   signUp: (email: string, password: string, fullName?: string) => Promise<{ needsVerification: boolean }>
@@ -77,6 +79,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [session, setSession] = useState<Session | null>(null)
   const [profile, setProfile] = useState<AppProfile | null>(null)
+  const [profileStatus, setProfileStatus] = useState<ProfileStatus>('idle')
   const [loading, setLoading] = useState(true)
   const { t } = useLanguage()
   // Ref tracks current profile value inside async callbacks without stale closures
@@ -93,6 +96,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const cached = readCachedSession()
     if (!cached) return
     activeUserIdRef.current = cached.user.id
+    setProfileStatus('loading')
     setUser(cached.user)
     setSession(cached.session)
     const cachedProfile = readCachedProfile(cached.user.id)
@@ -194,19 +198,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // immediately and navigation triggers before the DB round-trip completes.
     const loadProfile = async (user: User) => {
       const currentFetchId = ++profileFetchId
+      setProfileStatus('loading')
       let userProfile = await fetchProfile(user.id)
       if (activeUserIdRef.current !== user.id) return
       if (!userProfile) userProfile = await createProfile(user)
       if (activeUserIdRef.current !== user.id) return
+      let profileError = !userProfile
       if (user.email_confirmed_at && userProfile) {
-        await authConfig.onNewUser?.(user.id, userProfile)
+        try {
+          await authConfig.onNewUser?.(user.id, userProfile)
+        } catch (error) {
+          console.error('Error binding referral:', error)
+          profileError = true
+        }
         if (activeUserIdRef.current !== user.id) return
         const { error: trialError } = await supabase.rpc('claim_signup_trial')
         if (activeUserIdRef.current !== user.id) return
-        if (!trialError) userProfile = await fetchProfile(user.id)
+        if (trialError && !trialError.message.includes('Verified account required')) {
+          console.error('Error claiming signup trial:', trialError)
+          profileError = true
+        }
+        if (!trialError) {
+          const refreshedProfile = await fetchProfile(user.id)
+          if (refreshedProfile) userProfile = refreshedProfile
+          else profileError = true
+        }
       }
       if (currentFetchId === profileFetchId && activeUserIdRef.current === user.id) {
         setProfile(userProfile)
+        setProfileStatus(profileError ? 'error' : 'ready')
         profileRef.current = userProfile
         if (userProfile) {
           writeCachedProfile(user.id, userProfile)
@@ -237,6 +257,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } else {
         setProfile(null)
         profileRef.current = null
+        setProfileStatus('idle')
       }
     }
 
@@ -244,6 +265,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       handleSession(session)
     }).catch(() => {
       setLoading(false)
+      setProfileStatus('error')
     })
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
@@ -259,7 +281,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!user?.id) return
     const onFocus = async () => {
       if (profileRef.current?.id === user.id) {
-        await authConfig.onNewUser?.(user.id, profileRef.current)
+        try { await authConfig.onNewUser?.(user.id, profileRef.current) }
+        catch (error) { console.error('Error binding referral:', error) }
       }
       await refreshProfile()
       await checkNewReferrals(user.id)
@@ -408,6 +431,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null)
     setSession(null)
     setProfile(null)
+    setProfileStatus('idle')
     profileRef.current = null
 
     Object.keys(localStorage).forEach(key => {
@@ -482,6 +506,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user,
         session,
         profile,
+        profileStatus,
         loading,
         isAdmin: profile?.role === 'admin',
         signUp,

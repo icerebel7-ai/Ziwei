@@ -3,6 +3,7 @@ import { Suspense, useEffect } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { safeAuthRedirect } from '@/lib/referral'
 import { createClient } from '@/lib/supabase/client'
+import { pauseDivinationDraft } from '@/lib/divination-draft'
 
 function AuthCallbackContent() {
   const router = useRouter()
@@ -11,8 +12,13 @@ function AuthCallbackContent() {
 
   useEffect(() => {
     const redirectTo = safeAuthRedirect(searchParams.get('redirect'))
+    const oauthFailed = Boolean(searchParams.get('error'))
     supabase.auth.getUser().then(({ data: { user } }) => {
-      router.replace(user ? redirectTo : '/auth')
+      if (!user || oauthFailed) pauseDivinationDraft()
+      router.replace(user && !oauthFailed ? redirectTo : `/auth?mode=login&redirect=${encodeURIComponent(redirectTo)}${oauthFailed ? '&error=oauth_failed' : ''}`)
+    }).catch(() => {
+      pauseDivinationDraft()
+      router.replace(`/auth?mode=login&redirect=${encodeURIComponent(redirectTo)}&error=oauth_failed`)
     })
   }, [])
 

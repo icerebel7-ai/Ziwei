@@ -32,10 +32,12 @@ export interface DivinationRecord {
 export async function drawDivination(
   question: string,
   starInput: StarInput,
+  requestId?: string,
 ): Promise<ApiResponse<DivinationResult>> {
   return invokeFunction<DivinationResult>('divination-draw', {
     question,
     starInput,
+    ...(requestId ? { request_id: requestId } : {}),
   })
 }
 

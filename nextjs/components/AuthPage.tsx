@@ -15,6 +15,8 @@ import { Sparkles, Mail, Lock, User, Eye, EyeOff, X, ShieldCheck } from 'lucide-
 import { cn } from '@/lib/utils'
 import { captureReferralFromUrl, normalizeInviteCode, safeAuthRedirect, setRefCookie } from '@/lib/referral'
 import { referralApi } from '@/api'
+import { pauseDivinationDraft } from '@/lib/divination-draft'
+import { toast } from 'sonner'
 
 const loginSchema = z.object({
   email: z.string().email(),
@@ -38,6 +40,7 @@ const forgotPasswordSchema = z.object({
 type LoginFormData = z.infer<typeof loginSchema>
 type RegisterFormData = z.infer<typeof registerSchema>
 type ForgotPasswordFormData = z.infer<typeof forgotPasswordSchema>
+const VERIFY_EMAIL_KEY = 'whatsfate-pending-verification-email'
 
 export default function AuthPage() {
   const searchParams = useSearchParams()
@@ -57,6 +60,14 @@ export default function AuthPage() {
   const isLogin = mode === 'login'
 
   useEffect(() => {
+    if (mode !== 'register') return
+    try {
+      const email = sessionStorage.getItem(VERIFY_EMAIL_KEY)
+      if (email) setPendingVerificationEmail(email)
+    } catch { /* storage may be unavailable */ }
+  }, [mode])
+
+  useEffect(() => {
     if (!user) captureReferralFromUrl()
   }, [searchParams, user])
 
@@ -74,6 +85,10 @@ export default function AuthPage() {
   // that Supabase SDK picks up and tries to exchange repeatedly. Strip it.
   useEffect(() => {
     if (searchParams.get('code') || searchParams.get('error')) {
+      if (searchParams.get('error')) {
+        pauseDivinationDraft()
+        toast.error(language === 'zh' ? '登录未完成，请重试。占卜问题已保留。' : 'Sign-in did not complete. Your question is saved.')
+      }
       const params = new URLSearchParams(searchParams.toString())
       params.delete('code')
       params.delete('error')
@@ -107,7 +122,12 @@ export default function AuthPage() {
   })
 
   useEffect(() => {
-    if (user) {
+    if (user && !user.email_confirmed_at && user.email) {
+      setPendingVerificationEmail(user.email)
+      return
+    }
+    if (user?.email_confirmed_at) {
+      try { sessionStorage.removeItem(VERIFY_EMAIL_KEY) } catch { /* ignore */ }
       router.replace(redirectTo)
     }
   }, [user, router, redirectTo])
@@ -135,6 +155,7 @@ export default function AuthPage() {
       const result = await signUp(data.email, data.password, data.fullName)
       if (result.needsVerification) {
         setPendingVerificationEmail(data.email)
+        try { sessionStorage.setItem(VERIFY_EMAIL_KEY, data.email) } catch { /* ignore */ }
         setResendCooldown(60)
       }
       setIsLoading(false)
@@ -161,6 +182,7 @@ export default function AuthPage() {
     setIsLoading(true)
     try {
       await verifyOtp(pendingVerificationEmail, otpCode)
+      try { sessionStorage.removeItem(VERIFY_EMAIL_KEY) } catch { /* ignore */ }
       // Navigation is handled by the useEffect watching user state
     } catch (error) {
       console.error('Verify error:', error)
@@ -322,6 +344,7 @@ export default function AuthPage() {
                     type="button"
                     onClick={() => {
                       setPendingVerificationEmail(null)
+                      try { sessionStorage.removeItem(VERIFY_EMAIL_KEY) } catch { /* ignore */ }
                       setOtpCode('')
                     }}
                     className="text-gray-400 hover:text-white"
