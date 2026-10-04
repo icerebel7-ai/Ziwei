@@ -201,6 +201,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (user.email_confirmed_at && userProfile) {
         await authConfig.onNewUser?.(user.id, userProfile)
         if (activeUserIdRef.current !== user.id) return
+        const { error: trialError } = await supabase.rpc('claim_signup_trial')
+        if (activeUserIdRef.current !== user.id) return
+        if (!trialError) userProfile = await fetchProfile(user.id)
       }
       if (currentFetchId === profileFetchId && activeUserIdRef.current === user.id) {
         setProfile(userProfile)

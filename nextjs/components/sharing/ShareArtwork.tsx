@@ -50,7 +50,7 @@ export default function ShareArtwork({ kind, snapshot, url, locale }: { kind: Sh
       </>}
     </>}
     <div className="mt-7 flex items-center justify-between gap-3 border-t border-[#F4CE86]/20 pt-5">
-      <div className="min-w-0"><p className="font-display text-base text-[#F4CE86]">{zh ? '看看属于你的解读' : 'Discover your reading'}</p><p className="mt-2 text-xs leading-5 text-[#AEBBD0]">{zh ? '注册并探索你的占卜' : 'Sign up and explore your reading'}</p><p className="mt-2 break-all text-xs text-[#F5F2FA]">www.whatsfate.net</p></div>
+      <div className="min-w-0"><p className="font-display text-base text-[#F4CE86]">{zh ? '看看属于你的解读' : 'Discover your reading'}</p><p className="mt-2 text-xs leading-5 text-[#AEBBD0]">{zh ? '注册领 10 积分 · 体验一次占卜' : 'Sign up for 10 credits · One reading'}</p><p className="mt-2 break-all text-xs text-[#F5F2FA]">www.whatsfate.net</p></div>
       {qr ? <img src={qr} alt={zh ? '分享链接二维码' : 'QR code for the share link'} className="h-20 w-20 shrink-0 rounded bg-white" /> : <div className="flex h-20 w-20 shrink-0 flex-col items-center justify-center gap-1 rounded bg-white/5 text-[#AEBBD0]"><QrCode className="h-7 w-7" aria-hidden="true" /><span className="text-center text-xs">{zh ? '创建后生成' : 'After publishing'}</span></div>}
     </div>
     <p className="mt-4 text-xs text-[#AEBBD0]">{zh ? '仅供娱乐与自我探索' : 'For entertainment and self-reflection'}</p>

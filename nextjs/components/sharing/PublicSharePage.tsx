@@ -33,7 +33,7 @@ export default function PublicSharePage({ token }: { token: string }) {
     return () => { controller.abort(); window.removeEventListener('focus', refreshOnFocus) }
   }, [token, attempt])
   const registerUrl = share ? `/auth?mode=register&redirect=%2Fdivination&ref=${encodeURIComponent(share.invite_code)}` : '/auth?mode=register&redirect=%2Fdivination'
-  const cta = <Button asChild variant="accent" className="min-h-12 whitespace-normal text-center"><Link href={user ? '/divination' : registerUrl}>{user ? (zh ? '测测我的' : 'Start my reading') : (zh ? '注册后探索我的占卜' : 'Sign up to explore my reading')}<ArrowRight className="ml-2 h-4 w-4 shrink-0" aria-hidden="true" /></Link></Button>
+  const cta = <Button asChild variant="accent" className="min-h-12 whitespace-normal text-center"><Link href={user ? '/divination' : registerUrl}>{user ? (zh ? '测测我的' : 'Start my reading') : (zh ? '注册领 10 积分，测测我的' : 'Get 10 credits · Try my reading')}<ArrowRight className="ml-2 h-4 w-4 shrink-0" aria-hidden="true" /></Link></Button>
 
   return <main className="mx-auto min-h-[70vh] max-w-3xl px-4 py-8 sm:py-12">
     {state === 'loading' && <div role="status" className="flex min-h-72 flex-col items-center justify-center gap-4 text-[#AEBBD0]"><Loader2 className="h-8 w-8 animate-spin motion-reduce:animate-none text-[#F4CE86]" aria-hidden="true" /><p>{zh ? '正在打开分享的解读…' : 'Opening the shared reading…'}</p></div>}
@@ -48,7 +48,7 @@ export default function PublicSharePage({ token }: { token: string }) {
         <div className="break-words border-t border-[#F4CE86]/20 pt-7"><InterpretationMarkdown content={share.snapshot.interpretation} /></div>
         <p className="mt-8 border-t border-white/10 pt-5 text-xs leading-6 text-[#AEBBD0]">{zh ? '这份解读保留了分享时的内容，仅供娱乐与自我探索。每个人的问题和星曜组合都不同，你的解读也会不同。' : 'This reading preserves the content at the time it was shared, for entertainment and self-reflection. Your question and stars will create a different reading.'}</p>
       </article>
-      <section className="mt-7 rounded-2xl border border-purple-400/30 bg-[#14233B] p-6 text-center sm:p-9"><h2 className="text-balance font-display text-2xl text-[#F4CE86]">{zh ? '现在，看看属于你的解读' : 'Now discover your own reading'}</h2><p className="mb-6 mt-3 leading-7 text-[#AEBBD0]">{zh ? '带着你的问题，抽取属于你的三张星曜牌。每次占卜需要 10 积分。' : 'Bring your question and draw your three stars. Each reading costs 10 credits.'}</p>{cta}{!user && <p className="mt-4 text-xs leading-6 text-[#AEBBD0]">{zh ? '通过好友邀请完成注册后，邀请人将获得 10 积分。' : 'Your friend earns 10 credits after you complete signup through their invite.'}</p>}</section>
+      <section className="mt-7 rounded-2xl border border-purple-400/30 bg-[#14233B] p-6 text-center sm:p-9"><h2 className="text-balance font-display text-2xl text-[#F4CE86]">{zh ? '现在，看看属于你的解读' : 'Now discover your own reading'}</h2><p className="mb-6 mt-3 leading-7 text-[#AEBBD0]">{user ? (zh ? '带着你的问题，抽取属于你的三张星曜牌。' : 'Bring your question and draw your own three stars.') : (zh ? '新用户注册赠送 10 积分，刚好体验一次占卜。' : 'New members get 10 credits at signup — enough for one reading.')}</p>{cta}{!user && <p className="mt-4 text-xs leading-6 text-[#AEBBD0]">{zh ? '完成首次占卜后，分享给你的朋友也会获得 10 积分。' : 'After your first completed reading, your friend receives 10 credits too.'}</p>}</section>
     </>}
   </main>
 }

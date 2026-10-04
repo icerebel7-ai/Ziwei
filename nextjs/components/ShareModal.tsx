@@ -147,8 +147,8 @@ export default function ShareModal({ open, onOpenChange, result }: ShareModalPro
         <div className="order-1 min-w-0 space-y-4 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-6 md:order-2 md:overflow-y-auto">
           <div className="flex gap-3 rounded-xl bg-white/[0.045] p-4">
             <Gift className="mt-0.5 h-5 w-5 shrink-0 text-[#F4CE86]" aria-hidden="true" />
-            <div><div className="font-semibold text-[#F5F2FA]">{zh ? '好友通过邀请码完成注册，你得 10 积分' : 'Earn 10 credits when a friend signs up with your invite'}</div>
-            <p className="mt-1 text-sm leading-6 text-[#AEBBD0]">{zh ? '好友验证邮箱后奖励到账，不设上限。' : 'Credits arrive after your friend verifies their email. No reward limit.'}</p></div>
+            <div><div className="font-semibold text-[#F5F2FA]">{zh ? '好友完成首次占卜，你得 10 积分' : 'Earn 10 credits after their first reading'}</div>
+            <p className="mt-1 text-sm leading-6 text-[#AEBBD0]">{zh ? '好友注册也得 10 积分，邀请奖励不设上限。' : 'They also get 10 credits at signup. There is no reward limit.'}</p></div>
           </div>
           {result && <fieldset disabled={Boolean(busy)}><legend className="mb-2 text-sm text-[#AEBBD0]">{zh ? '分享形式' : 'Share format'}</legend><div className="grid grid-cols-3 gap-2">
             {(['compact', 'full', 'invite'] as const).map(value => <button key={value} type="button" aria-pressed={kind === value} onClick={() => selectKind(value)} className={`min-h-12 rounded-lg border px-2 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-400 disabled:opacity-50 ${kind === value ? 'border-purple-400 bg-purple-500/20 text-white' : 'border-white/15 text-[#AEBBD0] hover:bg-white/5'}`}>{({ compact: zh ? '精简卡片' : 'Short card', full: zh ? '完整长图' : 'Full image', invite: zh ? '邀请卡' : 'Invite card' })[value]}</button>)}
