@@ -58,7 +58,7 @@ export const en: Translations = {
     passwordPlaceholder: 'Enter your password',
     passwordRegisterPlaceholder: 'At least 6 characters',
     confirmPasswordPlaceholder: 'Re-enter your password',
-    verifyCodePlaceholder: 'Enter 6-digit code',
+    verifyCodePlaceholder: 'Enter the code from your email',
     verifyCodeSent: 'Verification code sent to your email',
     verify: 'Verify',
     resendCode: 'Resend Code',

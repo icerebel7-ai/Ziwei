@@ -17,6 +17,7 @@ import { captureReferralFromUrl, normalizeInviteCode, safeAuthRedirect, setRefCo
 import { referralApi } from '@/api'
 import { pauseDivinationDraft } from '@/lib/divination-draft'
 import { toast } from 'sonner'
+import { affiliateAttributionEnabled } from '@/lib/affiliate-referral'
 
 const loginSchema = z.object({
   email: z.string().email(),
@@ -56,6 +57,11 @@ export default function AuthPage() {
   const [resendCooldown, setResendCooldown] = useState(0)
   const [showForgotPassword, setShowForgotPassword] = useState(false)
   const [resetEmailSent, setResetEmailSent] = useState(false)
+  const [affiliateCode, setAffiliateCode] = useState('')
+  const [hydrated, setHydrated] = useState(false)
+
+  // Native submission must not run while React handlers are still loading.
+  useEffect(() => { setHydrated(true) }, [])
 
   const isLogin = mode === 'login'
 
@@ -152,7 +158,7 @@ export default function AuthPage() {
   const onRegisterSubmit = async (data: RegisterFormData) => {
     setIsLoading(true)
     try {
-      const result = await signUp(data.email, data.password, data.fullName)
+      const result = await signUp(data.email, data.password, data.fullName, affiliateCode)
       if (result.needsVerification) {
         setPendingVerificationEmail(data.email)
         try { sessionStorage.setItem(VERIFY_EMAIL_KEY, data.email) } catch { /* ignore */ }
@@ -203,7 +209,7 @@ export default function AuthPage() {
   const handleOAuthLogin = async (provider: 'google' | 'apple' | 'facebook' | 'x') => {
     setIsLoading(true)
     try {
-      await signInWithOAuth(provider, redirectTo)
+      await signInWithOAuth(provider, redirectTo, affiliateCode)
     } catch (error) {
       console.error('OAuth error:', error)
       setIsLoading(false)
@@ -250,7 +256,7 @@ export default function AuthPage() {
                 </div>
 
                 {!resetEmailSent && (
-                  <form onSubmit={forgotPasswordForm.handleSubmit(onForgotPasswordSubmit)} className="space-y-4">
+                  <form method="post" onSubmit={forgotPasswordForm.handleSubmit(onForgotPasswordSubmit)} className="space-y-4">
                     <div className="space-y-2">
                       <Label htmlFor="reset-email">{t('auth.email')}</Label>
                       <div className="relative">
@@ -270,7 +276,7 @@ export default function AuthPage() {
                         </p>
                       )}
                     </div>
-                    <Button type="submit" className="w-full" disabled={isLoading}>
+                    <Button type="submit" className="w-full" disabled={!hydrated || isLoading}>
                       {isLoading ? t('common.loading') : t('auth.sendResetLink')}
                     </Button>
                   </form>
@@ -310,7 +316,7 @@ export default function AuthPage() {
                     id="otp-code"
                     type="text"
                     inputMode="numeric"
-                    maxLength={6}
+                    maxLength={8}
                     placeholder={t('auth.verifyCodePlaceholder')}
                     value={otpCode}
                     onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ''))}
@@ -321,7 +327,7 @@ export default function AuthPage() {
                 <Button
                   onClick={handleVerifyOtp}
                   className="w-full"
-                  disabled={isLoading || otpCode.length !== 6}
+                  disabled={isLoading || !/^(?:[0-9]{6}|[0-9]{8})$/.test(otpCode)}
                 >
                   {isLoading ? t('common.loading') : t('auth.verify')}
                 </Button>
@@ -381,6 +387,17 @@ export default function AuthPage() {
               </button>
             </div>
 
+            {affiliateAttributionEnabled && !isLogin && (
+              <div className="space-y-2 mb-6">
+                <Label htmlFor="affiliate-code">{language === 'zh' ? '达人推广码（选填）' : 'Partner code (optional)'}</Label>
+                <Input id="affiliate-code" value={affiliateCode} onChange={event => setAffiliateCode(event.target.value)}
+                  maxLength={64} autoComplete="off" disabled={!hydrated || isLoading} aria-describedby="affiliate-code-help" />
+                <p id="affiliate-code-help" className="text-xs text-gray-400">
+                  {language === 'zh' ? '适用于邮箱或社交账号注册；有效推广码优先于推广链接，不附带折扣。' : 'Applies to email or social sign-up. A valid code takes priority over a referral link and does not add a discount.'}
+                </p>
+              </div>
+            )}
+
             {/* Social Login */}
             <div className="mb-6">
               <div className="relative">
@@ -398,7 +415,7 @@ export default function AuthPage() {
                 <Button
                   variant="outline"
                   onClick={() => handleOAuthLogin('google')}
-                  disabled={isLoading}
+                  disabled={!hydrated || isLoading}
                   className="border-white/20 hover:bg-white/10"
                 >
                   <svg className="h-5 w-5 mr-2" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
@@ -412,7 +429,7 @@ export default function AuthPage() {
                 <Button
                   variant="outline"
                   onClick={() => handleOAuthLogin('x')}
-                  disabled={isLoading}
+                  disabled={!hydrated || isLoading}
                   className="border-white/20 hover:bg-white/10"
                 >
                   <X className="h-5 w-5 mr-2" />
@@ -423,7 +440,7 @@ export default function AuthPage() {
 
             {/* Forms */}
             {isLogin ? (
-              <form onSubmit={loginForm.handleSubmit(onLoginSubmit)} className="space-y-4">
+              <form method="post" onSubmit={loginForm.handleSubmit(onLoginSubmit)} className="space-y-4">
                 <div className="space-y-2">
                   <Label htmlFor="login-email">{t('auth.email')}</Label>
                   <div className="relative">
@@ -496,12 +513,12 @@ export default function AuthPage() {
                   </Label>
                 </div>
 
-                <Button type="submit" className="w-full" disabled={isLoading}>
+                <Button type="submit" className="w-full" disabled={!hydrated || isLoading}>
                   {isLoading ? t('common.loading') : t('auth.login')}
                 </Button>
               </form>
             ) : (
-              <form onSubmit={registerForm.handleSubmit(onRegisterSubmit)} className="space-y-4">
+              <form method="post" onSubmit={registerForm.handleSubmit(onRegisterSubmit)} className="space-y-4">
                 <div className="space-y-2">
                   <Label htmlFor="register-name">{t('auth.fullName')}</Label>
                   <div className="relative">
@@ -583,7 +600,7 @@ export default function AuthPage() {
                   )}
                 </div>
 
-                <Button type="submit" className="w-full" disabled={isLoading}>
+                <Button type="submit" className="w-full" disabled={!hydrated || isLoading}>
                   {isLoading ? t('common.loading') : t('auth.register')}
                 </Button>
               </form>

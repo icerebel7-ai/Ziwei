@@ -57,7 +57,7 @@ test('logout clearing removes candidate', () => {
   const auth = load('nextjs/lib/auth-config.ts', { require: name => name === '@/lib/referral' ? api : { referralApi: { completeReferral: async () => { calls++; return response; } } } }).authConfig;
   window.location.search = ''; api.setRefCookie('abcd1234');
   response = { error: { message: 'Network failure' }, data: null };
-  await auth.onNewUser('new', { invited_by: null });
+  await assert.rejects(auth.onNewUser('new', { invited_by: null }), /Could not confirm invitation/);
   test('transport failure retains candidate for retry', () => assert.equal(api.getRefCookie(), 'abcd1234'));
   response = { error: null, data: { success: true } };
   await auth.onNewUser('new', { invited_by: null });

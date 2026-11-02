@@ -7,6 +7,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useLanguage } from '@/contexts/LanguageContext'
 import { Button } from '@/components/ui/button'
 import DeferredShareModal from '@/components/DeferredShareModal'
+import { affiliateEnabled, getAffiliateMe } from '@/api/affiliate'
 import {
   User,
   CreditCard,
@@ -18,8 +19,9 @@ import {
   Gift,
   BookOpen,
   ChevronDown,
+  Handshake,
 } from 'lucide-react'
-import { useState, useRef } from 'react'
+import { useEffect, useState, useRef } from 'react'
 
 const KNOWLEDGE_NAV = [
   { id: 'basics',     nameZh: '基础入门', nameEn: 'Foundations',    descZh: '起源、命盘解读与大运流年', descEn: 'Origins, chart basics & cycles' },
@@ -40,6 +42,18 @@ export default function Header() {
   const [knowledgeOpen, setKnowledgeOpen] = useState(false)
   const [mobileKnowledgeOpen, setMobileKnowledgeOpen] = useState(false)
   const hoverTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [partnerAccess, setPartnerAccess] = useState<{ userId: string; enabled: boolean } | null>(null)
+  const showPartner = affiliateEnabled && !!user && partnerAccess?.userId === user.id && partnerAccess.enabled
+
+  useEffect(() => {
+    if (!affiliateEnabled || !user) return
+    let current = true
+    const userId = user.id
+    void getAffiliateMe().then(result => {
+      if (current) setPartnerAccess({ userId, enabled: !!result.data?.partner })
+    })
+    return () => { current = false }
+  }, [user?.id, pathname])
 
   const toggleLanguage = () => {
     setLanguage(language === 'zh' ? 'en' : 'zh')
@@ -173,6 +187,7 @@ export default function Header() {
             )}
 
             {/* Admin */}
+            {showPartner && <Link href="/partner"><Button variant="ghost" size="sm" className="gap-2 text-gray-300 hover:text-white"><Handshake className="h-4 w-4" aria-hidden="true" />{language === 'zh' ? '达人中心' : 'Partner Center'}</Button></Link>}
             {profile?.role === 'admin' && (
               <Link href="/admin">
                 <Button variant="ghost" size="sm" className="text-gray-300 hover:text-white gap-2">
@@ -270,6 +285,7 @@ export default function Header() {
                   </Link>
 
                   {/* Admin */}
+                  {showPartner && <Link href="/partner" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium text-gray-300 hover:bg-white/5 hover:text-white"><Handshake className="h-5 w-5" aria-hidden="true" />{language === 'zh' ? '达人中心' : 'Partner Center'}</Link>}
                   {profile.role === 'admin' && (
                     <Link
                       href="/admin"

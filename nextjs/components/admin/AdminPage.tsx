@@ -29,12 +29,14 @@ import ArticlesTab from './ArticlesTab'
 import PaymentTab from './PaymentTab'
 import AnalyticsTab from './analytics/AnalyticsTab'
 import type { AnalyticsDays } from '@/api/admin'
+import { affiliateEnabled } from '@/api/affiliate'
+import AffiliatesTab from './AffiliatesTab'
 
-const ADMIN_TABS = new Set(['overview', 'analytics', 'cases', 'fortune', 'users', 'knowledge', 'prompts', 'articles', 'payments'])
+const ADMIN_TABS = new Set(['overview', 'analytics', 'cases', 'fortune', 'users', 'knowledge', 'prompts', 'articles', 'payments', ...(affiliateEnabled ? ['affiliates'] : [])])
 
 export default function AdminPage() {
   const router = useRouter()
-  const { isAdmin, loading: authLoading, user } = useAuth()
+  const { isAdmin, loading: authLoading, user, profile, profileStatus } = useAuth()
   const { t, language } = useLanguage()
   const [activeTab, setActiveTab] = useState('overview')
   const [analyticsDays, setAnalyticsDays] = useState<AnalyticsDays>(30)
@@ -78,6 +80,14 @@ export default function AdminPage() {
     return null
   }
 
+  // A cached profile from another account must never reveal this account's admin view.
+  if (profileStatus !== 'ready' || profile?.id !== user.id) {
+    if (profileStatus === 'error') {
+      return <div className="flex min-h-screen items-center justify-center px-4 py-12"><Card className="w-full max-w-md border-purple-500/20 bg-gray-900/80"><CardHeader><CardTitle className="text-white">{language === 'zh' ? '暂时无法确认管理权限' : 'Could not confirm admin access'}</CardTitle></CardHeader><CardContent><p role="alert" className="mb-4 text-sm text-gray-400">{language === 'zh' ? '账号资料加载失败。重新加载后将再次核验，不会展示之前账号的数据。' : 'Your account details could not be loaded. Reload to check access again. Previous account data stays hidden.'}</p><Button onClick={() => window.location.reload()}>{language === 'zh' ? '重新加载' : 'Reload'}</Button></CardContent></Card></div>
+    }
+    return <div className="flex min-h-screen items-center justify-center"><p role="status" className="text-gray-400">{language === 'zh' ? '正在核验管理权限…' : 'Checking admin access…'}</p></div>
+  }
+
   if (!isAdmin) {
     return (
       <div className="min-h-screen flex items-center justify-center py-12 px-4">
@@ -110,7 +120,7 @@ export default function AdminPage() {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="mb-6 flex-wrap">
+          <TabsList className="mb-6 flex h-auto w-full flex-wrap justify-start">
             <TabsTrigger value="overview" className="flex items-center gap-2">
               <LayoutDashboard className="h-4 w-4" />
               {t('admin.overview')}
@@ -147,6 +157,7 @@ export default function AdminPage() {
               <CreditCard className="h-4 w-4" />
               支付设置
             </TabsTrigger>
+            {affiliateEnabled && <TabsTrigger value="affiliates" className="flex items-center gap-2"><Users className="h-4 w-4" aria-hidden="true" />{language === 'zh' ? '达人分销' : 'Affiliates'}</TabsTrigger>}
           </TabsList>
 
           <TabsContent value="overview">
@@ -176,6 +187,7 @@ export default function AdminPage() {
           <TabsContent value="payments">
             <PaymentTab />
           </TabsContent>
+          {affiliateEnabled && <TabsContent value="affiliates"><AffiliatesTab key={user.id} /></TabsContent>}
         </Tabs>
       </div>
     </div>

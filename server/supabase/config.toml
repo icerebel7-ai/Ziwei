@@ -50,3 +50,9 @@ verify_jwt = false
 
 [functions.referral]
 verify_jwt = false
+
+[functions.affiliate]
+verify_jwt = false
+
+[functions.affiliate-receipts]
+verify_jwt = false

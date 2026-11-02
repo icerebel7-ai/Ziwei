@@ -1,0 +1,59 @@
+'use client'
+
+import { cloneElement, isValidElement, type ReactNode } from 'react'
+import { useLanguage } from '@/contexts/LanguageContext'
+import type { AffiliateOverview } from '@/types/affiliate'
+import AffiliateBatchDetails from './AffiliateBatchDetails'
+import { formatExactMinor } from '@/lib/affiliate-batch-csv'
+
+export const selectClass = 'h-11 w-full rounded-lg border border-white/20 bg-gray-950 px-3 text-sm text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 disabled:opacity-50'
+
+export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
+  const control = isValidElement<{ 'aria-label'?: string }>(children)
+    ? cloneElement(children, { 'aria-label': children.props['aria-label'] || label }) : children
+  return <label className="block space-y-2 text-sm text-gray-300"><span>{label}</span>{control}{hint && <span className="block text-xs leading-relaxed text-gray-400">{hint}</span>}</label>
+}
+
+export function Panel({ title, children }: { title: string; children: ReactNode }) {
+  return <section className="min-w-0 rounded-xl border border-purple-500/20 bg-gray-900/80 p-4 sm:p-6"><h2 className="mb-4 text-lg font-semibold text-white">{title}</h2>{children}</section>
+}
+
+export function money(value: number | null, currency: string, language: string): string {
+  if (value === null) return language === 'zh' ? '待核实' : 'Pending verification'
+  try {
+    const formatter = new Intl.NumberFormat(language === 'zh' ? 'zh-CN' : 'en-US', { style: 'currency', currency })
+    const digits = formatter.resolvedOptions().maximumFractionDigits ?? 2
+    return formatter.format(value / 10 ** digits)
+  } catch {
+    return `${currency} ${value} ${language === 'zh' ? '最小单位' : 'minor units'}`
+  }
+}
+
+export function statusLabel(status: string, language: string): string {
+  const labels: Record<string, string> = { pending: '待审核', active: '合作中', suspended: '已暂停', terminated: '已终止', pending_net: '净额待核', verified: '已核实', held: '已冻结', draft: '草稿', approved: '已审核', submitted: '已提交待核', unknown: '结果未知', failed: '明确失败', paid_simulated: '模拟已付' }
+  return language === 'zh' ? labels[status] || status : status.replaceAll('_', ' ')
+}
+
+export function SimulationNotice() {
+  const { language } = useLanguage()
+  return <div className="rounded-xl border border-amber-400/25 bg-amber-400/10 p-4 text-sm leading-relaxed text-amber-100">{language === 'zh' ? '当前仅支持测试结算，不会转账。提现、银行及达人收款手续费承担尚待确认；未核实的金额不会成为可结算收入。' : 'Test settlements only. No money is transferred. Withdrawal, bank and partner transfer fee policies await confirmation. Unverified amounts cannot become available earnings.'}</div>
+}
+
+export function FinanceLists({ data, admin = false, partnerLabels = {} }: { data: AffiliateOverview; admin?: boolean; partnerLabels?: Record<string, string> }) {
+  const { language } = useLanguage()
+  const zh = language === 'zh'
+  const empty = zh ? '暂无记录' : 'No records yet'
+  return <div className="space-y-5">
+    <Panel title={zh ? '按币种核对' : 'Balances by currency'}>
+      {!data.summary.length ? <p className="text-sm text-gray-400">{empty}</p> : <div className="grid gap-3 md:grid-cols-2">{data.summary.map(row => <div key={row.currency} className="rounded-lg border border-white/10 p-4"><p className="mb-3 font-medium text-purple-200">{row.currency}</p><dl className="grid grid-cols-2 gap-x-3 gap-y-3 text-sm">{[[zh ? '已核实佣金' : 'Verified commission', money(row.verified_minor, row.currency, language)], [zh ? '成熟净余额' : 'Mature net balance', money(row.eligible_minor, row.currency, language)], [zh ? '模拟已付' : 'Simulated paid', money(row.paid_minor, row.currency, language)], [zh ? '累计冲回' : 'Total reversals', money(row.clawback_minor, row.currency, language)], [zh ? '待核订单' : 'Pending orders', String(row.pending_count)]].map(([label, value]) => <div key={label}><dt className="text-gray-400">{label}</dt><dd className="mt-1 break-words font-medium tabular-nums text-white">{value}</dd></div>)}</dl></div>)}</div>}
+    </Panel>
+    {admin && <Panel title={zh ? '公司留存核对' : 'Company retention reconciliation'}><p className="mb-4 text-sm leading-relaxed text-gray-400">{zh ? '下列金额尚未扣除公司承担的平台汇总提现、银行和达人转账费用；最终到手金额及比例仍待核实，不能将其视为利润。' : 'These amounts exclude aggregate withdrawal, bank and partner transfer costs borne by the company. Final cash retained and its percentage await verification; these amounts are not profit.'}</p>{!data.summary.length ? <p className="text-sm text-gray-400">{empty}</p> : <div className="grid gap-3 md:grid-cols-2">{data.summary.map(row => <dl key={row.currency} className="space-y-3 rounded-lg border border-white/10 p-4 text-sm"><div className="flex justify-between gap-3"><dt className="text-gray-400">{zh ? '已核实净额' : 'Verified net'}</dt><dd className="tabular-nums text-white">{money(row.net_minor, row.currency, language)}</dd></div><div className="flex justify-between gap-3"><dt className="text-gray-400">{zh ? '未付佣金余额' : 'Unpaid commission balance'}</dt><dd className="tabular-nums text-white">{money(row.commission_due_minor, row.currency, language)}</dd></div><div className="flex justify-between gap-3"><dt className="text-gray-400">{zh ? '汇总费用前留存' : 'Retained before aggregate fees'}</dt><dd className="tabular-nums text-purple-200">{money(row.company_before_aggregate_minor, row.currency, language)}</dd></div><div className="flex justify-between gap-3"><dt className="text-gray-400">{zh ? '最终到手' : 'Final cash retained'}</dt><dd className="text-amber-200">{money(row.final_company_minor, row.currency, language)}</dd></div></dl>)}</div>}</Panel>}
+    <Panel title={zh ? '订单与佣金' : 'Orders and commissions'}>
+      <p className="mb-4 text-sm text-gray-400">{zh ? '金额按订单币种分别显示；退款冲回保留记录。客户身份及占卜内容不在此处展示。' : 'Amounts retain their original currency. Refund reversals remain traceable. Customer identity and reading content are private.'}</p>
+      {!data.commissions.length ? <p className="text-sm text-gray-400">{empty}</p> : <div className="overflow-x-auto"><table className="w-full min-w-[650px] text-left text-sm"><thead className="text-gray-400"><tr>{[zh ? '订单' : 'Order', zh ? '状态' : 'Status', zh ? '净额' : 'Net', zh ? '原佣金' : 'Commission', zh ? '累计冲回' : 'Reversed', zh ? '成熟时间' : 'Matures'].map(text => <th className="border-b border-white/10 px-3 py-3 font-medium" key={text}>{text}</th>)}</tr></thead><tbody>{data.commissions.map(row => <tr key={row.id} className="border-b border-white/5 text-gray-300"><td className="max-w-52 break-all px-3 py-3 font-mono text-xs">{row.payment_id}<span className="mt-1 block text-gray-500">{row.environment}</span></td><td className="px-3 py-3">{statusLabel(row.state, language)}</td><td className="px-3 py-3 tabular-nums">{money(row.net_minor, row.currency, language)}<div className="mt-2 space-y-1 text-xs text-gray-400"><div>{zh ? '税费' : 'Tax'}: {money(row.tax_minor, row.currency, language)}</div><div>{zh ? '支付费' : 'Payment fee'}: {money(row.payment_fee_minor, row.currency, language)}</div><div>{zh ? '换汇费' : 'FX fee'}: {money(row.fx_fee_minor, row.currency, language)}</div></div></td><td className="px-3 py-3 tabular-nums">{money(row.commission_minor, row.currency, language)}</td><td className="px-3 py-3 tabular-nums">{money(row.reversed_minor, row.currency, language)}</td><td className="px-3 py-3">{row.mature_at ? new Date(row.mature_at).toLocaleDateString(zh ? 'zh-CN' : 'en-US') : '—'}</td></tr>)}</tbody></table></div>}
+    </Panel>
+    <Panel title={zh ? '测试结算记录' : 'Test settlement history'}>
+      {!data.batches.length ? <p className="text-sm text-gray-400">{empty}</p> : <div className="space-y-3">{data.batches.map(row => <div key={row.id} data-testid={"affiliate-batch-" + row.id} className="min-w-0 rounded-lg border border-white/10 p-4"><div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"><div className="min-w-0"><p className="break-all font-mono text-xs text-gray-400">{row.id}</p>{admin && <p className="mt-1 break-all text-sm text-purple-200">{zh ? "达人" : "Partner"}: {partnerLabels[row.partner_id] || row.partner_id}</p>}<p className="mt-1 text-sm text-gray-300">{statusLabel(row.status, language)} · {new Date(row.created_at).toLocaleDateString(zh ? 'zh-CN' : 'en-US')}</p>{row.receipt_reference && <p className="mt-1 break-all text-xs text-gray-400">{zh ? '模拟回执' : 'Test reference'}: {row.receipt_reference}</p>}</div><p className="font-medium tabular-nums text-white">{formatExactMinor(String(row.amount_minor), row.currency)}</p></div><AffiliateBatchDetails batchId={row.id} language={language} admin={admin} /></div>)}</div>}
+    </Panel>
+  </div>
+}

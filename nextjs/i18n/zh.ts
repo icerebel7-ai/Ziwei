@@ -58,7 +58,7 @@ export const zh: Translations = {
     passwordPlaceholder: '请输入密码',
     passwordRegisterPlaceholder: '至少6位',
     confirmPasswordPlaceholder: '再次输入密码',
-    verifyCodePlaceholder: '请输入6位验证码',
+    verifyCodePlaceholder: '请输入邮箱中的验证码',
     verifyCodeSent: '验证码已发送至您的邮箱',
     verify: '验证',
     resendCode: '重新发送验证码',

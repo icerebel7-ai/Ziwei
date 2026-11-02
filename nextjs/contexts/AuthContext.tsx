@@ -1,6 +1,7 @@
 'use client'
 
-import { createContext, useContext, useState, useEffect, useLayoutEffect, useRef, ReactNode } from 'react'
+import { createContext, useContext, useState, useEffect, useLayoutEffect, useRef, ReactNode, Suspense } from 'react'
+import { usePathname, useSearchParams } from 'next/navigation'
 import { User, Session, AuthChangeEvent } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/client'
 import { toast } from 'sonner'
@@ -10,6 +11,8 @@ import { onAuthError } from '@/api'
 import { captureReferralFromUrl, clearRefCookie, safeAuthRedirect } from '@/lib/referral'
 import { authConfig } from '@/lib/auth-config'
 import type { AppProfile } from '@/types/profile'
+import { affiliateAttributionEnabled, captureAffiliateFromUrl, prepareAffiliateSignup, bindStoredAffiliate, clearAffiliateRegistration } from '@/lib/affiliate-referral'
+import { readCachedSession } from '@/lib/auth-session-cache'
 
 // useLayoutEffect causes a server warning; fall back to useEffect on SSR
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect
@@ -33,23 +36,6 @@ function clearCachedProfile(userId: string): void {
   try { localStorage.removeItem(PROFILE_CACHE_KEY(userId)) } catch { /* ignore */ }
 }
 
-// Read Supabase's own session from localStorage to bootstrap state before any network call
-function readCachedSession(): { user: User; session: Session } | null {
-  try {
-    const key = Object.keys(localStorage).find(
-      k => k.startsWith('sb-') && k.endsWith('-auth-token')
-    )
-    if (!key) return null
-    const parsed = JSON.parse(localStorage.getItem(key)!)
-    // Supabase v2 stores session directly; older format wraps it in currentSession
-    const s = parsed?.currentSession ?? parsed
-    if (!s?.access_token || !s?.user) return null
-    // Reject expired tokens (expires_at is Unix seconds)
-    if (s.expires_at && s.expires_at * 1000 < Date.now()) return null
-    return { user: s.user as User, session: s as Session }
-  } catch { return null }
-}
-
 export type { BaseProfile, AppProfile, Profile } from '@/types/profile'
 export type ProfileStatus = 'idle' | 'loading' | 'ready' | 'error'
 
@@ -60,9 +46,9 @@ interface AuthContextType {
   profileStatus: ProfileStatus
   loading: boolean
   isAdmin: boolean
-  signUp: (email: string, password: string, fullName?: string) => Promise<{ needsVerification: boolean }>
+  signUp: (email: string, password: string, fullName?: string, affiliateCode?: string) => Promise<{ needsVerification: boolean }>
   signIn: (email: string, password: string) => Promise<void>
-  signInWithOAuth: (provider: string, redirectPath?: string) => Promise<void>
+  signInWithOAuth: (provider: string, redirectPath?: string, affiliateCode?: string) => Promise<void>
   signOut: () => Promise<void>
   resetPassword: (email: string) => Promise<void>
   verifyOtp: (email: string, token: string) => Promise<void>
@@ -73,6 +59,15 @@ interface AuthContextType {
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
+
+function AffiliateLandingCapture({ userId, loading }: { userId: string | null; loading: boolean }) {
+  const params = useSearchParams()
+  const pathname = usePathname()
+  useEffect(() => {
+    if (!loading && !userId) void captureAffiliateFromUrl()
+  }, [params, pathname, userId, loading])
+  return null
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const supabase = createClient()
@@ -196,7 +191,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     // Loads profile in the background — called without await so setUser flushes
     // immediately and navigation triggers before the DB round-trip completes.
-    const loadProfile = async (user: User) => {
+    const loadProfile = async (user: User, accessToken: string) => {
       const currentFetchId = ++profileFetchId
       setProfileStatus('loading')
       let userProfile = await fetchProfile(user.id)
@@ -205,6 +200,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (activeUserIdRef.current !== user.id) return
       let profileError = !userProfile
       if (user.email_confirmed_at && userProfile) {
+        // Failure is non-critical; the server rejects existing-account attribution.
+        await bindStoredAffiliate(accessToken)
+        if (activeUserIdRef.current !== user.id) return
         try {
           await authConfig.onNewUser?.(user.id, userProfile)
         } catch (error) {
@@ -253,7 +251,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (event === 'TOKEN_REFRESHED' && profileRef.current?.id === session.user.id) {
           return
         }
-        loadProfile(session.user)
+        loadProfile(session.user, session.access_token)
       } else {
         setProfile(null)
         profileRef.current = null
@@ -280,6 +278,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!user?.id) return
     const onFocus = async () => {
+      if (affiliateAttributionEnabled) {
+        try {
+          const { data: { session: currentSession } } = await supabase.auth.getSession()
+          if (currentSession?.user.id === user.id) await bindStoredAffiliate(currentSession.access_token)
+        } catch { /* Attribution retries must not block existing profile/referral refresh. */ }
+      }
       if (profileRef.current?.id === user.id) {
         try { await authConfig.onNewUser?.(user.id, profileRef.current) }
         catch (error) { console.error('Error binding referral:', error) }
@@ -297,8 +301,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
-  const signUp = async (email: string, password: string, fullName?: string): Promise<{ needsVerification: boolean }> => {
+  const signUp = async (email: string, password: string, fullName?: string, affiliateCode?: string): Promise<{ needsVerification: boolean }> => {
     try {
+      const affiliateIntent = await prepareAffiliateSignup(affiliateCode)
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
@@ -306,6 +311,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           data: {
             full_name: fullName,
             invite_code: captureReferralFromUrl() || undefined,
+            affiliate_intent: affiliateIntent || undefined,
           },
         },
       })
@@ -397,9 +403,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  const signInWithOAuth = async (provider: string, redirectPath?: string) => {
+  const signInWithOAuth = async (provider: string, redirectPath?: string, affiliateCode?: string) => {
     try {
       captureReferralFromUrl()
+      await prepareAffiliateSignup(affiliateCode)
       redirectPath = safeAuthRedirect(redirectPath)
       const callbackUrl = redirectPath && redirectPath !== '/'
         ? `${window.location.origin}/auth/callback?redirect=${encodeURIComponent(redirectPath)}`
@@ -444,6 +451,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       localStorage.removeItem(`wf_ref_rewarded_count_${userId}`)
     }
     clearRefCookie()
+    clearAffiliateRegistration()
     localStorage.removeItem('language')
 
     toast.success(t('toast.logoutSuccess'))
@@ -521,6 +529,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         refreshProfile,
       }}
     >
+      {affiliateAttributionEnabled && <Suspense fallback={null}><AffiliateLandingCapture userId={user?.id || null} loading={loading} /></Suspense>}
       {children}
     </AuthContext.Provider>
   )
