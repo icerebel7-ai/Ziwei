@@ -1,5 +1,10 @@
 # 项目进度
 
+## 生产构建字体模块兼容修复（2026-11-02）
+
+- 用户报告部署无法解析 @vercel/turbopack-next/internal/font/google/font。最小修复 nextjs/package.json 的 build 为 next build --webpack，保留 Inter 与页面样式，不安装内部模块。
+- ./init.sh、生产配置且NEXT_PUBLIC_AFFILIATE_ENABLED=false的完整Webpack构建通过，25页生成成功；字体网络请求重试后成功。尚未确认Vercel重新部署成功，仍需线上验收。数据库及付款配置未改。
+
 ## 生产前端关闭分销发布准备（2026-11-02）
 
 - 用户授权第一批生产前端发布：生产配置构建、分销入口关闭、原功能回归，不含生产数据库或Edge变更。核对Vercel项目prj_xrUBVRd9XEN8sx2eWPT9adwN9gqp；生产env列表仅Supabase URL/anon，无分销开启项；本地.env.local URL为生产项目，vercel.json API重写同样指生产。
