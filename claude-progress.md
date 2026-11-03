@@ -1,5 +1,16 @@
 # 项目进度
 
+## 正式站三账号受限灰度已发布并验收（2026-11-03）
+
+- 用户明确授权三个现有管理员同时开通达人，保留原role；正式站仅这三个Auth UUID可使用分销Edge，数据库目标/自动路径隔离及私有桶已安装。19迁移经原子ROLLBACK及场景全链断言后COMMIT；仅部署affiliate、affiliate-receipts、affiliate-pilot-events，未部署真实Checkout/Webhook，未更改原live_mode。
+- 新增当前时间虚构客户/订单场景，actor+request UUID幂等；客户无密码/identity、邮箱未确认且永久禁用，不进入Edge操作员名单。专用签名入口无积分履约调用；模拟到期只作用于登记样本，保留真实原到期和审计，不伪造历史规则。
+- init.sh、TypeScript、管理访问6项、归因19项、Deno5项、三函数check、25页生产Webpack构建通过。Staging真实HTTP验证无效签名、成功、重复、场景重试、当前佣金及积分不变。生产回滚演练包含净额/模拟到期/月结。
+- 生产真实API验收三账号资格、独立虚构$100订单、$5费用、$38佣金、模拟已付批次、私有虚构PDF、$50签名退款及$19冲回通过；三账号role及credits完全不变，订单credited_at为空。生产回读restricted=true、operator_count=3、payoutsEnabled=false、payment_environment仍live_mode。
+- 首次部署dpl_z62X5PaMue2239BHUF1RaJmEvLvr及手机对比度修订dpl_4QpeUPVD8CbyoNuVBhxxYtxWTyo2均READY并绑定www。浏览器真实创建/成功a8903f82-1361-4e3d-9dc6-dc7ee2c4f25d，待用户核实净额；现有完整样本665d2ef9、批次519ee0cd可查看。
+- 手机英文320/中文390新面板文字及换行已目视复核，document宽等于viewport；达人中心已读到真实受限模拟数据。最终修订dpl_ASTsN9v8WDzRn2PFe8ZLWhq12ysN已READY并绑定www（CLI轮询fetch失败后单独inspect核实成功）。已目视确认达人灰度说明、无推广复制入口、中文390批次与私有回执可读且页面无溢出。流程与证据见docs/affiliate-production-pilot-2026-11-03.md。
+- 仍欠真实新注册/普通非admin达人、邮件/OAuth、Dodo真实Test外部联调、实际费用/合作条款及真实转账验收。旧Staging回执诊断清理仍欠；affiliate-001保持in_progress。生产未写CLI migration history，禁止全量db push/重装；只按已安装manifest增量更新。
+
+
 ## 正式站指定账号灰度准备（2026-11-03，未部署）
 
 - 用户指定三个邮箱参与正式站灰度；只读核对生产Auth均存在且邮箱已验证，三个现有profile角色均为admin，未改角色。生产未发现affiliate表。

@@ -5,8 +5,9 @@ import { createServiceClient } from '../_shared/client.ts'
 import { getAuthenticatedUser } from '../_shared/auth.ts'
 import { jsonOk, jsonError } from '../_shared/response.ts'
 
+const pilotActions = new Set(['pilot_scenario', 'pilot_event', 'pilot_mature'])
 const publicActions = new Set(['validate_candidate', 'prepare_signup'])
-const identityActions = new Set(['me', 'admin_list', 'admin_upsert', 'bind_signup', ...publicActions])
+const identityActions = new Set(['pilot_access', 'me', 'admin_list', 'admin_upsert', 'bind_signup', ...publicActions])
 const reportActions = new Set(['admin_users', 'batch_detail'])
 const financeActions = new Set([
   'admin_overview', 'partner_overview', 'save_rules', 'verify_net',
@@ -25,7 +26,7 @@ serve(async (req) => {
     try { body = JSON.parse(raw) } catch { return jsonError('Invalid JSON', 400) }
     if (!body || typeof body !== 'object' || Array.isArray(body)) return jsonError('Invalid request', 400)
     const { action, ...payload } = body
-    if (typeof action !== 'string' || (!identityActions.has(action) && !financeActions.has(action) && !reportActions.has(action))) {
+    if (typeof action !== 'string' || (!identityActions.has(action) && !financeActions.has(action) && !reportActions.has(action) && !pilotActions.has(action))) {
       return jsonError('Invalid action', 400)
     }
     const supabase = createServiceClient()
@@ -40,7 +41,38 @@ serve(async (req) => {
       const auth = await getAuthenticatedUser(req, supabase)
       if (auth.errorResponse) return auth.errorResponse
       actorId = auth.user!.id
-      if (!affiliatePilotAllowed(Deno.env.get('SUPABASE_URL') || '', actorId, Deno.env.get('AFFILIATE_PILOT_USER_IDS'))) return jsonError('Affiliate pilot access is not enabled for this account', 403)
+      const allowed = affiliatePilotAllowed(Deno.env.get('SUPABASE_URL') || '', actorId, Deno.env.get('AFFILIATE_PILOT_USER_IDS'))
+      if (action === 'pilot_access') {
+        if (!allowed) return jsonOk({ enabled: false })
+        const access = await supabase.rpc('affiliate_identity', { p_actor_id: actorId, p_action: 'me', p_payload: {} })
+        return jsonOk({ enabled: !access.error })
+      }
+      if (!allowed) return jsonError('Affiliate pilot access is not enabled for this account', 403)
+    }
+    if (action === 'pilot_event') {
+      if (typeof payload.request_id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(payload.request_id) || !['succeeded','refund','dispute'].includes(String(payload.event_action))) return jsonError('Invalid simulation request', 400)
+      const secret = Deno.env.get('AFFILIATE_PILOT_WEBHOOK_KEY')
+      if (!secret) return jsonError('Simulation is not configured', 503)
+      const event = { action: payload.event_action, payment_id: payload.payment_id, amount_minor: payload.amount_minor, currency: 'USD', occurred_at: payload.occurred_at,
+        ...(payload.event_type ? { event_type: payload.event_type, provider_event_id: payload.provider_event_id } : {}) }
+      const rawEvent = JSON.stringify(event)
+      const id = 'pilot_sim_ui_' + payload.request_id
+      const timestamp = String(Math.floor(Date.now() / 1000))
+      const key = await crypto.subtle.importKey('raw', Uint8Array.from(atob(secret.replace(/^whsec_/, '')), ch => ch.charCodeAt(0)), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+      const signature = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`${id}.${timestamp}.${rawEvent}`)))))
+      const response = await fetch(Deno.env.get('SUPABASE_URL') + '/functions/v1/affiliate-pilot-events', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: req.headers.get('Authorization')!, apikey: Deno.env.get('SUPABASE_ANON_KEY') || '', 'webhook-id': id, 'webhook-timestamp': timestamp, 'webhook-signature': 'v1,' + signature }, body: rawEvent })
+      if (!response.ok) return jsonError('Simulation could not be applied', response.status >= 500 ? 503 : 400)
+      return jsonOk(await response.json())
+    }
+    if (action === 'pilot_mature') {
+      const result = await supabase.rpc('affiliate_pilot_mature', { p_actor_id: actorId, p_payment_id: payload.payment_id })
+      if (result.error) return jsonError('Verify the fictional order net before simulated maturity', result.error.code === '42501' ? 403 : 400)
+      return jsonOk(result.data)
+    }
+    if (action === 'pilot_scenario') {
+      const scenario = await supabase.rpc('affiliate_pilot_create_scenario', { p_actor_id: actorId, p_partner_id: payload.partner_id, p_request_id: payload.request_id })
+      if (scenario.error) return jsonError('Simulation could not be created', scenario.error.code === '42501' ? 403 : 400)
+      return jsonOk(scenario.data)
     }
     const { data, error } = await supabase.rpc(
       identityActions.has(action) ? 'affiliate_identity' : reportActions.has(action) ? 'affiliate_reports' : 'affiliate_finance',

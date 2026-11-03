@@ -1,6 +1,6 @@
 {
   "project": "Ziwei",
-  "last_updated": "2026-10-30",
+  "last_updated": "2026-11-03",
   "rules": {
     "single_active_feature": true,
     "passing_requires_evidence": true,
@@ -86,7 +86,8 @@
         "2026-11-02：独立Staging回执幂等恢复SQL/HTTP通过，响应丢失、同键并发、内容冲突、撤权与账本不变已验证；5MiB边界通过，管理员浏览器PDF上传成功。旧记录诊断清理及完整UI验收仍待完成。",
         "2026-11-02：最终回执Staging25页构建通过，管理员中英文320/390无页面溢出；浏览器英文PDF上传、上传中选择锁定、成功清空文件输入实测通过。旧记录诊断恢复仍待完成。",
         "2026-11-02：用户授权关闭分销的生产前端发布；生产配置25页构建、归因19项及权限呈现5项通过。Vercel发布返回Not authorized，无成功部署ID，待恢复部署权限后继续。",
-        "2026-11-02：针对Vercel部署的Turbopack内部字体模块报错，将生产build明确改为Webpack；init.sh和关闭分销的生产配置25页构建通过，待远端重新部署验收。"
+        "2026-11-02：针对Vercel部署的Turbopack内部字体模块报错，将生产build明确改为Webpack；init.sh和关闭分销的生产配置25页构建通过，待远端重新部署验收。",
+        "2026-11-03：正式站指定三账号受限灰度已安装；19迁移原子回滚演练、Staging签名HTTP、生产完整虚构佣金/模拟到期/结算/私有回执/部分退款通过。保留原admin及积分，真实收款链路未部署或切换，payoutsEnabled=false。详见docs/affiliate-production-pilot-2026-11-03.md；最终生产部署dpl_ASTsN9v8WDzRn2PFe8ZLWhq12ysN READY并绑定www，英文320/中文390新面板及达人明细/回执复核通过；真实注册与外部支付仍未验收。"
       ],
       "notes": "私有模拟回执幂等重试已在Staging验证，浏览器上传恢复；旧记录诊断清理和完整双语手机验收仍待完成。人工补证、实际费用及真实服务商联调仍未完成；真实付款关闭，整体in_progress。"
     },

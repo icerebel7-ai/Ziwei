@@ -56,3 +56,6 @@ verify_jwt = false
 
 [functions.affiliate-receipts]
 verify_jwt = false
+
+[functions.affiliate-pilot-events]
+verify_jwt = false

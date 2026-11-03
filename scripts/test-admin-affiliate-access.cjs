@@ -9,6 +9,7 @@ const { renderToStaticMarkup } = require('../nextjs/node_modules/react-dom/serve
 
 const sensitiveMarker = 'AFFILIATE_SENSITIVE_MARKER'
 let auth
+let pilotEnabled = true
 const ui = new Proxy({}, {
   get: () => props => React.createElement('div', null, props.children),
 })
@@ -21,6 +22,7 @@ const context = {
     if (name === 'next/navigation') return { useRouter: () => ({ push() {} }) }
     if (name === '@/contexts/AuthContext') return { useAuth: () => auth }
     if (name === '@/contexts/LanguageContext') return { useLanguage: () => ({ language: 'zh', t: key => key }) }
+    if (name === '@/hooks/useAffiliateAccess') return { useAffiliateAccess: () => ({ enabled: pilotEnabled, checking: false }) }
     if (name === '@/api/affiliate') return { affiliateEnabled: true }
     if (name === 'lucide-react' || name.startsWith('@/components/ui/')) return ui
     if (name === './AffiliatesTab') return { default: () => React.createElement('div', null, sensitiveMarker) }
@@ -72,4 +74,6 @@ test('verified admin with matching profile can render affiliate section', {
 }, html => {
   assert.match(html, new RegExp(sensitiveMarker))
 })
+pilotEnabled = false
+test('administrator outside pilot cannot render affiliate section', { ...base, profile: { id: 'account-b' }, profileStatus: 'ready' }, assertHidden)
 console.log(`Passed ${count} admin affiliate render access checks`)

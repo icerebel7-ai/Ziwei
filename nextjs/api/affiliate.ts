@@ -9,6 +9,7 @@ function call<T>(body: Record<string, unknown>): Promise<ApiResponse<T>> {
   return invokeFunction<T>('affiliate', body)
 }
 
+export const getAffiliatePilotAccess = () => call<{ enabled: boolean }>({ action: 'pilot_access' })
 export const getAffiliateMe = () => call<AffiliateMe>({ action: 'me' })
 export const getAdminOverview = () => call<AffiliateOverview>({ action: 'admin_overview' })
 export const getPartnerOverview = () => call<AffiliateOverview>({ action: 'partner_overview' })
@@ -33,3 +34,8 @@ export const releaseHold = (data: { payment_id: string; evidence: string }) =>
 
 export const searchAffiliateUsers = (search: string) => call<{ users: AffiliateSearchUser[] }>({ action: 'admin_users', search })
 export const getAffiliateBatchDetail = (batch_id: string) => call<AffiliateBatchDetail>({ action: 'batch_detail', batch_id })
+
+export interface PilotScenario { payment_id: string; partner_id: string; occurred_at: string; simulation: true }
+export const createPilotScenario = (partner_id: string, request_id: string) => call<PilotScenario>({ action: 'pilot_scenario', partner_id, request_id })
+export const sendPilotEvent = (data: Record<string, unknown>) => call<unknown>({ action: 'pilot_event', ...data })
+export const maturePilotScenario = (payment_id: string) => call<unknown>({ action: 'pilot_mature', payment_id })

@@ -1,0 +1,22 @@
+BEGIN;
+DO $$ DECLARE actor uuid:=gen_random_uuid(); partner uuid; request uuid:=gen_random_uuid(); fixture jsonb; result jsonb; BEGIN
+UPDATE private.affiliate_pilot_settings SET restricted=true;
+INSERT INTO auth.users(id,email,raw_user_meta_data) VALUES(actor,actor||'@example.invalid','{}');
+UPDATE public.profiles SET role='admin' WHERE id=actor;
+INSERT INTO private.affiliate_pilot_members(user_id) VALUES(actor);
+INSERT INTO public.affiliate_partners(user_id,code,status) VALUES(actor,'SIM_'||upper(left(replace(actor::text,'-',''),8)),'active') RETURNING id INTO partner;
+fixture:=public.affiliate_pilot_create_scenario(actor,partner,request);
+IF fixture IS DISTINCT FROM public.affiliate_pilot_create_scenario(actor,partner,request) THEN RAISE EXCEPTION 'Scenario retry differs'; END IF;
+result:=public.affiliate_pilot_simulate(actor,'succeeded',jsonb_build_object('payment_id',fixture->>'payment_id','webhook_id','pilot_sim_'||request,'body_sha256',repeat('c',64),'amount_minor',10000,'currency','USD','occurred_at',fixture->>'occurred_at'));
+IF NOT EXISTS(SELECT 1 FROM public.affiliate_commissions WHERE payment_id=(fixture->>'payment_id')::uuid AND state='pending_net') THEN RAISE EXCEPTION 'Missing current-time commission'; END IF;
+PERFORM public.affiliate_finance(actor,'verify_net',jsonb_build_object('payment_id',fixture->>'payment_id','currency','USD','gross_minor',10000,'tax_minor',0,'payment_fee_minor',0,'fx_fee_minor',0,'evidence','Fictional pilot test only','simulation',true));
+PERFORM public.affiliate_pilot_mature(actor,(fixture->>'payment_id')::uuid);
+PERFORM public.affiliate_pilot_mature(actor,(fixture->>'payment_id')::uuid);
+IF NOT EXISTS(SELECT 1 FROM public.affiliate_commissions WHERE payment_id=(fixture->>'payment_id')::uuid AND mature_at<=now() AND (rule_snapshot->>'pilot_simulated_maturity')::boolean) THEN RAISE EXCEPTION 'Maturity not recorded'; END IF;
+result:=public.affiliate_finance(actor,'create_batch',jsonb_build_object('partner_id',partner,'currency','USD','min_amount',1,'simulation',true));
+IF NOT EXISTS(SELECT 1 FROM public.affiliate_batches WHERE partner_id=partner AND amount_minor=4000 AND simulation) THEN RAISE EXCEPTION 'Batch missing'; END IF;
+IF EXISTS(SELECT 1 FROM public.payment_logs p JOIN private.affiliate_pilot_scenarios s ON s.payment_id=p.id WHERE s.actor_id=actor AND (p.credited_at IS NOT NULL OR p.credits<>0)) THEN RAISE EXCEPTION 'Credits changed'; END IF;
+IF has_function_privilege('authenticated','public.affiliate_pilot_create_scenario(uuid,uuid,uuid)','EXECUTE') OR has_function_privilege('anon','public.affiliate_pilot_mature(uuid,uuid)','EXECUTE') THEN RAISE EXCEPTION 'Browser fixture bypass'; END IF;
+RAISE NOTICE 'Current-time scenario, retry, commission, net, simulated maturity and batch passed';
+END $$;
+ROLLBACK;

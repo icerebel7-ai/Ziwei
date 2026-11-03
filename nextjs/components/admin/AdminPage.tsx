@@ -31,11 +31,13 @@ import AnalyticsTab from './analytics/AnalyticsTab'
 import type { AnalyticsDays } from '@/api/admin'
 import { affiliateEnabled } from '@/api/affiliate'
 import AffiliatesTab from './AffiliatesTab'
+import { useAffiliateAccess } from '@/hooks/useAffiliateAccess'
 
 const ADMIN_TABS = new Set(['overview', 'analytics', 'cases', 'fortune', 'users', 'knowledge', 'prompts', 'articles', 'payments', ...(affiliateEnabled ? ['affiliates'] : [])])
 
 export default function AdminPage() {
   const router = useRouter()
+  const { enabled: pilotEnabled, checking: pilotChecking } = useAffiliateAccess()
   const { isAdmin, loading: authLoading, user, profile, profileStatus } = useAuth()
   const { t, language } = useLanguage()
   const [activeTab, setActiveTab] = useState('overview')
@@ -67,6 +69,10 @@ export default function AdminPage() {
       router.push(`/auth?mode=login&redirect=${encodeURIComponent(redirect)}`)
     }
   }, [user, authLoading, router, activeTab, analyticsDays, queryRestored])
+
+  useEffect(() => {
+    if (queryRestored && !pilotChecking && !pilotEnabled && activeTab === 'affiliates') setActiveTab('overview')
+  }, [queryRestored, pilotChecking, pilotEnabled, activeTab])
 
   if (authLoading) {
     return (
@@ -157,7 +163,7 @@ export default function AdminPage() {
               <CreditCard className="h-4 w-4" />
               支付设置
             </TabsTrigger>
-            {affiliateEnabled && <TabsTrigger value="affiliates" className="flex items-center gap-2"><Users className="h-4 w-4" aria-hidden="true" />{language === 'zh' ? '达人分销' : 'Affiliates'}</TabsTrigger>}
+            {pilotEnabled && <TabsTrigger value="affiliates" className="flex items-center gap-2"><Users className="h-4 w-4" aria-hidden="true" />{language === 'zh' ? '达人分销' : 'Affiliates'}</TabsTrigger>}
           </TabsList>
 
           <TabsContent value="overview">
@@ -187,7 +193,7 @@ export default function AdminPage() {
           <TabsContent value="payments">
             <PaymentTab />
           </TabsContent>
-          {affiliateEnabled && <TabsContent value="affiliates"><AffiliatesTab key={user.id} /></TabsContent>}
+          {pilotEnabled && <TabsContent value="affiliates"><AffiliatesTab key={user.id} /></TabsContent>}
         </Tabs>
       </div>
     </div>

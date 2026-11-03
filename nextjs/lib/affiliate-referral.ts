@@ -4,7 +4,7 @@ const INTENT_KEY = 'whatsfate_affiliate_signup_intent'
 const REQUEST_TIMEOUT_MS = 5000
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-export const affiliateAttributionEnabled = process.env.NEXT_PUBLIC_AFFILIATE_ENABLED === 'true'
+export const affiliateAttributionEnabled = process.env.NEXT_PUBLIC_AFFILIATE_ENABLED === 'true' && process.env.NEXT_PUBLIC_AFFILIATE_PILOT_ONLY !== 'true'
 
 export interface AffiliateCandidate {
   token: string
