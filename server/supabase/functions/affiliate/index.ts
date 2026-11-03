@@ -1,3 +1,4 @@
+import { affiliatePilotAllowed } from '../_shared/affiliate-pilot.ts'
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { handleCORS } from '../_shared/cors.ts'
 import { createServiceClient } from '../_shared/client.ts'
@@ -30,6 +31,7 @@ serve(async (req) => {
     const supabase = createServiceClient()
     let actorId: string | null = null
     if (publicActions.has(action)) {
+      if (!affiliatePilotAllowed(Deno.env.get('SUPABASE_URL') || '', null, Deno.env.get('AFFILIATE_PILOT_USER_IDS'))) return jsonError('Affiliate registration is not available during the pilot', 403)
       // Derive the throttle key here; client input cannot select another bucket.
       const address = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'anonymous'
       const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(address))
@@ -38,6 +40,7 @@ serve(async (req) => {
       const auth = await getAuthenticatedUser(req, supabase)
       if (auth.errorResponse) return auth.errorResponse
       actorId = auth.user!.id
+      if (!affiliatePilotAllowed(Deno.env.get('SUPABASE_URL') || '', actorId, Deno.env.get('AFFILIATE_PILOT_USER_IDS'))) return jsonError('Affiliate pilot access is not enabled for this account', 403)
     }
     const { data, error } = await supabase.rpc(
       identityActions.has(action) ? 'affiliate_identity' : reportActions.has(action) ? 'affiliate_reports' : 'affiliate_finance',

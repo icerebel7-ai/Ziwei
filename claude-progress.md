@@ -1,5 +1,12 @@
 # 项目进度
 
+## 正式站指定账号灰度准备（2026-11-03，未部署）
+
+- 用户指定三个邮箱参与正式站灰度；只读核对生产Auth均存在且邮箱已验证，三个现有profile角色均为admin，未改角色。生产未发现affiliate表。
+- 本地新增共享pilot守卫：生产按服务端Auth UUID配置白名单、无配置默认拒绝，未知项目拒绝；两支分销Edge接入守卫，生产匿名归因动作关闭。Deno check及边界测试通过。尚未部署、未写生产配置。
+- 独立审查确认仅调用者守卫不足：还须限制admin操作目标和overview/search范围，隔离全局sync任务、profiles/payment触发器及webhook自动路径，强制分销测试数据为test_mode并保持原全站支付环境。前端后台标签/工作区还需根据服务端资格显示。当前改动只是安全准备，不能打开生产分销开关。
+- 下一步先完成目标/自动路径数据库隔离及前端门禁，Staging实测后再审查生产增量迁移。禁止全量db push或直接部署新版支付webhook。真实付款关闭。
+
 ## 生产构建字体模块兼容修复（2026-11-02）
 
 - 用户报告部署无法解析 @vercel/turbopack-next/internal/font/google/font。最小修复 nextjs/package.json 的 build 为 next build --webpack，保留 Inter 与页面样式，不安装内部模块。

@@ -1,3 +1,4 @@
+import { affiliatePilotAllowed } from '../_shared/affiliate-pilot.ts'
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { handleCORS, corsHeaders } from '../_shared/cors.ts'
 import { createServiceClient } from '../_shared/client.ts'
@@ -24,6 +25,7 @@ serve(async req => {
   try {
     const auth = await getAuthenticatedUser(req, client)
     if (auth.errorResponse) return auth.errorResponse
+    if (!affiliatePilotAllowed(Deno.env.get('SUPABASE_URL') || '', auth.user!.id, Deno.env.get('AFFILIATE_PILOT_USER_IDS'))) return jsonError('Affiliate pilot access is not enabled for this account', 403)
     // Bound the stream even if Content-Length is omitted or forged.
     const reader = req.body?.getReader()
     if (!reader) return jsonError('Invalid request', 400)
