@@ -1,0 +1,1231 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PROTOTYPE · 达人分销请求生命周期</title>
+  <style>
+    :root {
+      --paper: #f3eee3;
+      --panel: #fcf9f2;
+      --panel-2: #f7f1e5;
+      --ink: #17222b;
+      --muted: #5f6a68;
+      --line: #d9d0bd;
+      --line-strong: #b4aa96;
+      --accent: #0d6b63;
+      --accent-soft: #e4f0ec;
+      --amber: #815018;
+      --amber-soft: #f8eedb;
+      --danger: #983b31;
+      --danger-soft: #f7e7e2;
+      --shadow: 0 26px 60px -46px rgba(23, 34, 43, 0.58);
+    }
+
+    * { box-sizing: border-box; }
+    html { background: var(--paper); }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 8% 0%, rgba(13, 107, 99, 0.09), transparent 29rem),
+        radial-gradient(circle at 100% 8%, rgba(129, 80, 24, 0.06), transparent 27rem),
+        var(--paper);
+      font-family: "Avenir Next", "Helvetica Neue", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button { font: inherit; }
+    button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    button:disabled { cursor: default; }
+
+    .page { max-width: 1240px; margin: 0 auto; padding: 26px 28px 52px; }
+    .eyebrow {
+      margin: 0;
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      font-size: 0.68rem;
+      letter-spacing: 0.13em;
+      line-height: 1.4;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .serif { font-family: "Songti SC", "STSong", "Noto Serif CJK SC", Georgia, serif; }
+
+    .hero { border-bottom: 1px solid var(--line); padding: 18px 0 36px; }
+    .hero-top { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 42px; }
+    .proto-mark {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border-radius: 999px;
+      background: var(--ink);
+      color: #fffaf0;
+      padding: 7px 13px;
+      font-family: "SFMono-Regular", Consolas, monospace;
+      font-size: 0.65rem;
+      letter-spacing: 0.11em;
+      text-transform: uppercase;
+    }
+    .proto-mark::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #f6c56b; }
+    h1 {
+      max-width: 1050px;
+      margin: 0;
+      font-family: "Songti SC", "STSong", "Noto Serif CJK SC", Georgia, serif;
+      font-weight: 600;
+      font-size: clamp(2.9rem, 7vw, 6.2rem);
+      letter-spacing: -0.055em;
+      line-height: 0.98;
+    }
+    h1 em { color: var(--accent); font-style: normal; }
+    .lead {
+      max-width: 840px;
+      margin: 26px 0 0;
+      color: #374542;
+      font-size: 1.02rem;
+      line-height: 1.8;
+    }
+    .lead strong { color: var(--ink); font-weight: 650; }
+    .hero-note { margin: 16px 0 0; color: var(--muted); font-size: 0.82rem; }
+
+    main { display: grid; gap: 24px; padding-top: 26px; }
+    .section-top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+    h2, h3 { margin: 0; font-weight: 600; line-height: 1.15; }
+    h2 { font-family: "Songti SC", "STSong", "Noto Serif CJK SC", Georgia, serif; font-size: clamp(1.55rem, 2.8vw, 2.2rem); letter-spacing: -0.025em; }
+    h3 { font-family: "Songti SC", "STSong", "Noto Serif CJK SC", Georgia, serif; font-size: 1.5rem; letter-spacing: -0.02em; }
+    .subhead { margin: 7px 0 0; color: var(--muted); font-size: 0.79rem; }
+    .reset-btn {
+      border: 1px solid var(--line-strong);
+      border-radius: 999px;
+      background: transparent;
+      color: var(--ink);
+      padding: 8px 14px;
+      cursor: pointer;
+      font-family: "SFMono-Regular", Consolas, monospace;
+      font-size: 0.68rem;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+    .reset-btn:hover { background: var(--ink); color: #fffaf0; border-color: var(--ink); }
+
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .tab {
+      border: 1px solid var(--line-strong);
+      border-radius: 999px;
+      background: var(--panel);
+      color: #33433f;
+      padding: 8px 14px;
+      cursor: pointer;
+      font-size: 0.77rem;
+      line-height: 1.3;
+    }
+    .tab:hover { border-color: var(--accent); color: var(--accent); }
+    .tab.active { border-color: var(--ink); background: var(--ink); color: #fffaf0; }
+
+    .scenario-panel {
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      background: rgba(252, 249, 242, 0.8);
+      box-shadow: var(--shadow);
+      padding: clamp(18px, 2.6vw, 28px);
+    }
+    .scenario-panel h2 { margin-top: 5px; }
+    .scenario-desc { max-width: 880px; margin: 12px 0 0; color: #364541; font-size: 0.94rem; line-height: 1.75; }
+    .scenario-watch { max-width: 880px; margin: 8px 0 0; color: var(--muted); font-size: 0.82rem; line-height: 1.65; }
+    .scenario-watch b { color: var(--ink); font-weight: 650; }
+    .steps { display: grid; gap: 8px; margin: 18px 0 0; padding: 0; list-style: none; }
+    .step-button {
+      display: grid;
+      width: 100%;
+      grid-template-columns: 34px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 10px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--panel);
+      color: var(--ink);
+      padding: 11px 14px;
+      text-align: left;
+      font-size: 0.85rem;
+      line-height: 1.45;
+      cursor: pointer;
+    }
+    .step-button:hover:not(:disabled) { border-color: var(--accent); }
+    .step-button .step-num { color: var(--muted); font-family: "SFMono-Regular", Consolas, monospace; font-size: 0.7rem; }
+    .step-button .step-state { color: var(--muted); font-size: 0.68rem; white-space: nowrap; }
+    .step-button.current { border-color: var(--accent); background: var(--accent); color: #fff; }
+    .step-button.current .step-num, .step-button.current .step-state { color: #d6ece5; }
+    .step-button.done { border-color: #afcfc5; background: var(--accent-soft); color: #245a52; }
+    .step-button.done .step-num, .step-button.done .step-state { color: #41766e; }
+    .step-button.future { color: #7d857f; opacity: 0.72; }
+    .scenario-complete { margin: 16px 0 0; border-left: 2px solid var(--accent); background: var(--accent-soft); border-radius: 0 10px 10px 0; padding: 11px 14px; color: #25584f; font-size: 0.82rem; line-height: 1.65; }
+    .free-mode { margin: 0; color: #3e4e49; font-size: 0.9rem; line-height: 1.75; }
+    .free-mode strong { display: block; margin-bottom: 4px; color: var(--ink); font-weight: 650; }
+
+    .state-layout { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(320px, 0.8fr); gap: 18px; align-items: start; }
+    .card {
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: var(--panel);
+      box-shadow: var(--shadow);
+      padding: clamp(18px, 2.2vw, 24px);
+    }
+    .card-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+    .card h2 { font-size: 1.4rem; }
+    .card h3 { font-size: 1.25rem; }
+    .card-sub { margin: 5px 0 0; color: var(--muted); font-size: 0.74rem; line-height: 1.5; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      width: fit-content;
+      border: 1px solid var(--line-strong);
+      border-radius: 999px;
+      padding: 4px 10px;
+      white-space: nowrap;
+      font-family: "SFMono-Regular", Consolas, monospace;
+      font-size: 0.65rem;
+      letter-spacing: 0.02em;
+      color: var(--muted);
+      background: #fffdf7;
+    }
+    .pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: 0.75; }
+    .pill.ok { border-color: #9fc9bd; background: var(--accent-soft); color: #1b5d54; }
+    .pill.warn { border-color: #dfc08b; background: var(--amber-soft); color: var(--amber); }
+    .pill.danger { border-color: #e0b3a8; background: var(--danger-soft); color: var(--danger); }
+    .pill.neutral { border-color: var(--line); background: var(--panel-2); color: var(--muted); }
+    .pill-muted { border-color: var(--line); background: transparent; color: var(--muted); }
+
+    .actor-line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 16px; }
+    .actor-name { font-weight: 650; font-size: 1.02rem; }
+    .actor-role { color: var(--muted); font-size: 0.74rem; }
+
+    .request-box { border: 1px solid var(--line); border-radius: 14px; background: #fffdf8; padding: 15px 15px 14px; }
+    .request-box.empty { border-style: dashed; background: transparent; color: var(--muted); font-size: 0.85rem; }
+    .request-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .request-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.88rem; font-weight: 650; }
+    .request-id { font-family: "SFMono-Regular", Consolas, monospace; font-size: 1.25rem; letter-spacing: 0.02em; }
+    .param-line { margin: 8px 0 0; color: #43514d; font-size: 0.81rem; line-height: 1.6; }
+    .param-line code { font-family: "SFMono-Regular", Consolas, monospace; font-size: 0.75rem; }
+    .send-count { margin: 5px 0 0; color: var(--muted); font-family: "SFMono-Regular", Consolas, monospace; font-size: 0.65rem; }
+    .outcome { margin-top: 13px; border-left: 3px solid var(--line-strong); border-radius: 0 10px 10px 0; padding: 10px 12px; background: var(--panel-2); }
+    .outcome.ok { border-left-color: var(--accent); background: var(--accent-soft); }
+    .outcome.warn { border-left-color: #be8a3d; background: var(--amber-soft); }
+    .outcome.danger { border-left-color: var(--danger); background: var(--danger-soft); }
+    .outcome.neutral { border-left-color: #aeb2aa; }
+    .outcome-top { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-bottom: 4px; }
+    .outcome-label { font-size: 0.84rem; font-weight: 650; }
+    .outcome-code { font-family: "SFMono-Regular", Consolas, monospace; font-size: 0.62rem; color: var(--muted); overflow-wrap: anywhere; }
+    .outcome p { margin: 0; color: #42524d; font-size: 0.79rem; line-height: 1.65; }
+    .outcome p + p { margin-top: 4px; color: #5d6965; font-size: 0.72rem; }
+    .last-change { margin-top: 15px; border-top: 1px dashed var(--line); padding-top: 13px; }
+    .last-change .label { margin-bottom: 4px; }
+    .last-change p { margin: 0; color: #34433f; font-size: 0.82rem; line-height: 1.65; }
+    .cleared-note { border-left: 3px solid var(--danger); border-radius: 0 10px 10px 0; background: var(--danger-soft); padding: 13px 14px; color: #6f2c26; font-size: 0.86rem; line-height: 1.7; }
+    .cleared-note strong { display: block; margin-bottom: 4px; }
+
+    .label { color: var(--muted); font-family: "SFMono-Regular", Consolas, monospace; font-size: 0.64rem; letter-spacing: 0.11em; text-transform: uppercase; }
+    .mini-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+    .mini-card { border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2); padding: 12px 13px; }
+    .mini-card .mini-title { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 7px; font-size: 0.77rem; font-weight: 650; }
+    .mini-card .mini-title span:last-child { color: var(--muted); font-family: "SFMono-Regular", Consolas, monospace; font-size: 0.63rem; font-weight: 400; }
+    .mini-card p { margin: 3px 0 0; color: #43504d; font-size: 0.75rem; line-height: 1.55; }
+    .mini-card strong { color: var(--ink); font-weight: 650; }
+
+    .ledger-list { display: grid; gap: 10px; }
+    .ledger-entry { border: 1px solid var(--line); border-radius: 12px; background: #fffdf8; padding: 12px 13px; }
+    .ledger-top { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+    .ledger-req { font-family: "SFMono-Regular", Consolas, monospace; font-size: 0.76rem; font-weight: 650; }
+    .ledger-command { color: var(--muted); font-size: 0.71rem; }
+    .ledger-top .pill { margin-left: auto; padding: 3px 8px; font-size: 0.6rem; }
+    .ledger-params { margin: 7px 0 0; color: #42514c; font-size: 0.76rem; line-height: 1.55; }
+    .ledger-detail { margin: 3px 0 0; color: var(--muted); font-size: 0.69rem; line-height: 1.55; overflow-wrap: anywhere; }
+    .server-sub { margin-top: 18px; }
+    .attempts { display: grid; gap: 8px; margin-top: 10px; }
+    .attempt { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; border-radius: 10px; background: var(--panel-2); padding: 9px 11px; font-size: 0.73rem; }
+    .attempt-id { font-family: "SFMono-Regular", Consolas, monospace; font-weight: 650; }
+    .attempt-meta { color: var(--muted); font-size: 0.67rem; }
+    .attempt .pill { margin-left: auto; padding: 3px 8px; font-size: 0.6rem; }
+    .empty { margin: 0; border: 1px dashed var(--line); border-radius: 10px; padding: 13px; color: var(--muted); font-size: 0.78rem; line-height: 1.65; }
+
+    .free-card { margin-top: 0; }
+    .free-note { margin: 6px 0 0; color: var(--muted); font-size: 0.76rem; line-height: 1.6; }
+    .free-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px; margin-top: 18px; }
+    .free-group { min-width: 0; }
+    .free-group h4 { margin: 0 0 8px; color: var(--muted); font-family: "SFMono-Regular", Consolas, monospace; font-size: 0.63rem; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .free-btn {
+      border: 1px solid var(--line-strong);
+      border-radius: 10px;
+      background: #fffdf8;
+      color: #273832;
+      padding: 8px 11px;
+      cursor: pointer;
+      text-align: left;
+      font-size: 0.77rem;
+      line-height: 1.4;
+    }
+    .free-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .free-btn.quiet { border-style: dashed; color: var(--muted); }
+
+    .debug-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+    .debug-card { border-radius: 15px; background: #eee7da; border: 1px solid #d5cab6; padding: 17px 18px; }
+    .debug-card .label { margin-bottom: 8px; }
+    .debug-card p { margin: 0; color: #4c5853; font-size: 0.78rem; line-height: 1.65; }
+    .held-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+    .held-list li { border-radius: 8px; background: rgba(255, 253, 247, 0.65); padding: 8px 10px; color: #3e4e48; font-size: 0.75rem; line-height: 1.55; }
+    .log-list { margin: 0; padding: 0; list-style: none; max-height: 270px; overflow: auto; }
+    .log-list li { border-bottom: 1px dashed #cdc1ae; padding: 7px 0; color: #495650; font-size: 0.73rem; line-height: 1.55; }
+    .log-list li:first-child { padding-top: 0; }
+    .log-list li:last-child { border-bottom: 0; }
+    .log-meta { display: inline-block; min-width: 96px; margin-right: 8px; color: #7b857d; font-family: "SFMono-Regular", Consolas, monospace; font-size: 0.62rem; }
+
+    footer { border-top: 1px solid var(--line); margin-top: 30px; padding-top: 18px; color: var(--muted); font-size: 0.72rem; line-height: 1.7; }
+    footer p { margin: 0; }
+
+    @media (max-width: 980px) {
+      .state-layout, .debug-layout { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 680px) {
+      .page { padding: 18px 16px 40px; }
+      .hero { padding-bottom: 28px; }
+      .hero-top { margin-bottom: 30px; }
+      .lead { font-size: 0.95rem; }
+      .card, .scenario-panel { border-radius: 15px; padding: 17px 15px; }
+      .mini-grid, .free-groups { grid-template-columns: 1fr; }
+      .step-button { grid-template-columns: 28px minmax(0, 1fr); }
+      .step-button .step-state { grid-column: 2; font-size: 0.64rem; }
+      .tab { font-size: 0.74rem; padding: 7px 11px; }
+      .reset-btn { padding: 7px 11px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * { scroll-behavior: auto !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="hero">
+      <div class="hero-top">
+        <span class="proto-mark">Prototype · Logic</span>
+        <span class="eyebrow"> WhatsFate V3 · 达人分销写入路径 · 2026-12-25</span>
+      </div>
+      <h1>同一个请求号，<br><em>能不能安全地重来？</em></h1>
+      <p class="lead">
+        <strong>要回答的问题：</strong>当一次达人分销写入被重复点击、响应丢失、旧页面改了参数、账号切换，或者付款已经发出却还不知道银行结果时，界面应该保留什么，服务端又应该只执行什么？
+      </p>
+      <p class="hero-note">这是可点击的内存模型，不是生产页面。没有真实订单、数据库或付款；所有金额与操作者都是虚构的。点开一个场景，看状态怎么变；看到“这里不该这样”的时刻，就是最有用的反馈。</p>
+    </header>
+
+    <main>
+      <section aria-labelledby="scenario-heading">
+        <div class="section-top">
+          <div>
+            <p class="eyebrow">Guided walkthroughs</p>
+            <h2 id="scenario-heading">先挑一个容易问出“等等，这不对”的情况</h2>
+          </div>
+          <button type="button" class="reset-btn" id="reset-button">重置演示</button>
+        </div>
+        <div class="tabs" id="scenario-tabs" role="tablist" aria-label="场景"></div>
+        <div class="scenario-panel" id="scenario-panel" aria-live="polite"></div>
+      </section>
+
+      <section class="state-layout" aria-label="当前状态">
+        <article class="card" id="view-panel"></article>
+        <article class="card" id="server-panel"></article>
+      </section>
+
+      <section class="card free-card" aria-labelledby="free-heading">
+        <div class="card-head">
+          <div>
+            <p class="eyebrow">Free play</p>
+            <h2 id="free-heading">随便按</h2>
+            <p class="free-note">每个动作都可以直接点。按了自由操作后会进入自由探索；想回到有步骤的场景，点上面的场景标签即可重新开始。</p>
+          </div>
+          <span class="pill pill-muted">状态只在内存里</span>
+        </div>
+        <div class="free-groups" id="free-actions"></div>
+      </section>
+
+      <section class="debug-layout" aria-label="模拟器后台">
+        <article class="debug-card">
+          <p class="label">模拟器后台 · 操作者看不到这里</p>
+          <p id="held-summary"></p>
+          <ul class="held-list" id="held-list"></ul>
+        </article>
+        <article class="debug-card">
+          <p class="label">事件记录 · 最近 10 条</p>
+          <ul class="log-list" id="log-list" aria-live="polite"></ul>
+        </article>
+      </section>
+    </main>
+
+    <footer>
+      <p>一次性原型 · 单文件 · 可离线打开 · 不写数据库、不发请求、不触发付款。文件放在规格旁边，用来检验“请求身份 / 原结果重放 / 版本冲突 / 未知结果”的状态模型，答案落定后只把确认的模型拿走。</p>
+    </footer>
+  </div>
+
+  <script id="prototype-model">
+  (function () {
+    'use strict';
+
+    var COMMAND_LABEL = { verify_net: '核实净额', begin_transfer: '发起付款' };
+    var CATEGORY_LABEL = {
+      applied: '已生效',
+      replayed: '原结果重放',
+      conflict: '冲突，未修改',
+      invalid: '参数无效',
+      forbidden: '无权限',
+      unknown: '结果未知',
+      retryable: '可重试，未生效',
+      unauthenticated: '会话已过期'
+    };
+
+    function clone(value) { return JSON.parse(JSON.stringify(value)); }
+    function pad(value, length) { return String(value).padStart(length, '0'); }
+    function money(minor) { return '$' + (minor / 100).toFixed(2); }
+
+    function accountName(state, actorId) {
+      return state.accounts[actorId] ? state.accounts[actorId].name : actorId;
+    }
+
+    function paramSummary(command, params) {
+      if (command === 'verify_net') {
+        return '净额 ' + money(params.netMinor) + ' · 期望版本 ' + params.expectedVersion;
+      }
+      return '付款 ' + money(params.amountMinor) + ' · 期望版本 ' + params.expectedVersion;
+    }
+
+    function fingerprint(params) {
+      return JSON.stringify(Object.keys(params).sort().reduce(function (sorted, key) {
+        sorted[key] = params[key];
+        return sorted;
+      }, {}));
+    }
+
+    function requestKey(request) {
+      return request.actorId + '|' + request.command + '|' + request.requestId;
+    }
+
+    function addLog(state, text) {
+      state.logs.unshift({ turn: state.turn, actor: state.actor, text: text });
+      if (state.logs.length > 30) state.logs.length = 30;
+    }
+
+    function mark(state, text) {
+      state.lastChange = text;
+      addLog(state, text);
+      state.lastActionOk = true;
+    }
+
+    function noOp(state, text) {
+      state.lastChange = text;
+      addLog(state, '没有执行：' + text);
+      state.lastActionOk = false;
+      return state;
+    }
+
+    function makeInitialState(overrides) {
+      var base = {
+        actor: 'lin',
+        accounts: {
+          lin: { name: '运营小林', role: '运营', access: 'granted' },
+          mei: { name: '财务小梅', role: '财务', access: 'granted' }
+        },
+        order: { id: 'WF-1001', version: 3, netMinor: 2800, verified: false },
+        batch: { id: 'B-1001', amountMinor: 2000, status: '待净额核实' },
+        request: null,
+        ledger: [],
+        attempts: [],
+        heldResponses: [],
+        clearedActors: [],
+        nextRequest: 1,
+        nextAttempt: 1,
+        turn: 0,
+        logs: [],
+        lastChange: '虚构订单 WF-1001 尚未核实净额；批次 B-1001 还在等待。',
+        lastActionOk: true
+      };
+      if (!overrides) return base;
+      return {
+        actor: overrides.actor || base.actor,
+        accounts: Object.assign({}, base.accounts, overrides.accounts || {}),
+        order: Object.assign({}, base.order, overrides.order || {}),
+        batch: Object.assign({}, base.batch, overrides.batch || {}),
+        request: overrides.request || null,
+        ledger: overrides.ledger || [],
+        attempts: overrides.attempts || [],
+        heldResponses: overrides.heldResponses || [],
+        clearedActors: overrides.clearedActors || [],
+        nextRequest: overrides.nextRequest || 1,
+        nextAttempt: overrides.nextAttempt || 1,
+        turn: overrides.turn || 0,
+        logs: overrides.logs || [],
+        lastChange: overrides.lastChange || base.lastChange,
+        lastActionOk: true
+      };
+    }
+
+    function getVisibleRequest(state) {
+      if (!state.request || state.request.actorId !== state.actor) return null;
+      return state.request;
+    }
+
+    function isUnresolved(state, request) {
+      if (!request) return false;
+      if (request.status === 'waiting') return true;
+      if (request.status === 'unknown') {
+        var attempt = state.attempts.find(function (item) { return item.requestId === request.requestId; });
+        return !attempt || attempt.state === 'unknown';
+      }
+      return false;
+    }
+
+    function makeOutcome(category, code, detail, extra) {
+      return Object.assign({ category: category, code: code, detail: detail }, extra || {});
+    }
+
+    function putLedger(state, request, outcome) {
+      var key = requestKey(request);
+      var existing = state.ledger.find(function (entry) { return entry.key === key; });
+      if (existing) return existing;
+      var entry = {
+        key: key,
+        actorId: request.actorId,
+        command: request.command,
+        requestId: request.requestId,
+        fingerprint: fingerprint(request.params),
+        paramSummary: paramSummary(request.command, request.params),
+        result: clone(outcome)
+      };
+      state.ledger.push(entry);
+      return entry;
+    }
+
+    function replayResult(result) {
+      if (result.category === 'unknown') {
+        return Object.assign(clone(result), {
+          replayed: true,
+          detail: result.detail + ' 服务端只返回原结果，没有重新发送。'
+        });
+      }
+      if (result.category === 'conflict' || result.category === 'invalid') {
+        return Object.assign(clone(result), { replayed: true });
+      }
+      if (result.category === 'forbidden') return clone(result);
+      return {
+        category: 'replayed',
+        code: result.code,
+        detail: '原结果：' + result.detail + ' 没有再次执行。',
+        originalCategory: result.category
+      };
+    }
+
+    function serverExecute(state, request) {
+      var nowFingerprint = fingerprint(request.params);
+      var key = requestKey(request);
+      var existing = state.ledger.find(function (entry) { return entry.key === key; });
+
+      if (existing) {
+        if (existing.fingerprint !== nowFingerprint) {
+          return makeOutcome('conflict', 'REQUEST_CONFLICT', '同一请求号携带了不同参数；服务端不覆盖原记录，也没有做任何修改。');
+        }
+        return replayResult(existing.result);
+      }
+
+      var account = state.accounts[request.actorId];
+      if (!account || account.access !== 'granted') {
+        return makeOutcome('forbidden', 'FORBIDDEN', '服务端拒绝：这个账号当前没有达人分销写入权限。');
+      }
+
+      if (request.params.expectedVersion !== state.order.version) {
+        var versionConflict = makeOutcome('conflict', 'VERSION_CHANGED',
+          '请求基于版本 ' + request.params.expectedVersion + '，但订单当前是版本 ' + state.order.version + '。请刷新后重新复核。');
+        putLedger(state, request, versionConflict);
+        return versionConflict;
+      }
+
+      if (request.command === 'verify_net') {
+        if (state.order.verified) {
+          var already = makeOutcome('conflict', 'ALREADY_VERIFIED', '这笔订单的净额已经核实，不能再用新请求改写。');
+          putLedger(state, request, already);
+          return already;
+        }
+        state.order.verified = true;
+        state.order.version += 1;
+        state.order.netMinor = request.params.netMinor;
+        if (state.batch.status === '待净额核实') state.batch.status = '待付款';
+        var verified = makeOutcome('applied', 'NET_VERIFIED',
+          '净额 ' + money(request.params.netMinor) + ' 已核实；订单变为版本 ' + state.order.version + '。');
+        putLedger(state, request, verified);
+        return verified;
+      }
+
+      if (request.command === 'begin_transfer') {
+        if (!state.order.verified) {
+          var notReady = makeOutcome('conflict', 'NET_NOT_VERIFIED', '净额还没有核实，不能开始付款。');
+          putLedger(state, request, notReady);
+          return notReady;
+        }
+        if (state.batch.status === '已付款') {
+          var alreadyPaid = makeOutcome('conflict', 'BATCH_ALREADY_PAID', '批次已经付款，不能再次发送。');
+          putLedger(state, request, alreadyPaid);
+          return alreadyPaid;
+        }
+        var pending = state.attempts.find(function (attempt) { return attempt.state === 'unknown'; });
+        if (pending) {
+          var pendingConflict = makeOutcome('conflict', 'PAYMENT_PENDING',
+            '付款 ' + pending.id + ' 已发出但结果未知。先查款，不能再发一笔。');
+          putLedger(state, request, pendingConflict);
+          return pendingConflict;
+        }
+        var attemptId = 'PAY-' + pad(state.nextAttempt, 3);
+        state.nextAttempt += 1;
+        state.attempts.push({
+          id: attemptId,
+          requestId: request.requestId,
+          actorId: request.actorId,
+          amountMinor: request.params.amountMinor,
+          state: 'unknown'
+        });
+        state.batch.status = '付款结果未知';
+        var pendingOutcome = makeOutcome('unknown', 'TRANSFER_SENT',
+          '已登记付款 ' + attemptId + '（' + money(request.params.amountMinor) + '）。服务端正在等待银行回执，不能再次发送。',
+          { attemptId: attemptId });
+        putLedger(state, request, pendingOutcome);
+        return pendingOutcome;
+      }
+
+      return makeOutcome('invalid', 'UNKNOWN_COMMAND', '这个命令在当前原型里不存在。');
+    }
+
+    function acceptOutcome(state, request, outcome) {
+      request.status = outcome.category;
+      request.lastOutcome = outcome;
+      if (outcome.category === 'forbidden' && state.clearedActors.indexOf(request.actorId) === -1) {
+        state.clearedActors.push(request.actorId);
+      }
+    }
+
+    function summaryForOutcome(request, outcome) {
+      return request.requestId + '：' + (CATEGORY_LABEL[outcome.category] || outcome.category) + '。' + outcome.detail;
+    }
+
+    function startRequest(state, command, params) {
+      var account = state.accounts[state.actor];
+      if (!account || account.access !== 'granted') {
+        return noOp(state, '当前账号没有写入权限。先取得访问资格，再新建请求。');
+      }
+      var visible = getVisibleRequest(state);
+      if (isUnresolved(state, visible)) {
+        return noOp(state, '当前请求还没有结清；先重放同一个请求号，或查清付款结果，不能另起新请求。');
+      }
+      if (command === 'begin_transfer') {
+        if (!state.order.verified) return noOp(state, '订单净额还没有核实，不能新建付款请求。');
+        if (state.batch.status === '已付款') return noOp(state, '这个结算批次已经付款，不能再次新建付款。');
+        var pending = state.attempts.find(function (attempt) { return attempt.state === 'unknown'; });
+        if (pending) return noOp(state, '还有一笔付款 ' + pending.id + ' 等待银行回执，先查款。');
+      }
+
+      var nextParams = params ? clone(params) : (
+        command === 'verify_net'
+          ? { netMinor: state.order.netMinor, expectedVersion: state.order.version }
+          : { amountMinor: state.batch.amountMinor, expectedVersion: state.order.version }
+      );
+      var request = {
+        requestId: 'R-' + pad(state.nextRequest, 3),
+        actorId: state.actor,
+        command: command,
+        params: nextParams,
+        status: 'draft',
+        lastOutcome: null,
+        sentAttempts: 0
+      };
+      state.nextRequest += 1;
+      state.request = request;
+      mark(state, account.name + ' 新建请求 ' + request.requestId + '：' + COMMAND_LABEL[command] + '，' + paramSummary(command, nextParams) + '。');
+      return state;
+    }
+
+    function newRequestId(state) {
+      var current = getVisibleRequest(state);
+      if (!current) return noOp(state, '当前没有可见的请求；先新建一笔请求。');
+      var params = clone(current.params);
+      params.expectedVersion = state.order.version;
+      return startRequest(state, current.command, params);
+    }
+
+    function editParams(state) {
+      var request = getVisibleRequest(state);
+      if (!request) return noOp(state, '当前没有可见的请求；先新建一笔请求。');
+      if (isUnresolved(state, request)) return noOp(state, '这个请求还没有结清，不能改参数；先重放同号或查清付款结果。');
+      if (request.command === 'verify_net') request.params.netMinor += 100;
+      else request.params.amountMinor += 500;
+      request.status = 'edited';
+      mark(state, '同一个请求号 ' + request.requestId + ' 现在改成 ' + paramSummary(request.command, request.params) + '；服务端已保存的参数不会跟着改变。');
+      return state;
+    }
+
+    function sendOnce(state, mode) {
+      var request = getVisibleRequest(state);
+      if (!request) return noOp(state, '当前没有可见的请求；先新建一个请求。');
+      var outcome = serverExecute(state, request);
+      request.sentAttempts = (request.sentAttempts || 0) + 1;
+
+      if (mode === 'lost') {
+        request.status = 'waiting';
+        request.lastOutcome = null;
+        mark(state, '请求 ' + request.requestId + ' 已发出，但这次响应丢失。界面只应显示“等待响应”；用同一个请求号重试，不要假设失败。');
+        return state;
+      }
+
+      if (mode === 'hold') {
+        state.heldResponses.push({
+          actorId: request.actorId,
+          requestId: request.requestId,
+          command: request.command,
+          outcome: clone(outcome)
+        });
+        request.status = 'waiting';
+        request.lastOutcome = null;
+        mark(state, '服务端已经处理 ' + request.requestId + '，但响应被扣住；界面仍在等待。现在可以切换账号，再让这条响应晚到。');
+        return state;
+      }
+
+      acceptOutcome(state, request, outcome);
+      mark(state, summaryForOutcome(request, outcome));
+      return state;
+    }
+
+    function sendTwice(state) {
+      var request = getVisibleRequest(state);
+      if (!request) return noOp(state, '当前没有可见的请求；先新建一个请求。');
+      var first = serverExecute(state, request);
+      var second = serverExecute(state, request);
+      request.sentAttempts = (request.sentAttempts || 0) + 2;
+      acceptOutcome(state, request, second);
+      mark(state, '连续发送两次：第一次「' + (CATEGORY_LABEL[first.category] || first.category) + '」，第二次「' + (CATEGORY_LABEL[second.category] || second.category) + '」。服务端只保存一条命令记录。');
+      return state;
+    }
+
+    function deliverLate(state) {
+      if (!state.heldResponses.length) return noOp(state, '没有等待送达的响应。');
+      var held = state.heldResponses.pop();
+      if (held.actorId !== state.actor) {
+        mark(state, '被扣住的响应 ' + held.requestId + ' 晚到：请求属于 ' + accountName(state, held.actorId) + '，当前账号是 ' + accountName(state, state.actor) + '。它被丢弃，没有改动当前账号的界面或账本。');
+        return state;
+      }
+      var request = getVisibleRequest(state);
+      if (!request || request.requestId !== held.requestId) {
+        mark(state, '被扣住的响应 ' + held.requestId + ' 晚到，但它已经不属于当前请求；已丢弃。');
+        return state;
+      }
+      acceptOutcome(state, request, held.outcome);
+      mark(state, '被扣住的响应 ' + held.requestId + ' 已送达当前账号：' + (CATEGORY_LABEL[held.outcome.category] || held.outcome.category) + '。');
+      return state;
+    }
+
+    function switchAccount(state, to) {
+      var nextActor = to || (state.actor === 'lin' ? 'mei' : 'lin');
+      if (!state.accounts[nextActor]) return noOp(state, '没有这个虚构账号。');
+      if (nextActor === state.actor) return noOp(state, '已经在这个账号。');
+      state.actor = nextActor;
+      mark(state, '会话切换到 ' + accountName(state, nextActor) + '。上一个账号的请求与账本不再可见；晚到的响应只能丢弃。');
+      return state;
+    }
+
+    function revokeAccess(state) {
+      var account = state.accounts[state.actor];
+      if (account.access === 'revoked') return noOp(state, '这个账号的写入权限已经被撤回。');
+      account.access = 'revoked';
+      mark(state, '服务端已撤回 ' + account.name + ' 的写入权限。旧页面还开着；下一次发送才会收到无权限。');
+      return state;
+    }
+
+    function bumpVersion(state) {
+      state.order.version += 1;
+      mark(state, '另一位操作员修改了订单 ' + state.order.id + '，当前版本变为 ' + state.order.version + '。旧版本上的请求会冲突。');
+      return state;
+    }
+
+    function resolveAttempt(state, nextState) {
+      var attempt = state.attempts.find(function (item) { return item.state === 'unknown'; });
+      if (!attempt) return noOp(state, '当前没有等待银行回执的付款。');
+      attempt.state = nextState;
+      if (nextState === 'paid') {
+        state.batch.status = '已付款';
+        mark(state, '银行确认 ' + attempt.id + ' 已付款。批次 ' + state.batch.id + ' 结束；原请求的结果只可回放，不会再次扣款或发送。');
+      } else {
+        state.batch.status = '待付款';
+        mark(state, '银行确认 ' + attempt.id + ' 未付款。分录释放，旧参考号作废；现在才可以另起一个新的付款请求。');
+      }
+      return state;
+    }
+
+    function reduce(state, action) {
+      var next = clone(state);
+      next.turn += 1;
+      next.lastActionOk = false;
+
+      if (!action || typeof action.type !== 'string') return noOp(next, '没有可执行的动作。');
+
+      switch (action.type) {
+        case 'new_verify': return startRequest(next, 'verify_net');
+        case 'new_transfer': return startRequest(next, 'begin_transfer');
+        case 'new_request_id': return newRequestId(next);
+        case 'edit_params': return editParams(next);
+        case 'send_current': return sendOnce(next, 'normal');
+        case 'double_send': return sendTwice(next);
+        case 'send_lost': return sendOnce(next, 'lost');
+        case 'send_hold': return sendOnce(next, 'hold');
+        case 'deliver_late': return deliverLate(next);
+        case 'bump_version': return bumpVersion(next);
+        case 'switch_account': return switchAccount(next, action.to);
+        case 'revoke_access': return revokeAccess(next);
+        case 'resolve_paid': return resolveAttempt(next, 'paid');
+        case 'resolve_unpaid': return resolveAttempt(next, 'unpaid');
+        default: return noOp(next, '这个动作不在原型里。');
+      }
+    }
+
+    window.PrototypeModel = {
+      makeInitialState: makeInitialState,
+      reduce: reduce,
+      getVisibleRequest: getVisibleRequest,
+      isUnresolved: isUnresolved,
+      paramSummary: paramSummary,
+      money: money,
+      COMMAND_LABEL: COMMAND_LABEL,
+      CATEGORY_LABEL: CATEGORY_LABEL
+    };
+  })();
+  </script>
+
+  <script id="prototype-shell">
+  (function () {
+    'use strict';
+
+    var M = window.PrototypeModel;
+    var tabsEl = document.getElementById('scenario-tabs');
+    var scenarioPanel = document.getElementById('scenario-panel');
+    var viewPanel = document.getElementById('view-panel');
+    var serverPanel = document.getElementById('server-panel');
+    var freeActionsEl = document.getElementById('free-actions');
+    var heldSummary = document.getElementById('held-summary');
+    var heldList = document.getElementById('held-list');
+    var logList = document.getElementById('log-list');
+    var resetButton = document.getElementById('reset-button');
+
+    var state = null;
+    var activeScenario = null;
+    var stepIndex = 0;
+    var freeActions = [];
+
+    var SCENARIOS = [
+      {
+        id: 'happy',
+        tab: '正常与双击',
+        title: '正常提交，然后连点两次',
+        desc: '先新建一笔“核实净额”请求，再连点两次发送。看看服务端是不是只留下一条记录，订单版本是不是只前进一次。',
+        watch: '应该只有一条 R-001；订单版本从 3 到 4，而不是 5。第二次发送只拿回原结果。',
+        steps: [
+          { label: '新建“核实净额”请求', action: { type: 'new_verify' } },
+          { label: '连点两次“发送”', action: { type: 'double_send' } },
+          { label: '再发送一次，确认仍是原结果', action: { type: 'send_current' } }
+        ],
+        takeaway: '同一请求号只执行一次；已经生效的请求再点发送，只能回到原结果。'
+      },
+      {
+        id: 'lost',
+        tab: '响应丢失',
+        title: '服务端做了，界面没收到',
+        desc: '请求已经发出，服务端也完成了，但响应没回来。界面此刻只能显示“等待响应”。按同一个请求号再发送，会发生什么？',
+        watch: '服务端账本已经有一条 R-001，界面却还显示等待；重试之后应该拿回原结果，而不是多出第二条记录。',
+        steps: [
+          { label: '新建“核实净额”请求', action: { type: 'new_verify' } },
+          { label: '发送，但让响应丢失', action: { type: 'send_lost' } },
+          { label: '用同一个请求号重试', action: { type: 'send_current' } }
+        ],
+        takeaway: '响应丢失不等于失败。客户端可以重放同一个请求号，服务端用保存的原结果回应。'
+      },
+      {
+        id: 'edited',
+        tab: '改了参数',
+        title: '旧请求号，换了参数',
+        desc: '一笔请求已经生效。页面仍拿着同一个请求号，但有人改了本次净额。再次发送会与已保存的参数冲突；服务端不应覆盖原结果，也不应记第二笔。',
+        watch: '第二次发送得到 REQUEST_CONFLICT；订单仍是第一次的净额，账本还是只有一条 R-001。',
+        steps: [
+          { label: '新建“核实净额”请求', action: { type: 'new_verify' } },
+          { label: '发送：先让它生效', action: { type: 'send_current' } },
+          { label: '改动本次参数，但不换请求号', action: { type: 'edit_params' } },
+          { label: '再发送：应当被原记录挡住', action: { type: 'send_current' } }
+        ],
+        takeaway: '请求号不是“我想再试一次”的按钮。参数变了，就必须开始新的意图。'
+      },
+      {
+        id: 'version',
+        tab: '旧版本',
+        title: '订单先被别人改了',
+        desc: '请求在版本 3 创建后，另一位操作员把订单改成了版本 4。带版本 3 的请求不能生效；要按最新状态另起一个新请求。',
+        watch: '第一次发送得到 VERSION_CHANGED；另起新请求 R-002 后才得到新版本 4 上的已生效结果。',
+        steps: [
+          { label: '在版本 3 新建“核实净额”请求', action: { type: 'new_verify' } },
+          { label: '另一位操作员更新订单', action: { type: 'bump_version' } },
+          { label: '发送旧请求：被版本挡住', action: { type: 'send_current' } },
+          { label: '按最新版本另起新请求号', action: { type: 'new_request_id' } },
+          { label: '发送新请求：生效', action: { type: 'send_current' } }
+        ],
+        takeaway: '旧审批不会因为点击“重试”复活；版本变化要用新意图重新决定。'
+      },
+      {
+        id: 'account',
+        tab: '换账号',
+        title: '人换了，旧响应才到',
+        desc: '运营小林发出一笔请求，服务端已经完成，但响应被扣住。随后会话切到财务小梅。旧响应再晚到，也不能出现在小梅的界面，也不能改她的状态。',
+        watch: '切到小梅后，小林那条账本不再显示；被扣住的 R-001 响应晚到时，只会被丢弃。',
+        steps: [
+          { label: '小林新建“核实净额”请求', action: { type: 'new_verify' } },
+          { label: '发送，但把响应先扣住', action: { type: 'send_hold' } },
+          { label: '切换为财务小梅', action: { type: 'switch_account', to: 'mei' } },
+          { label: '让被扣住的响应晚到', action: { type: 'deliver_late' } }
+        ],
+        takeaway: '请求的归属和响应一起校验。账号变了，旧响应只能被丢弃。'
+      },
+      {
+        id: 'payment',
+        tab: '付款未知',
+        title: '付款已经发出，银行还没回',
+        desc: '付款和核实净额不同：服务端已经登记付款请求并生成唯一参考号，但银行回执还没回来。再点发送只能拿回“未知”，不能生成第二次付款。',
+        watch: 'PAY-001 在账本和付款尝试里都在等待；再发送一次没有 PAY-002。只有银行确认未付款、释放分录之后，才能另起新付款。',
+        initial: {
+          actor: 'mei',
+          order: { version: 4, verified: true, netMinor: 2800 },
+          batch: { status: '待付款' },
+          lastChange: '场景起点：订单 WF-1001 的净额已经核实，批次 B-1001 等待付款。'
+        },
+        steps: [
+          { label: '新建“发起付款”请求', action: { type: 'new_transfer' } },
+          { label: '发送：登记 PAY-001，结果未知', action: { type: 'send_current' } },
+          { label: '再发送同一请求：仍是未知', action: { type: 'send_current' } },
+          { label: '银行确认这笔没有付出去', action: { type: 'resolve_unpaid' } },
+          { label: '现在才能新建另一笔付款请求', action: { type: 'new_transfer' } },
+          { label: '发送：生成新的 PAY-002', action: { type: 'send_current' } }
+        ],
+        takeaway: '“结果未知”是一种持久状态，不是失败提示。先查款，只有确认未付才释放并重审。'
+      },
+      {
+        id: 'access',
+        tab: '权限撤回',
+        title: '旧页面还开着，权限已经没了',
+        desc: '服务端已经撤回账号权限，旧页面还没刷新。运营点了发送才会收到无权限；这时应该停止重试，并清空该账号可见的达人分销数据。',
+        watch: '发送拿到 FORBIDDEN 后，界面出现“已清空”；这个请求没有进入服务端账本。',
+        steps: [
+          { label: '新建“核实净额”请求', action: { type: 'new_verify' } },
+          { label: '服务端撤回当前账号的权限', action: { type: 'revoke_access' } },
+          { label: '旧页面照常发送：应当被拒绝', action: { type: 'send_current' } }
+        ],
+        takeaway: '权限是服务端事实。403 之后，旧页面里的请求、金额和列表都不能再被当作可用数据。'
+      }
+    ];
+
+    function esc(value) {
+      return String(value == null ? '' : value)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    function outcomeClass(category) {
+      if (category === 'applied' || category === 'replayed') return 'ok';
+      if (category === 'conflict' || category === 'unknown' || category === 'retryable' || category === 'invalid') return 'warn';
+      if (category === 'forbidden' || category === 'unauthenticated') return 'danger';
+      return 'neutral';
+    }
+
+    function outcomeLabel(outcome) {
+      if (!outcome) return '';
+      var base = M.CATEGORY_LABEL[outcome.category] || outcome.category;
+      return (outcome.replayed ? '原结果重放 · ' : '') + base;
+    }
+
+    function requestStatusInfo(request) {
+      if (!request) return null;
+      if (request.status === 'draft') {
+        return { label: '尚未发送', cls: 'neutral', detail: '请求已经准备好，还没有发出。' };
+      }
+      if (request.status === 'waiting') {
+        return { label: '等待响应', cls: 'warn', detail: '界面还没收到响应。它不等于失败；用同一个请求号可以重放。' };
+      }
+      if (request.status === 'edited') {
+        var prior = request.lastOutcome;
+        return {
+          label: '参数已改，尚未发送', cls: 'warn',
+          detail: prior ? ('上次返回：' + outcomeLabel(prior) + '。' + prior.detail) : '当前参数发生了变化，还没有发出。'
+        };
+      }
+      var outcome = request.lastOutcome;
+      if (!outcome) return { label: request.status, cls: 'neutral', detail: '' };
+      return { label: outcomeLabel(outcome), cls: outcomeClass(outcome.category), detail: outcome.detail };
+    }
+
+    function scenarioFor(id) {
+      return SCENARIOS.find(function (scenario) { return scenario.id === id; });
+    }
+
+    function startScenario(id) {
+      activeScenario = scenarioFor(id);
+      stepIndex = 0;
+      state = M.makeInitialState(activeScenario && activeScenario.initial ? activeScenario.initial : undefined);
+      renderAll();
+    }
+
+    function freeMode(action) {
+      activeScenario = null;
+      stepIndex = 0;
+      state = M.reduce(state, action);
+      renderAll();
+    }
+
+    function runStep(index) {
+      if (!activeScenario || index !== stepIndex) return;
+      var step = activeScenario.steps[stepIndex];
+      state = M.reduce(state, step.action);
+      if (state.lastActionOk) stepIndex = Math.min(stepIndex + 1, activeScenario.steps.length);
+      renderAll();
+    }
+
+    function renderTabs() {
+      tabsEl.innerHTML = SCENARIOS.map(function (scenario) {
+        var active = activeScenario && activeScenario.id === scenario.id;
+        return '<button type="button" role="tab" aria-selected="' + (active ? 'true' : 'false') + '" class="tab' + (active ? ' active' : '') + '" data-scenario="' + esc(scenario.id) + '">' + esc(scenario.tab) + '</button>';
+      }).join('');
+    }
+
+    function renderScenario() {
+      if (!activeScenario) {
+        scenarioPanel.innerHTML = '<p class="free-mode"><strong>自由探索中。</strong>下面的动作不会推进步骤。点上面的任意场景标签会重新开始那个场景；也可以用“重置演示”回到初始状态。</p>';
+        return;
+      }
+
+      var steps = activeScenario.steps.map(function (step, index) {
+        var cls = index < stepIndex ? 'done' : index === stepIndex ? 'current' : 'future';
+        var stateText = index < stepIndex ? '已执行' : index === stepIndex ? '执行这一步' : '待执行';
+        var disabled = index === stepIndex ? '' : ' disabled';
+        return '<li><button type="button" class="step-button ' + cls + '" data-step="' + index + '"' + disabled + '>' +
+          '<span class="step-num">' + String(index + 1).padStart(2, '0') + '</span>' +
+          '<span class="step-label">' + esc(step.label) + '</span>' +
+          '<span class="step-state">' + stateText + '</span></button></li>';
+      }).join('');
+
+      var complete = stepIndex === activeScenario.steps.length
+        ? '<div class="scenario-complete"><strong>场景完成。</strong> ' + esc(activeScenario.takeaway) + '</div>'
+        : '';
+
+      scenarioPanel.innerHTML =
+        '<p class="eyebrow">Scene · ' + (SCENARIOS.indexOf(activeScenario) + 1) + ' / ' + SCENARIOS.length + '</p>' +
+        '<h2>' + esc(activeScenario.title) + '</h2>' +
+        '<p class="scenario-desc">' + esc(activeScenario.desc) + '</p>' +
+        '<p class="scenario-watch"><b>看什么：</b>' + esc(activeScenario.watch) + '</p>' +
+        '<ol class="steps">' + steps + '</ol>' +
+        complete;
+    }
+
+    function renderView() {
+      var account = state.accounts[state.actor];
+      var request = M.getVisibleRequest(state);
+      var cleared = state.clearedActors.indexOf(state.actor) !== -1;
+      var accessText = account.access === 'granted' ? '允许' : '已撤销';
+      var accessClass = account.access === 'granted' ? 'ok' : (cleared ? 'danger' : 'warn');
+      var html = '';
+
+      html += '<div class="card-head"><div><p class="eyebrow">画面一 · 操作者眼前</p><h2>' + esc(account.name) + '</h2><p class="card-sub">' + esc(account.role) + ' · 这是当前会话看到的达人分销状态</p></div>' +
+        '<span class="pill ' + accessClass + '">写入权限 · ' + accessText + '</span></div>';
+
+      html += '<div class="actor-line"><span class="pill pill-muted">当前账号 · ' + esc(account.name) + '</span>' +
+        (state.clearedActors.indexOf(state.actor) !== -1 ? '<span class="pill danger">分销数据已清空</span>' : '') + '</div>';
+
+      if (cleared) {
+        html += '<div class="cleared-note"><strong>当前账号的达人分销数据已清空。</strong>' +
+          '服务端返回了无权限。界面停止重试，也不再显示这个账号之前的请求、金额或账本。切到另一个账号后，那个账号仍按自己的权限显示。</div>';
+      } else {
+        html += '<div class="request-box' + (request ? '' : ' empty') + '">';
+        if (!request) {
+          html += '没有可见的请求。上方引导或下方自由操作会创建请求。';
+        } else {
+          var info = requestStatusInfo(request);
+          html += '<div class="request-head"><div class="request-title"><span>' + esc(M.COMMAND_LABEL[request.command]) + '</span><span class="request-id">' + esc(request.requestId) + '</span></div>' +
+            '<span class="pill ' + info.cls + '">' + esc(info.label) + '</span></div>' +
+            '<p class="param-line">' + esc(M.paramSummary(request.command, request.params)) + '</p>' +
+            '<p class="send-count">发送次数 ' + (request.sentAttempts || 0) + ' · 请求归属 ' + esc(request.actorId === 'lin' ? '运营小林' : '财务小梅') + '</p>' +
+            '<div class="outcome ' + info.cls + '"><div class="outcome-top"><span class="outcome-label">' + esc(info.label) + '</span>' +
+            (request.lastOutcome && request.lastOutcome.code ? '<span class="outcome-code">' + esc(request.lastOutcome.code) + '</span>' : '') + '</div>' +
+            '<p>' + esc(info.detail) + '</p>' +
+            (request.status === 'edited' && request.lastOutcome && request.lastOutcome.detail ? '<p>上次结果保留在那里，但当前参数已经和它不同。</p>' : '') + '</div>';
+        }
+        html += '</div>';
+
+        html += '<div class="mini-grid">' +
+          '<div class="mini-card"><div class="mini-title"><span>订单 ' + esc(state.order.id) + '</span><span>版本 ' + state.order.version + '</span></div>' +
+          '<p><strong>' + (state.order.verified ? '净额已核实' : '尚未核实净额') + '</strong></p>' +
+          '<p>净额 ' + esc(M.money(state.order.netMinor)) + ' · 当前由服务端账本决定</p></div>' +
+          '<div class="mini-card"><div class="mini-title"><span>结算批次 ' + esc(state.batch.id) + '</span><span>' + esc(state.batch.status) + '</span></div>' +
+          '<p><strong>应付 ' + esc(M.money(state.batch.amountMinor)) + '</strong></p>' +
+          '<p>付款尝试 ' + state.attempts.length + ' 笔</p></div>' +
+          '</div>';
+      }
+
+      html += '<div class="last-change"><p class="label">最近变化</p><p>' + esc(state.lastChange) + '</p></div>';
+      viewPanel.innerHTML = html;
+    }
+
+    function attemptLabel(status) {
+      if (status === 'unknown') return '等待银行回执';
+      if (status === 'paid') return '已确认付款';
+      if (status === 'unpaid') return '确认未付款';
+      return status;
+    }
+
+    function attemptPillClass(status) {
+      if (status === 'paid') return 'ok';
+      if (status === 'unpaid') return 'warn';
+      return 'warn';
+    }
+
+    function renderServer() {
+      var cleared = state.clearedActors.indexOf(state.actor) !== -1;
+      var ledger = cleared ? [] : state.ledger.filter(function (entry) { return entry.actorId === state.actor; });
+      var attempts = cleared ? [] : state.attempts.filter(function (attempt) { return attempt.actorId === state.actor; });
+      var html = '<div class="card-head"><div><p class="eyebrow">画面二 · 服务端幂等账本</p><h2>服务端记住了什么</h2>' +
+        '<p class="card-sub">只显示当前账号范围的记录。同一个请求号重放不会新增这一行。</p></div>' +
+        '<span class="pill pill-muted">' + ledger.length + ' 条记录</span></div>';
+
+      if (cleared) {
+        html += '<p class="empty">本账号的数据已清空，服务端记录不再对这个界面显示。</p>';
+      } else if (!ledger.length) {
+        html += '<p class="empty">还没有当前账号的记录。发送后这里会出现一条；同一个请求号重放不会新增记录。</p>';
+      } else {
+        html += '<div class="ledger-list">' + ledger.slice().reverse().map(function (entry) {
+          var result = entry.result;
+          return '<div class="ledger-entry"><div class="ledger-top">' +
+            '<span class="ledger-req">' + esc(entry.requestId) + '</span>' +
+            '<span class="ledger-command">' + esc(M.COMMAND_LABEL[entry.command]) + '</span>' +
+            '<span class="pill ' + outcomeClass(result.category) + '">' + esc(M.CATEGORY_LABEL[result.category] || result.category) + '</span></div>' +
+            '<p class="ledger-params">' + esc(entry.paramSummary) + '</p>' +
+            '<p class="ledger-detail">' + esc(result.code) + ' · ' + esc(result.detail) + '</p></div>';
+        }).join('') + '</div>';
+      }
+
+      if (attempts.length) {
+        html += '<div class="server-sub"><p class="label">付款尝试</p><div class="attempts">' + attempts.map(function (attempt) {
+          return '<div class="attempt"><span class="attempt-id">' + esc(attempt.id) + '</span>' +
+            '<span class="attempt-meta">' + esc(attempt.requestId) + ' · ' + esc(M.money(attempt.amountMinor)) + '</span>' +
+            '<span class="pill ' + attemptPillClass(attempt.state) + '">' + esc(attemptLabel(attempt.state)) + '</span></div>';
+        }).join('') + '</div></div>';
+      }
+
+      serverPanel.innerHTML = html;
+    }
+
+    function renderDebug() {
+      var held = state.heldResponses;
+      heldSummary.textContent = held.length
+        ? '被扣住的响应：' + held.length + ' 条。操作者看不到；切账号之后它们才晚到。'
+        : '没有被扣住的响应。切换账号前，先用“发送，但把响应扣住”制造一条。';
+      heldList.innerHTML = held.slice().reverse().map(function (item) {
+        return '<li>' + esc(item.requestId) + ' · 属于 ' + esc(state.accounts[item.actorId] ? state.accounts[item.actorId].name : item.actorId) +
+          ' · ' + esc(M.CATEGORY_LABEL[item.outcome.category] || item.outcome.category) + '</li>';
+      }).join('');
+      logList.innerHTML = state.logs.slice(0, 10).map(function (entry) {
+        return '<li><span class="log-meta">#' + entry.turn + ' · ' + esc(entry.actor === 'lin' ? '小林' : '小梅') + '</span>' + esc(entry.text) + '</li>';
+      }).join('') || '<li>还没有事件。开始一个场景或按一个自由动作。</li>';
+    }
+
+    function renderFreeActions() {
+      var groups = [
+        {
+          title: '新建与修改',
+          items: [
+            { label: '新建净额核实请求', action: { type: 'new_verify' } },
+            { label: '新建付款请求', action: { type: 'new_transfer' } },
+            { label: '用当前参数另起新请求号', action: { type: 'new_request_id' } },
+            { label: '改动本次参数（不换请求号）', action: { type: 'edit_params' } }
+          ]
+        },
+        {
+          title: '发送与响应',
+          items: [
+            { label: '发送当前请求（同号）', action: { type: 'send_current' } },
+            { label: '连点两次发送', action: { type: 'double_send' } },
+            { label: '发送，但响应丢失', action: { type: 'send_lost' } },
+            { label: '发送，但把响应扣住', action: { type: 'send_hold' } },
+            { label: '让被扣住的响应晚到', action: { type: 'deliver_late' } }
+          ]
+        },
+        {
+          title: '外部变化',
+          items: [
+            { label: '另一位操作员更新订单（版本 +1）', action: { type: 'bump_version' } },
+            { label: state.actor === 'lin' ? '切换为财务小梅' : '切换为运营小林', action: { type: 'switch_account', to: state.actor === 'lin' ? 'mei' : 'lin' } },
+            { label: '服务端撤回当前账号权限', action: { type: 'revoke_access' } }
+          ]
+        },
+        {
+          title: '付款结果',
+          items: [
+            { label: '银行确认已付款', action: { type: 'resolve_paid' } },
+            { label: '银行确认未付款', action: { type: 'resolve_unpaid' } }
+          ]
+        }
+      ];
+
+      freeActions = [];
+      freeActionsEl.innerHTML = groups.map(function (group) {
+        var buttons = group.items.map(function (item) {
+          var index = freeActions.length;
+          freeActions.push(item.action);
+          return '<button type="button" class="free-btn" data-free-index="' + index + '">' + esc(item.label) + '</button>';
+        }).join('');
+        return '<div class="free-group"><h4>' + esc(group.title) + '</h4><div class="actions">' + buttons + '</div></div>';
+      }).join('');
+    }
+
+    function renderAll() {
+      renderTabs();
+      renderScenario();
+      renderView();
+      renderServer();
+      renderDebug();
+      renderFreeActions();
+    }
+
+    tabsEl.addEventListener('click', function (event) {
+      var button = event.target.closest('[data-scenario]');
+      if (button) startScenario(button.getAttribute('data-scenario'));
+    });
+
+    scenarioPanel.addEventListener('click', function (event) {
+      var button = event.target.closest('[data-step]');
+      if (button && !button.disabled) runStep(Number(button.getAttribute('data-step')));
+    });
+
+    freeActionsEl.addEventListener('click', function (event) {
+      var button = event.target.closest('[data-free-index]');
+      if (!button) return;
+      var action = freeActions[Number(button.getAttribute('data-free-index'))];
+      if (action) freeMode(action);
+    });
+
+    resetButton.addEventListener('click', function () {
+      if (activeScenario) startScenario(activeScenario.id);
+      else {
+        state = M.makeInitialState();
+        stepIndex = 0;
+        renderAll();
+      }
+    });
+
+    startScenario('happy');
+  })();
+  </script>
+</body>
+</html>
