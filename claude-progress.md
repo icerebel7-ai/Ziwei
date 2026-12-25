@@ -1,5 +1,10 @@
 # 项目进度
 
+## 独立演练生产基线候选（2026-12-25）
+
+- 独立开发分支 `rehearsal-only` 从已记录的 `529bb2e` 生产灰度基线构建。候选使用独立私有请求回执。一次性旧基线 SQL 验证未安装共享 command-receipt，演练与原灰度场景均通过；本地 Edge HTTP 回归通过。
+- 发布、回退与验证边界见 docs/affiliate-rehearsal-rollout.md。尚未确认实时 Vercel 源码 SHA，未改生产、未部署、未推送。
+
 ## 正式站三账号受限灰度已发布并验收（2026-11-03）
 
 - 用户明确授权三个现有管理员同时开通达人，保留原role；正式站仅这三个Auth UUID可使用分销Edge，数据库目标/自动路径隔离及私有桶已安装。19迁移经原子ROLLBACK及场景全链断言后COMMIT；仅部署affiliate、affiliate-receipts、affiliate-pilot-events，未部署真实Checkout/Webhook，未更改原live_mode。

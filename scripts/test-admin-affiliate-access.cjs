@@ -16,6 +16,7 @@ const ui = new Proxy({}, {
 const context = {
   exports: {},
   URLSearchParams,
+  process: { env: {} },
   require(name) {
     if (name === 'react') return { ...React, useState: initial => [initial, () => {}], useEffect: () => {} }
     if (name === 'react/jsx-runtime') return require('../nextjs/node_modules/react/jsx-runtime')
@@ -25,6 +26,7 @@ const context = {
     if (name === '@/hooks/useAffiliateAccess') return { useAffiliateAccess: () => ({ enabled: pilotEnabled, checking: false }) }
     if (name === '@/api/affiliate') return { affiliateEnabled: true }
     if (name === 'lucide-react' || name.startsWith('@/components/ui/')) return ui
+    if (name === './AffiliateRehearsal') return { default: () => null }
     if (name === './AffiliatesTab') return { default: () => React.createElement('div', null, sensitiveMarker) }
     if (name.startsWith('./')) return { default: () => React.createElement('div', null, 'OTHER_ADMIN_SECTION') }
     throw new Error(`Unexpected import in admin access test: ${name}`)
