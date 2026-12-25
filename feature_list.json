@@ -67,6 +67,7 @@
         "沿现有标准启动路径验收，原支付/积分/邀请/分享链路回归通过。"
       ],
       "evidence": [
+        "2026-12-25：隔离本地分销 SQL 18/18，原 pilot 断言和签名正向 loopback HTTP 通过。共享 Staging 既有数据门槛仍在。见 docs/affiliate-pilot-isolated-validation-2026-12-25.md。",
         "2026-12-25：票据 07 收尾并移除旧平铺写入，完整可运行回归和 pilot 未覆盖项见 docs/affiliate-write-path-ticket-07-validation-2026-12-25.md。",
         "2026-12-25：票据 06 迁移私有回执、批次明细与 CSV，隔离 Staging 验收见 docs/affiliate-write-path-ticket-06-validation-2026-12-25.md。",
         "2026-12-25：票据 05 迁移模拟批次创建和状态写入，隔离 Staging 验收见 docs/affiliate-write-path-ticket-05-validation-2026-12-25.md。",

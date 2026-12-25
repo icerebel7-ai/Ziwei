@@ -1,5 +1,10 @@
 # 项目进度
 
+## 分销灰度隔离验收补证（2026-12-25）
+
+- 在一次性本地数据库原样复跑 pilot SQL，分销 SQL 18 项全部通过。原 Edge handler 的签名正向 loopback HTTP、重放及失败分支均通过。共享 Staging 仍保留原 42501 数据门槛。证据见 docs/affiliate-pilot-isolated-validation-2026-12-25.md。
+- affiliate-001 保持 in_progress。真实支付、付款核对和业务确认仍待整体验收。
+
 ## 达人分销写入路径票据 07 已验收（2026-12-25）
 
 - 付款事实同步与演练写入已迁入统一接缝，旧平铺写入关闭。隔离 Staging 的增量迁移、Edge 部署及可运行回归见 docs/affiliate-write-path-ticket-07-validation-2026-12-25.md。

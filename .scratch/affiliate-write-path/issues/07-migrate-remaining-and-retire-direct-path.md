@@ -15,3 +15,5 @@
 - [x] 没有开启真实付款、修改生产配置或实现 V3 新业务工作流。
 
 验收及 pilot 缺口见 [验证记录](../../../docs/affiliate-write-path-ticket-07-validation-2026-12-25.md)。
+
+2026-12-25：原 pilot SQL 与签名正向 loopback HTTP 的隔离补证见 [验证记录](../../../docs/affiliate-pilot-isolated-validation-2026-12-25.md)。
