@@ -24,8 +24,16 @@ export interface AffiliateTransportResponse<T> {
   error: AffiliateOperationError | null
 }
 
+type AffiliateAction = 'verify_net' | 'save_settings' | 'admin_upsert' | 'save_rules'
+const SUCCESS_CODE: Record<AffiliateAction, string> = {
+  verify_net: 'NET_VERIFIED',
+  save_settings: 'FEE_DRAFT_SAVED',
+  admin_upsert: 'PARTNER_SAVED',
+  save_rules: 'RULE_SAVED',
+}
+
 export interface AffiliateCommandEnvelope {
-  action: 'verify_net'
+  action: AffiliateAction
   requestId: string
   payload: Record<string, unknown>
 }
@@ -87,8 +95,25 @@ export interface AffiliateOperationsDeps {
   digestIntent?: (intent: string) => Promise<string>
 }
 
+interface RuleDraft {
+  partnerId: string
+  firstPercent: string
+  repeatPercent: string
+  mode: string
+  months: string
+}
+
+interface PartnerDraft {
+  userId: string
+  code: string
+  status: string
+}
+
 export interface AffiliateOperations {
+  savePartner(input: PartnerDraft, options?: VerifyNetOptions): Promise<AffiliateCommandResult<AffiliateOverview>>
+  saveRule(input: RuleDraft, options?: VerifyNetOptions): Promise<AffiliateCommandResult<AffiliateOverview>>
   restoreAccess(): void
+  saveFeeDraft(input: Record<string, string>, options?: VerifyNetOptions): Promise<AffiliateCommandResult<AffiliateOverview>>
   verifyNet(input: VerifyNetInput, options?: VerifyNetOptions): Promise<AffiliateCommandResult<AffiliateOverview>>
 }
 
@@ -159,6 +184,7 @@ function normalizeVerifyNet(input: VerifyNetInput): {
 function resultFromEnvelope(
   requestId: string,
   envelope: AffiliateCommandEnvelopeResponse<unknown>,
+  action: AffiliateAction,
 ): AffiliateCommandResult<AffiliateOverview> {
   if (!envelope || envelope.requestId !== requestId || typeof envelope.code !== 'string') {
     return {
@@ -174,7 +200,7 @@ function resultFromEnvelope(
   if (envelope.category === 'conflict') {
     return { category: 'conflict', code: envelope.code, message: '', requestId }
   }
-  if (envelope.code !== 'NET_VERIFIED' || (envelope.category !== 'applied' && envelope.category !== 'replayed')) {
+  if (envelope.code !== SUCCESS_CODE[action] || (envelope.category !== 'applied' && envelope.category !== 'replayed')) {
     return { category: 'unknown', code: 'INVALID_RESPONSE', message: '', requestId }
   }
   return {
@@ -259,6 +285,9 @@ export function affiliateOperationMessageKey(result: AffiliateCommandResult): Tr
     if (result.code === 'INVALID_RESPONSE') return 'affiliateOperations.invalidResponse'
     return 'affiliateOperations.responseUnconfirmed'
   }
+  if (result.code === 'PARTNER_SAVED') return 'affiliateOperations.partnerSaved'
+  if (result.code === 'RULE_SAVED') return 'affiliateOperations.ruleSaved'
+  if (result.code === 'FEE_DRAFT_SAVED') return 'affiliateOperations.feeDraftSaved'
   if (result.code === 'NET_VERIFIED') {
     return result.category === 'replayed'
       ? 'affiliateOperations.replayedNet'
@@ -297,14 +326,6 @@ export function createAffiliateOperations(deps: AffiliateOperationsDeps): Affili
     input: VerifyNetInput,
     options: VerifyNetOptions = {},
   ): Promise<AffiliateCommandResult<AffiliateOverview>> {
-    const identity = deps.identity?.()
-    const scopeChanged = () => deps.identity?.() !== identity || blocked.has(identity)
-    const discard = (requestId: string): AffiliateCommandResult<AffiliateOverview> => ({
-      category: 'unknown', code: 'SCOPE_CHANGED', message: '', requestId, discarded: true,
-    })
-    if (identity === null) return discard('')
-    const accessFailure = blocked.get(identity)
-    if (accessFailure) return accessFailure
     const normalized = normalizeVerifyNet(input)
     const payload = normalized.payload
     if (!payload) {
@@ -317,14 +338,79 @@ export function createAffiliateOperations(deps: AffiliateOperationsDeps): Affili
       }
     }
 
-    const intentKey = JSON.stringify([identity, payload])
-    const targetKey = JSON.stringify([deps.storageIdentity?.() ?? identity, payload.payment_id])
+    return submit('verify_net', payload, options)
+  }
+
+  const invalidDraft = (): AffiliateCommandResult<AffiliateOverview> => ({
+    category: 'invalid', code: 'INVALID_INPUT', message: '', requestId: '',
+  })
+
+  function percentToBps(input: string): number | null {
+    const match = /^(\d{1,3})(?:\.(\d{1,2}))?$/.exec(input.trim())
+    if (!match) return null
+    const bps = Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0'))
+    return bps <= 10000 ? bps : null
+  }
+
+  async function savePartner(input: PartnerDraft, options: VerifyNetOptions = {}) {
+    const userId = input.userId.trim().toLowerCase()
+    const code = input.code.trim().toUpperCase()
+    if (!UUID.test(userId) || !/^[A-Z0-9_-]{4,64}$/.test(code)
+      || !['pending', 'active', 'suspended', 'terminated'].includes(input.status)) return invalidDraft()
+    return submit('admin_upsert', { user_id: userId, code, status: input.status }, options)
+  }
+
+  async function saveRule(input: RuleDraft, options: VerifyNetOptions = {}) {
+    const partnerId = input.partnerId.trim().toLowerCase()
+    const firstBps = percentToBps(input.firstPercent)
+    const repeatBps = percentToBps(input.repeatPercent)
+    const months = input.mode === 'limited' ? amount(input.months) : null
+    if ((partnerId && !UUID.test(partnerId)) || firstBps === null || repeatBps === null
+      || !['first_only', 'limited', 'lifetime'].includes(input.mode)
+      || (input.mode === 'limited' && (months === null || months < 1 || months > 120))) return invalidDraft()
+    return submit('save_rules', {
+      partner_id: partnerId || null, first_bps: firstBps, repeat_bps: repeatBps,
+      mode: input.mode, months,
+    }, options)
+  }
+
+  async function saveFeeDraft(input: Record<string, string>, options: VerifyNetOptions = {}) {
+    const feePolicy = {
+      withdrawal: input.withdrawal,
+      bank: input.bank,
+      partner_transfer: input.partner_transfer,
+    }
+    if (Object.values(feePolicy).some(value => !['company', 'partner', 'unconfirmed'].includes(value))) {
+      return invalidDraft()
+    }
+    return submit('save_settings', { feePolicy }, options)
+  }
+
+  async function submit(
+    action: AffiliateAction,
+    payload: Record<string, unknown>,
+    options: VerifyNetOptions,
+  ): Promise<AffiliateCommandResult<AffiliateOverview>> {
+    const identity = deps.identity?.()
+    const scopeChanged = () => deps.identity?.() !== identity || blocked.has(identity)
+    const discard = (requestId: string): AffiliateCommandResult<AffiliateOverview> => ({
+      category: 'unknown', code: 'SCOPE_CHANGED', message: '', requestId, discarded: true,
+    })
+    if (identity === null) return discard('')
+    const accessFailure = blocked.get(identity)
+    if (accessFailure) return accessFailure
+    const intentKey = JSON.stringify([identity, action, payload])
+    const targetKey = JSON.stringify(action === 'verify_net'
+      ? [deps.storageIdentity?.() ?? identity, payload.payment_id]
+      : [deps.storageIdentity?.() ?? identity, action, payload.payment_id])
     let pendingKey: string | undefined
     let storageKey: string | undefined
     if (deps.storage && deps.digestIntent) {
       try {
         pendingKey = 'affiliate.awaiting-receipt.' + await deps.digestIntent(targetKey)
-        storageKey = 'affiliate.verify-net.' + await deps.digestIntent(JSON.stringify([deps.storageIdentity?.() ?? identity, payload]))
+        storageKey = 'affiliate.verify-net.' + await deps.digestIntent(JSON.stringify(action === 'verify_net'
+          ? [deps.storageIdentity?.() ?? identity, payload]
+          : [deps.storageIdentity?.() ?? identity, action, payload]))
       } catch {
         // Keep the in-memory request ID if storage or hashing is unavailable.
       }
@@ -368,7 +454,7 @@ export function createAffiliateOperations(deps: AffiliateOperationsDeps): Affili
       let response: AffiliateTransportResponse<AffiliateCommandEnvelopeResponse<unknown>>
       try {
         response = await deps.transport({
-          action: 'verify_net',
+          action,
           requestId,
           payload,
         })
@@ -387,7 +473,7 @@ export function createAffiliateOperations(deps: AffiliateOperationsDeps): Affili
       const result = response.error
         ? resultFromError(requestId, response.error)
         : response.data
-          ? resultFromEnvelope(requestId, response.data)
+          ? resultFromEnvelope(requestId, response.data, action)
           : { category: 'unknown' as const, code: 'INVALID_RESPONSE', message: '', requestId }
       if (result.code === 'AWAITING_RECEIPT') {
         awaiting.set(targetKey, requestId)
@@ -433,5 +519,5 @@ export function createAffiliateOperations(deps: AffiliateOperationsDeps): Affili
     }
   }
 
-  return { verifyNet, restoreAccess: () => { blocked.delete(deps.identity?.()) } }
+  return { verifyNet, saveFeeDraft, savePartner, saveRule, restoreAccess: () => { blocked.delete(deps.identity?.()) } }
 }

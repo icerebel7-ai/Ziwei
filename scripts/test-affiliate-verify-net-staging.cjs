@@ -212,6 +212,33 @@ async function main() {
   assert.equal(response.body.error.code, 'FORBIDDEN')
   pass('a revoked operator cannot read a stored result through replay')
 
+  const settingsRequest = crypto.randomUUID()
+  const rule = { action: 'save_rules', requestId: settingsRequest, payload: {
+    partner_id: partnerId, first_bps: 3200, repeat_bps: 1500, mode: 'lifetime', months: null,
+  } }
+  const ruleResponses = await Promise.all([call(admin2.token, rule), call(admin2.token, rule)])
+  assert.deepEqual(ruleResponses.map(item => item.body.category).sort(), ['applied', 'replayed'])
+  assert.equal((await call(admin2.token, { ...rule, payload: { ...rule.payload, repeat_bps: 1600 } })).status, 409)
+  const insertedRules = await ok(db.from('affiliate_rules').select('id').eq('partner_id', partnerId).eq('first_bps', 3200))
+  assert.equal(insertedRules.length, 1)
+  assert.equal((await call(ordinary.token, rule)).status, 403)
+  pass('settings envelope applies one rule version under concurrency and rejects conflicting or unauthorized requests')
+
+  const partnerCommand = { action: 'admin_upsert', requestId: crypto.randomUUID(),
+    payload: { user_id: owner.id, code: `CMH_${tag.toUpperCase()}`, status: 'suspended' } }
+  assert.equal((await call(admin2.token, partnerCommand)).body.code, 'PARTNER_SAVED')
+  assert.equal((await call(admin2.token, partnerCommand)).body.category, 'replayed')
+  const partnerAfter = await ok(db.from('affiliate_partners').select('status').eq('id', partnerId).single())
+  assert.equal(partnerAfter.status, 'suspended')
+  pass('partner envelope updates the existing fixture and replays without another update')
+
+  const invalidFee = { action: 'save_settings', requestId: crypto.randomUUID(),
+    payload: { feePolicy: { withdrawal: 'company', bank: 'invalid', partner_transfer: 'unconfirmed' } } }
+  const invalidFeeResponse = await call(admin2.token, invalidFee)
+  assert.equal(invalidFeeResponse.status, 400)
+  assert.equal(invalidFeeResponse.body.error.code, 'INVALID_COMMAND')
+  pass('fee envelope rejects unsupported choices without changing shared settings')
+
   console.log(`Passed ${checks} verify-net Staging HTTP checks.`)
 }
 

@@ -1,6 +1,6 @@
 import { invokeFunction } from './client'
 import type { ApiResponse } from './types'
-import type { AffiliateMe, AffiliateOverview, AffiliatePartner, AffiliateBatchDetail, AffiliateSearchUser, BatchStatus, CommissionMode, PartnerStatus } from '@/types/affiliate'
+import type { AffiliateMe, AffiliateOverview, AffiliatePartner, AffiliateBatchDetail, AffiliateSearchUser, BatchStatus } from '@/types/affiliate'
 
 export const affiliateEnabled = process.env.NEXT_PUBLIC_AFFILIATE_ENABLED === 'true'
 
@@ -14,12 +14,6 @@ export const getAffiliateMe = () => call<AffiliateMe>({ action: 'me' })
 export const getAdminOverview = () => call<AffiliateOverview>({ action: 'admin_overview' })
 export const getPartnerOverview = () => call<AffiliateOverview>({ action: 'partner_overview' })
 export const listPartners = () => call<{ partners: AffiliatePartner[] }>({ action: 'admin_list' })
-export const savePartner = (data: { user_id: string; code: string; status: PartnerStatus }) =>
-  call<{ partner: AffiliatePartner }>({ action: 'admin_upsert', ...data })
-export const saveRules = (data: { partner_id: string | null; first_bps: number; repeat_bps: number; mode: CommissionMode; months: number | null }) =>
-  call<unknown>({ action: 'save_rules', ...data })
-export const saveSettings = (feePolicy: Record<string, unknown>) =>
-  call<unknown>({ action: 'save_settings', feePolicy })
 export const createBatch = (data: { partner_id: string; currency: string; min_amount: number }) =>
   call<unknown>({ action: 'create_batch', ...data, simulation: true })
 export const updateBatchStatus = (data: { batch_id: string; status: BatchStatus; receipt_reference: string }) =>

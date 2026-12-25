@@ -14,6 +14,7 @@ const financeActions = new Set([
   'create_batch', 'batch_status', 'save_settings',
   'review_event', 'sync_payments', 'release_hold',
 ])
+const settingsCommands = new Set(['admin_upsert', 'save_rules', 'save_settings'])
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 serve(async (req) => {
@@ -29,7 +30,7 @@ serve(async (req) => {
     const { action, ...rest } = body
     // The flat legacy request shape stays readable through the migration window;
     // the admin view uses the requestId envelope, and ticket 07 retires direct paths.
-    const commandRequest = action === 'verify_net'
+    const commandRequest = (action === 'verify_net' || (typeof action === 'string' && settingsCommands.has(action)))
       && (Object.prototype.hasOwnProperty.call(body, 'requestId') || Object.prototype.hasOwnProperty.call(body, 'payload'))
     let payload: Record<string, unknown> = rest
     let commandRequestId = ''
@@ -99,12 +100,11 @@ serve(async (req) => {
       if (scenario.error) return jsonError('Simulation could not be created', scenario.error.code === '42501' ? 403 : 400)
       return jsonOk(scenario.data)
     }
-    if (action === 'verify_net' && commandRequest) {
-      const command = await supabase.rpc('affiliate_verify_net_command', {
-        p_actor_id: actorId,
-        p_request_id: commandRequestId,
-        p_payload: payload,
-      })
+    if (commandRequest) {
+      const args = { p_actor_id: actorId, p_request_id: commandRequestId, p_payload: payload }
+      const command = action === 'verify_net'
+        ? await supabase.rpc('affiliate_verify_net_command', args)
+        : await supabase.rpc('affiliate_admin_settings_command', { ...args, p_action: action })
       if (command.error) {
         console.error('affiliate command failed', { action, code: command.error.code })
         if (command.error.code === '42501') return jsonError('Access denied', 403, 'FORBIDDEN', commandRequestId)

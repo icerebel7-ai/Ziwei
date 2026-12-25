@@ -375,6 +375,9 @@ export interface Translations {
     submit: string
     netVerified: string
     replayedNet: string
+    partnerSaved: string
+    ruleSaved: string
+    feeDraftSaved: string
     newIntent: string
     awaitingReceipt: string
     versionChanged: string

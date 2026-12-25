@@ -1,5 +1,10 @@
 # 项目进度
 
+## 达人分销写入路径票据 03 已验收（2026-12-25）
+
+- 达人资格、佣金规则和费用草案已迁入统一接缝。隔离 Staging 应用增量迁移及部署 affiliate Edge，见 docs/affiliate-write-path-ticket-03-validation-2026-12-25.md。
+- affiliate-001 保持 in_progress。下一张为 04，05 和 06 也已满足前置条件，07 等待 04–06。
+
 ## 达人分销写入路径票据 02 已验收（2026-12-25）
 
 - 净额复核版本、请求身份与权限、明确重试、显式新意图及模拟待回执合同已验证。仅在隔离 Staging 应用两项增量迁移并部署 affiliate Edge。见 docs/affiliate-write-path-ticket-02-validation-2026-12-25.md。

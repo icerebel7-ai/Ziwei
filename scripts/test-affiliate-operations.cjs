@@ -392,6 +392,70 @@ async function test(name, run) {
     assert.equal(refreshes, 1)
   })
 
+  await test('submits fee choices through the same request identity and refresh boundary', async () => {
+    const { createAffiliateOperations } = load()
+    const requests = []
+    let refreshes = 0
+    const operations = createAffiliateOperations({
+      createRequestId: requestIds('fee-draft'),
+      transport: async request => {
+        requests.push(request)
+        return commandResponse(request.requestId, 'applied', 'FEE_DRAFT_SAVED')
+      },
+    })
+    const input = { withdrawal: 'company', bank: 'partner', partner_transfer: 'unconfirmed' }
+    const options = { refresh: async () => { refreshes++ } }
+    assert.equal((await operations.saveFeeDraft(input, options)).category, 'applied')
+    await operations.saveFeeDraft(input, options)
+    assert.equal(requests[0].action, 'save_settings')
+    assert.equal(requests[0].requestId, requests[1].requestId)
+    assert.equal(requests[0].payload.feePolicy.bank, 'partner')
+    assert.equal(refreshes, 2)
+  })
+
+  await test('does not refresh on a denied settings write and blocks subsequent settings commands', async () => {
+    const { createAffiliateOperations } = load()
+    let calls = 0
+    const operations = createAffiliateOperations({
+      createRequestId: requestIds('fee-denied'),
+      transport: async () => {
+        calls++
+        return { data: null, error: { status: 403, code: 'FORBIDDEN' } }
+      },
+    })
+    const settings = { withdrawal: 'company', bank: 'partner', partner_transfer: 'unconfirmed' }
+    const refresh = async () => { assert.fail('denied settings triggered refresh') }
+    assert.equal((await operations.saveFeeDraft(settings, { refresh })).category, 'forbidden')
+    assert.equal((await operations.savePartner({ userId: paymentId, code: 'TEST', status: 'active' }, { refresh })).category, 'forbidden')
+    assert.equal(calls, 1)
+  })
+
+  await test('normalizes partner and rule drafts and reports conflicts without refreshing', async () => {
+    const { createAffiliateOperations } = load()
+    const requests = []
+    let refreshes = 0
+    const operations = createAffiliateOperations({
+      createRequestId: requestIds('partner', 'rule'),
+      transport: async request => {
+        requests.push(request)
+        return request.action === 'admin_upsert'
+          ? commandResponse(request.requestId, 'applied', 'PARTNER_SAVED')
+          : commandResponse(request.requestId, 'conflict', 'REQUEST_CONFLICT')
+      },
+    })
+    const options = { refresh: async () => { refreshes++ } }
+    assert.equal((await operations.savePartner({ userId: paymentId, code: ' abcd ', status: 'active' }, options)).category, 'applied')
+    const draft = { partnerId: '', firstPercent: '12.34', repeatPercent: '0.01', mode: 'limited', months: '2' }
+    assert.equal((await operations.saveRule(draft, options)).category, 'conflict')
+    assert.equal(requests[0].payload.code, 'ABCD')
+    assert.equal(requests[1].payload.first_bps, 1234)
+    assert.equal(requests[1].payload.repeat_bps, 1)
+    assert.equal(requests[1].payload.months, 2)
+    assert.equal((await operations.saveRule({ ...draft, firstPercent: '1.001' }, options)).category, 'invalid')
+    assert.equal(requests.length, 2)
+    assert.equal(refreshes, 1)
+  })
+
   console.log(`Passed ${count} affiliate operations checks`)
 })().catch(error => {
   console.error(error.message)
