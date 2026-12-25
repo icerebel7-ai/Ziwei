@@ -117,7 +117,7 @@ export default function AffiliatesTab() {
   return <div className="space-y-5">
     <header className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-semibold text-white">{zh ? '达人分销' : 'Affiliate partners'}</h2><p className="mt-1 text-sm text-gray-400">{zh ? '管理合作资格、规则与可核对的佣金记录。' : 'Manage partner access, commission rules and traceable earnings.'}</p></div><Button variant="secondary" disabled={loading || busy} onClick={() => void load()}><RefreshCw aria-hidden="true" className="mr-2 h-4 w-4" />{zh ? '刷新' : 'Refresh'}</Button></header>
     <SimulationNotice />
-    {data && process.env.NEXT_PUBLIC_AFFILIATE_PILOT_ONLY === 'true' && <AffiliatePilotScenario partners={partners} onChange={load} />}
+    {data && process.env.NEXT_PUBLIC_AFFILIATE_PILOT_ONLY === 'true' && <AffiliatePilotScenario partners={partners} onChange={() => load(true)} onScopeLost={clearAffiliateScope} />}
     {error && <div role="alert" className="rounded-lg border border-rose-400/30 bg-rose-400/10 p-4 text-sm text-rose-100">{error}{!data && <Button className="ml-3" variant="secondary" disabled={loading} onClick={() => void load()}>{zh ? '重试' : 'Retry'}</Button>}</div>}
     {notice && <p role="status" className="text-sm text-emerald-300">{notice}</p>}
     {loading && <p role="status" className="text-sm text-gray-400">{zh ? '正在加载分销数据…' : 'Loading affiliate data…'}</p>}

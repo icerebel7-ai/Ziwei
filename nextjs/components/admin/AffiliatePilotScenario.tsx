@@ -8,7 +8,7 @@ import { affiliateOperations } from '@/api/affiliate-operations'
 import { affiliateOperationMessageKey, type PilotScenario } from '@/lib/affiliate-operations'
 import type { AffiliatePartner } from '@/types/affiliate'
 
-export default function AffiliatePilotScenario({ partners, onChange }: { partners: AffiliatePartner[]; onChange: () => Promise<void> }) {
+export default function AffiliatePilotScenario({ partners, onChange, onScopeLost }: { partners: AffiliatePartner[]; onChange: () => Promise<void>; onScopeLost: (message: string) => void }) {
   const { language, t } = useLanguage()
   const zh = language === 'zh'
   const [partner, setPartner] = useState('')
@@ -23,10 +23,13 @@ export default function AffiliatePilotScenario({ partners, onChange }: { partner
       if (kind === 'create') {
         setNewIntent(false)
         const result = await affiliateOperations.createPilotScenario(partner, { refresh: onChange, newIntent })
-        if (!result.discarded) {
-          setScenario(result.data ?? null)
-          setMessage(t(affiliateOperationMessageKey(result)) + (result.refreshFailed ? ' ' + t('affiliateOperations.refreshFailed') : ''))
+        if (result.discarded) return
+        if (result.category === 'unauthenticated' || result.category === 'forbidden') {
+          onScopeLost(t(affiliateOperationMessageKey(result)))
+          return
         }
+        setScenario(result.data ?? null)
+        setMessage(t(affiliateOperationMessageKey(result)) + (result.refreshFailed ? ' ' + t('affiliateOperations.refreshFailed') : ''))
       } else if (scenario) {
         const result = kind === 'mature'
           ? await affiliateOperations.maturePilotScenario(scenario.payment_id, { refresh: onChange })
@@ -37,10 +40,13 @@ export default function AffiliatePilotScenario({ partners, onChange }: { partner
             occurredAt: scenario.occurred_at,
             ...(kind === 'refund' ? { eventType: 'refund.succeeded', resourceId: 'pilot_sim_refund_' + scenario.payment_id } : {}),
           }, { refresh: onChange })
-        if (!result.discarded) {
-          if (result.category === 'forbidden' || result.category === 'unauthenticated') setScenario(null)
-          setMessage(t(affiliateOperationMessageKey(result)) + (result.refreshFailed ? ' ' + t('affiliateOperations.refreshFailed') : ''))
+        if (result.discarded) return
+        if (result.category === 'unauthenticated' || result.category === 'forbidden') {
+          setScenario(null)
+          onScopeLost(t(affiliateOperationMessageKey(result)))
+          return
         }
+        setMessage(t(affiliateOperationMessageKey(result)) + (result.refreshFailed ? ' ' + t('affiliateOperations.refreshFailed') : ''))
       }
     } finally { setBusy(false) }
   }
