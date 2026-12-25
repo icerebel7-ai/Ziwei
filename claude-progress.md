@@ -1,5 +1,11 @@
 # 项目进度
 
+## 达人分销写入路径票据 02 已验收（2026-12-25）
+
+- 净额复核版本、请求身份与权限、明确重试、显式新意图及模拟待回执合同已验证。仅在隔离 Staging 应用两项增量迁移并部署 affiliate Edge。见 docs/affiliate-write-path-ticket-02-validation-2026-12-25.md。
+- Staging HTTP 13 项，SQL 16/17，旧 HTTP/API 9 项，operations 19 项，管理访问 6 项、归因 19 项、CSV、Next.js 25 页构建和标准初始化通过。全量回归中的 pilot 场景仍因既有数据前置条件 42501 未覆盖。
+- affiliate-001 仍为 in_progress。票据 03–06 的共同前置已完成，07 在其后处理旧平铺请求。
+
 ## 达人分销写入路径票据 01 已实现（2026-12-25）
 
 - 实现 `01-safe-net-verification-seam`：浏览器 affiliate operations module（请求号复用、在途双击合并、字段校验、稳定结果、成功后刷新）、新 `verify_net` 命令信封、私有命令记录与事务级 advisory lock、Edge 结果映射，以及迁出的 `AffiliateVerifyNetPanel`。旧平铺 `verify_net` 请求保留迁移窗口，新视图只走 operations module。

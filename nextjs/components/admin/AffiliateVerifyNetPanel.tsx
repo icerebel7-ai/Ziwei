@@ -23,7 +23,7 @@ export default function AffiliateVerifyNetPanel({
   commissions: AffiliateCommission[]
   disabled: boolean
   onBusyChange: (busy: boolean) => void
-  onScopeLost: () => void
+  onScopeLost: (message: string) => void
   refresh: () => Promise<void>
 }) {
   const { t } = useLanguage()
@@ -35,6 +35,8 @@ export default function AffiliateVerifyNetPanel({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [canStartNew, setCanStartNew] = useState(false)
+  const [pendingReference, setPendingReference] = useState('')
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<VerifyNetField, string>>>({})
   const commission = commissions.find(row => row.payment_id === payment)
 
@@ -47,8 +49,7 @@ export default function AffiliateVerifyNetPanel({
     })
   }
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault()
+  const submit = async (newIntent: boolean) => {
     if (busy || disabled) return
     setBusy(true)
     onBusyChange(true)
@@ -64,7 +65,13 @@ export default function AffiliateVerifyNetPanel({
         paymentFeeMinor: paymentFee,
         fxFeeMinor: fxFee,
         evidence,
-      }, { refresh })
+        expectedVersion: commission?.review_version,
+        expectedState: commission?.state,
+      }, { refresh, newIntent })
+      if (result.discarded) return
+      setCanStartNew(result.category === 'applied' || result.category === 'replayed' || result.category === 'invalid' || result.category === 'conflict')
+      setPendingReference(result.code === 'AWAITING_RECEIPT' ? result.requestId : '')
+      if (result.category === 'conflict' && result.code === 'VERSION_CHANGED') setPayment('')
       setFieldErrors(result.fieldErrors || {})
       const message = t(affiliateOperationMessageKey(result))
         + (result.refreshFailed ? ' ' + t('affiliateOperations.refreshFailed') : '')
@@ -72,8 +79,8 @@ export default function AffiliateVerifyNetPanel({
         if (result.refreshFailed) setError(message)
         else setNotice(message)
       } else {
-        if (result.category === 'forbidden' || result.category === 'unauthenticated') onScopeLost()
-        setError(message)
+        if (result.category === 'forbidden' || result.category === 'unauthenticated') onScopeLost(message)
+        else setError(message)
       }
     } finally {
       setBusy(false)
@@ -90,7 +97,7 @@ export default function AffiliateVerifyNetPanel({
 
   return <Panel title={t('affiliateOperations.title')}>
     <p className="mb-4 text-sm text-gray-400">{t('affiliateOperations.help')}</p>
-    <form className="grid gap-4 md:grid-cols-2" onSubmit={event => void submit(event)}>
+    <form className="grid gap-4 md:grid-cols-2" onSubmit={(event: FormEvent) => { event.preventDefault(); void submit(false) }}>
       <Field label={t('affiliateOperations.testOrder')} hint={orderError ? t(affiliateFieldMessageKey(orderError)) : undefined}>
         <select
           required
@@ -130,6 +137,8 @@ export default function AffiliateVerifyNetPanel({
       </Field>
       <div className="flex items-end"><Button type="submit" disabled={disabled || busy}>{busy ? t('affiliateOperations.verifying') : t('affiliateOperations.submit')}</Button></div>
     </form>
+    {canStartNew && <Button type="button" variant="ghost" disabled={disabled || busy} onClick={() => void submit(true)}>{t('affiliateOperations.newIntent')}</Button>}
+    {pendingReference && <p className="mt-3 break-all text-sm text-gray-300">{pendingReference}</p>}
     {error && <p role="alert" className="mt-3 text-sm text-rose-200">{error}</p>}
     {notice && <p role="status" className="mt-3 text-sm text-emerald-300">{notice}</p>}
   </Panel>

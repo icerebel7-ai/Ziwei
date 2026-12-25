@@ -56,7 +56,12 @@ serve(async (req) => {
       payload._request_key = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')
     } else {
       const auth = await getAuthenticatedUser(req, supabase)
-      if (auth.errorResponse) return auth.errorResponse
+      if (auth.errorResponse) {
+        if (commandRequest && auth.errorResponse.status === 401) {
+          return jsonError('Session expired', 401, 'UNAUTHENTICATED', commandRequestId)
+        }
+        return auth.errorResponse
+      }
       actorId = auth.user!.id
       const allowed = affiliatePilotAllowed(Deno.env.get('SUPABASE_URL') || '', actorId, Deno.env.get('AFFILIATE_PILOT_USER_IDS'))
       if (action === 'pilot_access') {
@@ -64,7 +69,10 @@ serve(async (req) => {
         const access = await supabase.rpc('affiliate_identity', { p_actor_id: actorId, p_action: 'me', p_payload: {} })
         return jsonOk({ enabled: !access.error })
       }
-      if (!allowed) return jsonError('Affiliate pilot access is not enabled for this account', 403)
+      if (!allowed) {
+        return jsonError('Affiliate pilot access is not enabled for this account', 403,
+          commandRequest ? 'FORBIDDEN' : undefined, commandRequestId)
+      }
     }
     if (action === 'pilot_event') {
       if (typeof payload.request_id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(payload.request_id) || !['succeeded','refund','dispute'].includes(String(payload.event_action))) return jsonError('Invalid simulation request', 400)
@@ -111,12 +119,16 @@ serve(async (req) => {
         category?: string
         code?: string
         fieldErrors?: Record<string, string>
+        data?: unknown
       } | null
       if (commandResult?.requestId === commandRequestId && commandResult.category === 'invalid') {
         return jsonError('Request could not be applied. Check the fields and values.',
           400, commandResult.code || 'INVALID_INPUT', commandRequestId, { fieldErrors: commandResult.fieldErrors || {} })
       }
-      if (commandResult?.category === 'conflict') {
+      if (commandResult?.requestId === commandRequestId && commandResult.category === 'conflict') {
+        if (commandResult.code === 'VERSION_CHANGED') {
+          return jsonError('Review the current order state.', 409, 'VERSION_CHANGED', commandRequestId, { current: commandResult.data })
+        }
         return jsonError('This request id was already used with different values.', 409, commandResult.code || 'REQUEST_CONFLICT', commandRequestId)
       }
       if (commandResult?.requestId === commandRequestId

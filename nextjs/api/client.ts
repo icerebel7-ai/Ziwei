@@ -18,16 +18,18 @@ function emitAuthError() {
 export async function invokeFunction<T>(
   functionName: string,
   body?: Record<string, unknown>,
+  session?: { token: string; isCurrent: () => boolean },
 ): Promise<ApiResponse<T>> {
   try {
     const { data, error } = await supabase.functions.invoke(functionName, {
       body: body ?? {},
+      ...(session ? { headers: { Authorization: `Bearer ${session.token}` } } : {}),
     })
 
     if (error) {
       const context = (error as any)?.context as Response | undefined
       const status = context?.status
-      if (status === 401) {
+      if (status === 401 && (!session || session.isCurrent())) {
         emitAuthError()
       }
       let message = error.message

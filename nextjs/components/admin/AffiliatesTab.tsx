@@ -13,6 +13,7 @@ import { Field, FinanceLists, Panel, selectClass, SimulationNotice, statusLabel 
 import PaymentProcessingStatus from './PaymentProcessingStatus'
 import AffiliateUserSearch from './AffiliateUserSearch'
 import AffiliatePilotScenario from './AffiliatePilotScenario'
+import { affiliateOperations } from '@/api/affiliate-operations'
 import AffiliateVerifyNetPanel from './AffiliateVerifyNetPanel'
 
 const statuses: PartnerStatus[] = ['pending', 'active', 'suspended', 'terminated']
@@ -62,6 +63,7 @@ export default function AffiliatesTab() {
       setError(overview.error?.message || listing.error?.message || (language === 'zh' ? '分销数据暂时无法加载。' : 'Affiliate data could not be loaded.'))
       return
     }
+    affiliateOperations.restoreAccess()
     setData(overview.data)
     setPartners(listing.data.partners)
     const feePolicy = overview.data.settings.feePolicy
@@ -78,6 +80,15 @@ export default function AffiliatesTab() {
     setMonths(rule?.months ? String(rule.months) : '')
   }, [rulePartner, data])
 
+  const clearAffiliateScope = (message = '') => {
+    sequence.current++
+    setLoading(false)
+    setData(null)
+    setPartners([])
+    setNotice('')
+    setError(message)
+  }
+
   const run = async (action: () => Promise<ApiResponse<unknown>>) => {
     if (busy) return
     setBusy(true); setError(''); setNotice('')
@@ -85,8 +96,7 @@ export default function AffiliatesTab() {
       const result = await action()
       if (result.error) {
         if (result.error.status === 401 || result.error.status === 403) {
-          setData(null)
-          setPartners([])
+          clearAffiliateScope()
         }
         throw new Error(result.error.message)
       }
@@ -103,7 +113,7 @@ export default function AffiliatesTab() {
   return <div className="space-y-5">
     <header className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-semibold text-white">{zh ? '达人分销' : 'Affiliate partners'}</h2><p className="mt-1 text-sm text-gray-400">{zh ? '管理合作资格、规则与可核对的佣金记录。' : 'Manage partner access, commission rules and traceable earnings.'}</p></div><Button variant="secondary" disabled={loading || busy} onClick={() => void load()}><RefreshCw aria-hidden="true" className="mr-2 h-4 w-4" />{zh ? '刷新' : 'Refresh'}</Button></header>
     <SimulationNotice />
-    {process.env.NEXT_PUBLIC_AFFILIATE_PILOT_ONLY === 'true' && <AffiliatePilotScenario partners={partners} onChange={load} />}
+    {data && process.env.NEXT_PUBLIC_AFFILIATE_PILOT_ONLY === 'true' && <AffiliatePilotScenario partners={partners} onChange={load} />}
     {error && <div role="alert" className="rounded-lg border border-rose-400/30 bg-rose-400/10 p-4 text-sm text-rose-100">{error}{!data && <Button className="ml-3" variant="secondary" disabled={loading} onClick={() => void load()}>{zh ? '重试' : 'Retry'}</Button>}</div>}
     {notice && <p role="status" className="text-sm text-emerald-300">{notice}</p>}
     {loading && <p role="status" className="text-sm text-gray-400">{zh ? '正在加载分销数据…' : 'Loading affiliate data…'}</p>}
@@ -121,7 +131,7 @@ export default function AffiliatesTab() {
           {data.commissions.some(row => row.state === 'held' && row.rule_snapshot.partner_status_at_payment === 'suspended') && <Panel title={zh ? '审核暂停期间的测试订单' : 'Review test orders captured during suspension'}><p className="mb-4 text-sm text-gray-400">{zh ? '恢复合作后，核清未决争议并记录审阅依据，才能释放订单继续净额核验。此处不触发付款。' : 'Restore active access, resolve provider events and record review evidence before releasing an order for net verification. This does not make a payment.'}</p><form className="grid gap-4 md:grid-cols-2" onSubmit={event => submit(event, () => api.releaseHold({ payment_id: holdPayment, evidence: holdEvidence.trim() }))}><Field label={zh ? '暂停待审订单' : 'Suspended test order'}><select required className={selectClass} value={holdPayment} onChange={event => setHoldPayment(event.target.value)}><option value="">{zh ? '请选择' : 'Select an order'}</option>{data.commissions.filter(row => row.state === 'held' && row.rule_snapshot.partner_status_at_payment === 'suspended').map(row => <option key={row.id} value={row.payment_id}>{row.payment_id}</option>)}</select></Field><Field label={zh ? '暂停订单审阅依据' : 'Suspension review evidence'}><Input required minLength={3} maxLength={1000} value={holdEvidence} onChange={event => setHoldEvidence(event.target.value)} /></Field><Button type="submit">{zh ? '释放测试订单待审状态' : 'Release test order hold'}</Button></form></Panel>}
 
           <Panel title={zh ? '审核测试退款 / 争议事件' : 'Review a test refund / dispute event'}><p className="mb-4 text-sm leading-relaxed text-gray-400">{zh ? '先核对原订单及支付平台事件，再输入该订单截至本次的累计退款金额，使用原订单币种的最小单位。已有佣金按原记录冲回；未知或未解决事件继续冻结。' : 'Check the original order and payment provider event first. Enter the cumulative refunded gross amount in the original currency minor units. Commissions reverse against their original records; unresolved events remain held.'}</p><form className="grid gap-4 md:grid-cols-2" onSubmit={event => submit(event, () => api.reviewEvent({ event_id: eventId.trim(), ...(refunded === '' ? {} : { cumulative_refunded_gross_minor: Number(refunded) }), evidence: refundEvidence.trim() }))}><Field label={zh ? '待审核事件' : 'Event to review'}><select required className={selectClass} value={eventId} onChange={event => setEventId(event.target.value)}><option value="">{zh ? '请选择' : 'Select an event'}</option>{data.events.filter(row => !row.resolved).map(row => <option key={row.id} value={row.id} disabled={/opened|challenged/.test(row.event_type)}>{row.event_type} · {row.provider_payment_id}</option>)}</select></Field><Field label={zh ? '累计退款金额（最小单位）' : 'Cumulative refunded gross (minor units)'}><Input required={!/won|cancelled/.test(data.events.find(row => row.id === eventId)?.event_type || '')} type="number" min="0" max={Number.MAX_SAFE_INTEGER} step="1" value={refunded} onChange={event => setRefunded(event.target.value)} /></Field><Field label={zh ? '审核凭据 / 说明' : 'Review evidence / notes'}><Input required minLength={3} maxLength={1000} value={refundEvidence} onChange={event => setRefundEvidence(event.target.value)} /></Field><div className="flex items-end"><Button type="submit">{zh ? '审核测试事件' : 'Review test event'}</Button></div></form></Panel>
-          <AffiliateVerifyNetPanel commissions={data.commissions} disabled={loading || busy} onBusyChange={setBusy} onScopeLost={() => { setData(null); setPartners([]) }} refresh={load} />
+          <AffiliateVerifyNetPanel commissions={data.commissions} disabled={loading || busy} onBusyChange={setBusy} onScopeLost={clearAffiliateScope} refresh={load} />
           <Panel title={zh ? '创建模拟月结批次' : 'Create a simulated settlement'}><form className="grid gap-4 md:grid-cols-2" onSubmit={event => submit(event, () => api.createBatch({ partner_id: batchPartner, currency: currency.trim().toUpperCase(), min_amount: Number(minimum) }))}><Field label={zh ? '达人' : 'Partner'}><select required className={selectClass} value={batchPartner} onChange={event => setBatchPartner(event.target.value)}><option value="">{zh ? '请选择' : 'Select a partner'}</option>{partnerOptions}</select></Field><Field label={zh ? '结算币种（首期仅 USD）' : 'Settlement currency (USD only)'}><Input readOnly value={currency} /></Field><Field label={zh ? '本批次最低金额（最小单位）' : 'Minimum amount for this batch (minor units)'} hint={zh ? '仅用于本次测试，不设定正式合作门槛。' : 'For this test only; this does not set the final partner threshold.'}><Input required type="number" min="0" step="1" max={Number.MAX_SAFE_INTEGER} value={minimum} onChange={event => setMinimum(event.target.value)} /></Field><div className="flex items-end"><Button type="submit">{zh ? '生成模拟批次' : 'Create simulated batch'}</Button></div></form></Panel>
           <Panel title={zh ? '更新测试批次状态' : 'Update a test batch'}><form className="grid gap-4 md:grid-cols-2" onSubmit={event => submit(event, () => api.updateBatchStatus({ batch_id: batchId, status: batchStatus, receipt_reference: receipt.trim() }))}><Field label={zh ? '测试批次' : 'Test batch'}><select required className={selectClass} value={batchId} onChange={event => setBatchId(event.target.value)}><option value="">{zh ? '请选择' : 'Select a batch'}</option>{data.batches.map(row => <option key={row.id} value={row.id}>{row.id} · {statusLabel(row.status, language)}</option>)}</select></Field><Field label={zh ? '新状态' : 'New status'}><select className={selectClass} value={batchStatus} onChange={event => setBatchStatus(event.target.value as BatchStatus)}>{batchStatuses.map(item => <option key={item} value={item}>{statusLabel(item, language)}</option>)}</select></Field><Field label={zh ? '回执 / 明确失败核对编号' : 'Receipt / confirmed failure evidence'}><Input required={batchStatus === 'paid_simulated' || batchStatus === 'failed'} minLength={3} maxLength={500} value={receipt} onChange={event => setReceipt(event.target.value)} /></Field><div className="flex items-end"><Button type="submit">{zh ? '保存测试状态' : 'Save test status'}</Button></div></form></Panel>
         </TabsContent>

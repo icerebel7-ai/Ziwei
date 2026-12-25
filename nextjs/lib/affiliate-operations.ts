@@ -32,7 +32,7 @@ export interface AffiliateCommandEnvelope {
 
 export interface AffiliateCommandEnvelopeResponse<T = unknown> {
   requestId: string
-  category: 'applied' | 'replayed' | 'conflict'
+  category: 'applied' | 'replayed' | 'conflict' | 'unknown'
   code: string
   data?: T
 }
@@ -58,6 +58,8 @@ export interface VerifyNetInput {
   paymentFeeMinor: number | string
   fxFeeMinor: number | string
   evidence: string
+  expectedVersion?: string
+  expectedState?: 'pending_net' | 'verified' | 'held'
 }
 
 export interface AffiliateCommandResult<T = unknown> {
@@ -68,18 +70,25 @@ export interface AffiliateCommandResult<T = unknown> {
   data?: T
   fieldErrors?: Partial<Record<VerifyNetField, string>>
   refreshFailed?: boolean
+  discarded?: boolean
 }
 
 export interface VerifyNetOptions {
   refresh?: () => Promise<void>
+  newIntent?: boolean
 }
 
 export interface AffiliateOperationsDeps {
   transport: AffiliateOperationTransport
   createRequestId?: () => string
+  identity?: () => string | null
+  storageIdentity?: () => string | null
+  storage?: Pick<Storage, 'getItem' | 'setItem'>
+  digestIntent?: (intent: string) => Promise<string>
 }
 
 export interface AffiliateOperations {
+  restoreAccess(): void
   verifyNet(input: VerifyNetInput, options?: VerifyNetOptions): Promise<AffiliateCommandResult<AffiliateOverview>>
 }
 
@@ -140,6 +149,8 @@ function normalizeVerifyNet(input: VerifyNetInput): {
       fx_fee_minor: fxFeeMinor,
       evidence,
       simulation: true,
+      ...(input.expectedVersion ? { expected_version: input.expectedVersion } : {}),
+      ...(input.expectedState ? { expected_state: input.expectedState } : {}),
     },
     fieldErrors,
   }
@@ -157,10 +168,13 @@ function resultFromEnvelope(
       requestId,
     }
   }
+  if (envelope.category === 'unknown' && envelope.code === 'AWAITING_RECEIPT') {
+    return { category: 'unknown', code: envelope.code, message: '', requestId }
+  }
   if (envelope.category === 'conflict') {
     return { category: 'conflict', code: envelope.code, message: '', requestId }
   }
-  if (envelope.category !== 'applied' && envelope.category !== 'replayed') {
+  if (envelope.code !== 'NET_VERIFIED' || (envelope.category !== 'applied' && envelope.category !== 'replayed')) {
     return { category: 'unknown', code: 'INVALID_RESPONSE', message: '', requestId }
   }
   return {
@@ -197,6 +211,9 @@ function resultFromError(
   error: AffiliateOperationError,
 ): AffiliateCommandResult<AffiliateOverview> {
   const status = error.status
+  if (error.code === 'AWAITING_RECEIPT' && error.requestId === requestId) {
+    return { category: 'unknown', code: error.code, message: '', requestId }
+  }
   if (status === 401) {
     return { category: 'unauthenticated', code: error.code || 'UNAUTHENTICATED', message: error.message, requestId }
   }
@@ -206,10 +223,10 @@ function resultFromError(
   if (status === 409) {
     return { category: 'conflict', code: error.code || 'REQUEST_CONFLICT', message: error.message, requestId }
   }
-  if (status === 429) {
+  if (status === 429 && error.code === 'RATE_LIMITED') {
     return { category: 'retryable', code: error.code || 'RATE_LIMITED', message: error.message, requestId }
   }
-  if (status === undefined || status >= 500) {
+  if (status === undefined || status === 429 || status >= 500) {
     return {
       category: 'unknown',
       code: error.code || 'RESPONSE_UNCONFIRMED',
@@ -232,9 +249,12 @@ export function affiliateOperationMessageKey(result: AffiliateCommandResult): Tr
   if (result.category === 'unauthenticated') return 'affiliateOperations.unauthenticated'
   if (result.category === 'forbidden') return 'affiliateOperations.forbidden'
   if (result.category === 'retryable') return 'affiliateOperations.rateLimited'
-  if (result.category === 'conflict') return 'affiliateOperations.requestConflict'
+  if (result.category === 'conflict') {
+    return result.code === 'VERSION_CHANGED' ? 'affiliateOperations.versionChanged' : 'affiliateOperations.requestConflict'
+  }
   if (result.category === 'invalid') return 'affiliateOperations.invalidInput'
   if (result.category === 'unknown') {
+    if (result.code === 'AWAITING_RECEIPT') return 'affiliateOperations.awaitingReceipt'
     if (result.code === 'NETWORK_ERROR') return 'affiliateOperations.networkError'
     if (result.code === 'INVALID_RESPONSE') return 'affiliateOperations.invalidResponse'
     return 'affiliateOperations.responseUnconfirmed'
@@ -268,12 +288,23 @@ export function affiliateFieldMessageKey(code: string | undefined): TranslationK
 export function createAffiliateOperations(deps: AffiliateOperationsDeps): AffiliateOperations {
   const createRequestId = deps.createRequestId || defaultCreateRequestId
   const requestIds = new Map<string, string>()
+  const terminal = new Set<string>()
+  const awaiting = new Map<string, string>()
+  const blocked = new Map<string | null | undefined, AffiliateCommandResult<AffiliateOverview>>()
   const inFlight = new Map<string, Promise<AffiliateCommandResult<AffiliateOverview>>>()
 
   async function verifyNet(
     input: VerifyNetInput,
     options: VerifyNetOptions = {},
   ): Promise<AffiliateCommandResult<AffiliateOverview>> {
+    const identity = deps.identity?.()
+    const scopeChanged = () => deps.identity?.() !== identity || blocked.has(identity)
+    const discard = (requestId: string): AffiliateCommandResult<AffiliateOverview> => ({
+      category: 'unknown', code: 'SCOPE_CHANGED', message: '', requestId, discarded: true,
+    })
+    if (identity === null) return discard('')
+    const accessFailure = blocked.get(identity)
+    if (accessFailure) return accessFailure
     const normalized = normalizeVerifyNet(input)
     const payload = normalized.payload
     if (!payload) {
@@ -286,14 +317,52 @@ export function createAffiliateOperations(deps: AffiliateOperationsDeps): Affili
       }
     }
 
-    const intentKey = JSON.stringify(payload)
-    let requestId = requestIds.get(intentKey)
-    if (!requestId) {
-      requestId = createRequestId()
-      requestIds.set(intentKey, requestId)
+    const intentKey = JSON.stringify([identity, payload])
+    const targetKey = JSON.stringify([deps.storageIdentity?.() ?? identity, payload.payment_id])
+    let pendingKey: string | undefined
+    let storageKey: string | undefined
+    if (deps.storage && deps.digestIntent) {
+      try {
+        pendingKey = 'affiliate.awaiting-receipt.' + await deps.digestIntent(targetKey)
+        storageKey = 'affiliate.verify-net.' + await deps.digestIntent(JSON.stringify([deps.storageIdentity?.() ?? identity, payload]))
+      } catch {
+        // Keep the in-memory request ID if storage or hashing is unavailable.
+      }
+      if (scopeChanged()) return discard('')
     }
+    let awaitingId = awaiting.get(targetKey)
+    if (!awaitingId && pendingKey) {
+      try {
+        awaitingId = deps.storage?.getItem(pendingKey) ?? undefined
+      } catch {
+        // In-memory reservations still block resubmission.
+      }
+    }
+    if (awaitingId) return { category: 'unknown', code: 'AWAITING_RECEIPT', message: '', requestId: awaitingId }
+    const lostAccess = blocked.get(identity)
+    if (lostAccess) return lostAccess
     const running = inFlight.get(intentKey)
     if (running) return running
+    let requestId = requestIds.get(intentKey)
+    if (!requestId && storageKey) {
+      try {
+        const stored = deps.storage?.getItem(storageKey)
+        if (stored && UUID.test(stored)) requestId = stored
+      } catch {
+        // Storage can be disabled by the browser.
+      }
+    }
+    if (!requestId || (options.newIntent && terminal.delete(intentKey))) {
+      requestId = createRequestId()
+      if (storageKey) {
+        try {
+          deps.storage?.setItem(storageKey, requestId)
+        } catch {
+          // In-memory retries can still retain the request ID.
+        }
+      }
+    }
+    requestIds.set(intentKey, requestId)
 
     const pending = (async (): Promise<AffiliateCommandResult<AffiliateOverview>> => {
       let response: AffiliateTransportResponse<AffiliateCommandEnvelopeResponse<unknown>>
@@ -304,6 +373,7 @@ export function createAffiliateOperations(deps: AffiliateOperationsDeps): Affili
           payload,
         })
       } catch (error) {
+        if (scopeChanged()) return discard(requestId)
         const message = error instanceof Error ? error.message : String(error)
         return {
           category: 'unknown',
@@ -313,20 +383,46 @@ export function createAffiliateOperations(deps: AffiliateOperationsDeps): Affili
         }
       }
 
-      if (response.error) return resultFromError(requestId, response.error)
-      if (!response.data) {
-        return { category: 'unknown', code: 'INVALID_RESPONSE', message: '', requestId }
+      if (scopeChanged()) return discard(requestId)
+      const result = response.error
+        ? resultFromError(requestId, response.error)
+        : response.data
+          ? resultFromEnvelope(requestId, response.data)
+          : { category: 'unknown' as const, code: 'INVALID_RESPONSE', message: '', requestId }
+      if (result.code === 'AWAITING_RECEIPT') {
+        awaiting.set(targetKey, requestId)
+        if (pendingKey) {
+          try {
+            deps.storage?.setItem(pendingKey, requestId)
+          } catch {
+            // In-memory reservations still block resubmission.
+          }
+        }
       }
-
-      const result = resultFromEnvelope(requestId, response.data)
-      if ((result.category === 'applied' || result.category === 'replayed') && options.refresh) {
+      if (result.category === 'unauthenticated' || result.category === 'forbidden') {
+        blocked.set(identity, result)
+        const prefix = JSON.stringify([identity]).slice(0, -1) + ','
+        for (const key of requestIds.keys()) {
+          if (key.startsWith(prefix)) {
+            requestIds.delete(key)
+            terminal.delete(key)
+          }
+        }
+        return result
+      }
+      if (result.category === 'applied' || result.category === 'replayed' || result.category === 'conflict' || result.category === 'invalid') {
+        terminal.add(intentKey)
+      }
+      const shouldRefresh = result.category === 'applied' || result.category === 'replayed'
+        || (result.category === 'conflict' && result.code === 'VERSION_CHANGED')
+      if (shouldRefresh && options.refresh) {
         try {
           await options.refresh()
         } catch {
-          return { ...result, refreshFailed: true }
+          return scopeChanged() ? discard(requestId) : { ...result, refreshFailed: true }
         }
       }
-      return result
+      return scopeChanged() ? discard(requestId) : result
     })()
 
     inFlight.set(intentKey, pending)
@@ -337,5 +433,5 @@ export function createAffiliateOperations(deps: AffiliateOperationsDeps): Affili
     }
   }
 
-  return { verifyNet }
+  return { verifyNet, restoreAccess: () => { blocked.delete(deps.identity?.()) } }
 }

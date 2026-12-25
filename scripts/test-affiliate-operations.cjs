@@ -263,6 +263,135 @@ async function test(name, run) {
     assert.equal(affiliateFieldMessageKey('INVALID_AMOUNT'), 'affiliateOperations.invalidAmount')
   })
 
+  await test('never refreshes or reports success for an unrecognized success code', async () => {
+    const { createAffiliateOperations } = load()
+    let refreshes = 0
+    const operations = createAffiliateOperations({
+      createRequestId: requestIds('rid-unrecognized'),
+      transport: apiResponse(async () => commandResponse('rid-unrecognized', 'applied', 'FUTURE_RESULT')),
+    })
+    const result = await operations.verifyNet(baseInput, { refresh: async () => { refreshes++ } })
+    assert.equal(result.category, 'unknown')
+    assert.equal(result.code, 'INVALID_RESPONSE')
+    assert.equal(refreshes, 0)
+  })
+
+  await test('discards a late response after the initiating account changes', async () => {
+    const { createAffiliateOperations } = load()
+    let identity = 'old-account'
+    let refreshes = 0
+    let resolveResponse
+    const operations = createAffiliateOperations({
+      identity: () => identity,
+      createRequestId: requestIds('old-request'),
+      transport: () => new Promise(resolve => { resolveResponse = resolve }),
+    })
+    const pending = operations.verifyNet(baseInput, { refresh: async () => { refreshes++ } })
+    identity = 'new-account'
+    resolveResponse(commandResponse('old-request', 'applied', 'NET_VERIFIED'))
+    const result = await pending
+    assert.equal(result.discarded, true)
+    assert.equal(refreshes, 0)
+  })
+
+  await test('preserves the retry ID through a module reload after an explicit rate limit', async () => {
+    const { createAffiliateOperations } = load()
+    const requestId = '00000000-0000-4000-8000-000000000012'
+    const saved = new Map()
+    const deps = {
+      identity: () => 'actor',
+      storage: { getItem: key => saved.get(key), setItem: (key, value) => saved.set(key, value) },
+      digestIntent: async value => value,
+    }
+    const before = createAffiliateOperations({
+      ...deps,
+      createRequestId: requestIds(requestId),
+      transport: async () => ({ data: null, error: { status: 429, code: 'RATE_LIMITED' } }),
+    })
+    assert.equal((await before.verifyNet(baseInput)).category, 'retryable')
+    const after = createAffiliateOperations({
+      ...deps,
+      createRequestId: requestIds(),
+      transport: async request => commandResponse(request.requestId, 'applied', 'NET_VERIFIED'),
+    })
+    assert.equal((await after.verifyNet(baseInput)).requestId, requestId)
+  })
+
+  await test('keeps the external reference and suppresses both retry and new intent', async () => {
+    const { createAffiliateOperations } = load()
+    let calls = 0
+    const operations = createAffiliateOperations({
+      identity: () => 'actor',
+      createRequestId: requestIds('pending-reference'),
+      transport: async request => {
+        calls++
+        return commandResponse(request.requestId, 'unknown', 'AWAITING_RECEIPT')
+      },
+    })
+    assert.equal((await operations.verifyNet(baseInput)).category, 'unknown')
+    const blocked = await operations.verifyNet({ ...baseInput, evidence: 'changed' }, { newIntent: true })
+    assert.equal(blocked.requestId, 'pending-reference')
+    assert.equal(blocked.code, 'AWAITING_RECEIPT')
+    assert.equal(calls, 1)
+  })
+
+  await test('stops transport after 403 until access has been refreshed', async () => {
+    const { createAffiliateOperations } = load()
+    let calls = 0
+    const operations = createAffiliateOperations({
+      identity: () => 'actor',
+      createRequestId: requestIds('revoked', 'restored'),
+      transport: async request => ++calls === 1
+        ? { data: null, error: { status: 403, code: 'FORBIDDEN' } }
+        : commandResponse(request.requestId, 'applied', 'NET_VERIFIED'),
+    })
+    assert.equal((await operations.verifyNet(baseInput)).category, 'forbidden')
+    assert.equal((await operations.verifyNet(baseInput)).category, 'forbidden')
+    assert.equal(calls, 1)
+    operations.restoreAccess()
+    assert.equal((await operations.verifyNet(baseInput)).requestId, 'restored')
+  })
+
+  await test('uses a new ID only on explicit resubmission of a terminal intent', async () => {
+    const { createAffiliateOperations } = load()
+    const operations = createAffiliateOperations({
+      createRequestId: requestIds('first', 'next'),
+      transport: async request => commandResponse(request.requestId, 'conflict', 'VERSION_CHANGED'),
+    })
+    assert.equal((await operations.verifyNet(baseInput)).requestId, 'first')
+    assert.equal((await operations.verifyNet(baseInput)).requestId, 'first')
+    assert.equal((await operations.verifyNet(baseInput, { newIntent: true })).requestId, 'next')
+  })
+
+  await test('401 stops subsequent writes for the same session', async () => {
+    const { createAffiliateOperations } = load()
+    let calls = 0
+    const operations = createAffiliateOperations({
+      identity: () => 'session',
+      createRequestId: requestIds('expired'),
+      transport: async () => {
+        calls++
+        return { data: null, error: { status: 401, code: 'UNAUTHENTICATED' } }
+      },
+    })
+    assert.equal((await operations.verifyNet(baseInput)).category, 'unauthenticated')
+    assert.equal((await operations.verifyNet({ ...baseInput, evidence: 'next' })).category, 'unauthenticated')
+    assert.equal(calls, 1)
+  })
+
+  await test('refreshes the authorized read model on a version conflict', async () => {
+    const { createAffiliateOperations, affiliateOperationMessageKey } = load()
+    let refreshes = 0
+    const operations = createAffiliateOperations({
+      createRequestId: requestIds('stale'),
+      transport: async request => commandResponse(request.requestId, 'conflict', 'VERSION_CHANGED'),
+    })
+    const result = await operations.verifyNet(baseInput, { refresh: async () => { refreshes++ } })
+    assert.equal(result.category, 'conflict')
+    assert.equal(affiliateOperationMessageKey(result), 'affiliateOperations.versionChanged')
+    assert.equal(refreshes, 1)
+  })
+
   console.log(`Passed ${count} affiliate operations checks`)
 })().catch(error => {
   console.error(error.message)

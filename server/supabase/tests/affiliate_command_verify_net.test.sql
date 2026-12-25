@@ -66,6 +66,39 @@ BEGIN
     'evidence','  SIMULATED: command fixture  ',
     'simulation',true);
 
+  r := public.affiliate_verify_net_command(admin_id,gen_random_uuid(),
+    payload||jsonb_build_object('expected_state','held'));
+  IF r->>'code' IS DISTINCT FROM 'VERSION_CHANGED'
+    OR r->'data'->>'state' IS DISTINCT FROM 'pending_net'
+    OR EXISTS(SELECT 1 FROM public.affiliate_ledger WHERE commission_id=commission1)
+    OR EXISTS(SELECT 1 FROM private.affiliate_command_executions WHERE actor_id=admin_id) THEN
+    RAISE EXCEPTION 'stale commission decision was not rejected without writes: %',r->>'code';
+  END IF;
+
+  r := public.affiliate_verify_net_command(admin_id,gen_random_uuid(),
+    payload||jsonb_build_object('expected_version',gen_random_uuid()));
+  IF r->>'code' IS DISTINCT FROM 'VERSION_CHANGED' THEN
+    RAISE EXCEPTION 'mismatched commission version was not rejected';
+  END IF;
+
+  -- A changed review can retain the same visible state. Its prior version
+  -- must still be stale, even if the original state is restored.
+  DECLARE
+    old_version uuid;
+    stale_request uuid:=gen_random_uuid();
+  BEGIN
+    SELECT review_version INTO old_version FROM public.affiliate_commissions WHERE id=commission1;
+    UPDATE public.affiliate_commissions SET evidence='Simulated review change' WHERE id=commission1;
+    UPDATE public.affiliate_commissions SET evidence=NULL WHERE id=commission1;
+    FOR attempt IN 1..2 LOOP
+      r := public.affiliate_verify_net_command(admin_id,stale_request,
+        payload||jsonb_build_object('expected_version',old_version));
+      IF r->>'code' IS DISTINCT FROM 'VERSION_CHANGED' THEN
+        RAISE EXCEPTION 'Review revision became valid again';
+      END IF;
+    END LOOP;
+  END;
+
   r := public.affiliate_verify_net_command(admin_id,request1,payload);
   IF r->>'category' IS DISTINCT FROM 'applied' OR r->>'code' IS DISTINCT FROM 'NET_VERIFIED' OR r->>'requestId' IS DISTINCT FROM request1::text THEN
     RAISE EXCEPTION 'first command did not return an applied envelope: %',r;

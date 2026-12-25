@@ -34,6 +34,7 @@ export interface AffiliateCommission {
   net_minor: number | null
   commission_minor: number | null
   reversed_minor: number
+  review_version?: string
   state: 'pending_net' | 'verified' | 'held'
   paid_at: string | null
   mature_at: string | null

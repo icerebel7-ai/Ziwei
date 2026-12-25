@@ -105,6 +105,53 @@ async function main() {
   assert.deepEqual(await db.from('affiliate_commissions').select('net_minor').eq('id', payment4.commissionId).single().then(result => result.data), { net_minor: null })
   pass('a server-side amount mismatch is returned as a field-level invalid result')
 
+  const staleId = crypto.randomUUID()
+  const stale = requestBody(payment4.id, staleId, { expected_version: crypto.randomUUID() })
+  for (let attempt = 0; attempt < 2; attempt++) {
+    response = await call(admin1.token, stale)
+    assert.equal(response.status, 409)
+    assert.equal(response.body.error.code, 'VERSION_CHANGED')
+    assert.equal(response.body.error.requestId, staleId)
+    assert.deepEqual(response.body.error.current, { state: 'pending_net' })
+  }
+  assert.equal(await ledgerCount(payment4.commissionId), 0)
+  pass('stale review and its replay return current state without ledger changes')
+
+  const expiredRequest = crypto.randomUUID()
+  response = await call('invalid-session', requestBody(payment4.id, expiredRequest))
+  assert.equal(response.status, 401)
+  assert.equal(response.body.error.code, 'UNAUTHENTICATED')
+  assert.equal(response.body.error.requestId, expiredRequest)
+  pass('invalid session gets a stable 401 envelope without executing the command')
+
+  const targetId = crypto.randomUUID()
+  const reservationId = crypto.randomUUID()
+  const reserve = (actor, request, amount = 100) => ok(db.rpc('affiliate_reserve_simulated_receipt', {
+    p_actor_id: actor, p_request_id: request, p_target_id: targetId, p_amount_minor: amount,
+  }))
+  let adapterCalls = 0
+  await Promise.all([1, 2].map(async () => {
+    const receipt = await reserve(admin1.id, reservationId)
+    assert.equal(receipt.category, 'unknown')
+    assert.equal(receipt.code, 'AWAITING_RECEIPT')
+    if (receipt.dispatch) {
+      // The transport is a controlled fake. Read the committed reservation
+      // before simulating a channel response that never arrives.
+      const committed = await reserve(admin1.id, reservationId)
+      assert.equal(committed.dispatch, undefined)
+      assert.equal(committed.data.reservedMinor, 100)
+      adapterCalls++
+    }
+  }))
+  assert.equal(adapterCalls, 1)
+  assert.equal((await reserve(admin1.id, reservationId, 101)).code, 'REQUEST_CONFLICT')
+  assert.equal((await reserve(admin1.id, crypto.randomUUID())).code, 'TARGET_RESERVED')
+  const otherReceipt = await reserve(admin2.id, reservationId)
+  assert.equal(otherReceipt.code, 'TARGET_RESERVED')
+  assert.equal(otherReceipt.data, undefined)
+  assert.equal((await reserve(admin1.id, reservationId)).data.reservedMinor, 100)
+  pass('controlled adapter dispatches once after a committed reservation and unknown retains the amount')
+
   const request1 = crypto.randomUUID()
   response = await call(admin1.token, requestBody(payment1.id, request1))
   assert.equal(response.status, 200)
