@@ -226,6 +226,13 @@ async function command(action, payload, requestId = randomUUID(), expectedStatus
   return result
 }
 
+async function assertNoCreditsGranted(payment) {
+  const { rows: [paymentFact] } = await p.query('SELECT p.credits, p.credited_at, pr.credits AS customer_credits FROM public.payment_logs p JOIN public.profiles pr ON pr.id=p.user_id WHERE p.id=$1', [payment])
+  assert.equal(paymentFact.credits, 0)
+  assert.equal(paymentFact.credited_at, null)
+  assert.equal(paymentFact.customer_credits, 0)
+}
+
 try {
   const scenarioId = randomUUID()
   const scenario = await command('pilot_scenario', { partner_id: partner }, scenarioId)
@@ -240,6 +247,7 @@ try {
   assert.equal(invalid.status, 401)
   const eventId = randomUUID()
   assert.equal((await command('pilot_event', success, eventId)).data.credits_granted, false)
+  await assertNoCreditsGranted(payment)
   assert.equal((await command('pilot_event', success, eventId)).category, 'replayed')
   assert.equal((await command('pilot_event', { ...success, amount_minor: 9999 }, eventId, 409)).error.code, 'REQUEST_CONFLICT')
   await command('verify_net', { payment_id: payment, currency: 'USD', gross_minor: 10000, tax_minor: 0,
@@ -256,10 +264,7 @@ try {
   const dispute = { ...success, event_action: 'dispute', event_type: 'dispute.opened',
     provider_event_id: 'pilot_sim_dispute_' + payment }
   assert.equal((await command('pilot_event', dispute)).category, 'applied')
-  const { rows: [paymentFact] } = await p.query('SELECT p.credits, p.credited_at, pr.credits AS customer_credits FROM public.payment_logs p JOIN public.profiles pr ON pr.id=p.user_id WHERE p.id=$1', [payment])
-  assert.equal(paymentFact.credits, 0)
-  assert.equal(paymentFact.credited_at, null)
-  assert.equal(paymentFact.customer_credits, 0)
+  await assertNoCreditsGranted(payment)
   console.log('PASS loopback signed HTTP scenario, conflict, replay, net, maturity, batch, refund, dispute and no credit grant')
 } finally {
   await new Promise(resolve => server.close(resolve))
