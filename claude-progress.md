@@ -1,5 +1,12 @@
 # 项目进度
 
+## 达人分销写入路径 V3 规格（2026-12-25，仅规格）
+
+- 用户选择架构评审候选 03，并要求以 PRD V3.0 为优先参考；技术方案基于历史快照，与当前代码的差异不当作目标规则。已生成 `.scratch/affiliate-write-path/spec.md`，`Status: ready-for-agent`，覆盖唯一浏览器写入接缝、requestId 幂等契约、现有写入迁移及后续 V3 命令家族约束。
+- V3 后续工作流（达人档案/协议、退款案件、半月结算、独立复核、线下付款）不在本规格实现范围；明确未改 30 天冻结、净额计佣、单一 admin 或仅模拟付款，也未启用真实付款。PRD 中 14/15 天、$20 门槛和截批时刻须由服务端按确认后的策略版本决定。
+- 仓库没有 issue tracker 配置（无 `docs/agents/issue-tracker.md`），`gh` 也未登录；本规格按 skill 的内置本地 Markdown 约定保存，未创建 GitHub issue。正式发布前需运行 `setup-matt-pocock-skills` 配置 tracker，再迁移为单一 issue。
+- 未改应用代码或数据库。此前本轮开工 `./init.sh` 通过，归因 19 项、管理入口呈现 6 项和批次 CSV 检查通过；`affiliate-001` 保持 `in_progress`。
+
 ## 正式站三账号受限灰度已发布并验收（2026-11-03）
 
 - 用户明确授权三个现有管理员同时开通达人，保留原role；正式站仅这三个Auth UUID可使用分销Edge，数据库目标/自动路径隔离及私有桶已安装。19迁移经原子ROLLBACK及场景全链断言后COMMIT；仅部署affiliate、affiliate-receipts、affiliate-pilot-events，未部署真实Checkout/Webhook，未更改原live_mode。
