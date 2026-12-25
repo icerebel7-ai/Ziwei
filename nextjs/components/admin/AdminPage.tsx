@@ -30,10 +30,12 @@ import PaymentTab from './PaymentTab'
 import AnalyticsTab from './analytics/AnalyticsTab'
 import type { AnalyticsDays } from '@/api/admin'
 import { affiliateEnabled } from '@/api/affiliate'
+import AffiliateRehearsal from './AffiliateRehearsal'
 import AffiliatesTab from './AffiliatesTab'
 import { useAffiliateAccess } from '@/hooks/useAffiliateAccess'
 
-const ADMIN_TABS = new Set(['overview', 'analytics', 'cases', 'fortune', 'users', 'knowledge', 'prompts', 'articles', 'payments', ...(affiliateEnabled ? ['affiliates'] : [])])
+const rehearsalEnabled = process.env.NEXT_PUBLIC_AFFILIATE_REHEARSAL === 'true'
+const ADMIN_TABS = new Set(['overview', 'analytics', 'cases', 'fortune', 'users', 'knowledge', 'prompts', 'articles', 'payments', ...(affiliateEnabled ? ['affiliates'] : []), ...(rehearsalEnabled ? ['rehearsal'] : [])])
 
 export default function AdminPage() {
   const router = useRouter()
@@ -163,6 +165,7 @@ export default function AdminPage() {
               <CreditCard className="h-4 w-4" />
               支付设置
             </TabsTrigger>
+            {rehearsalEnabled && <TabsTrigger value="rehearsal">{t('rehearsal.title')}</TabsTrigger>}
             {pilotEnabled && <TabsTrigger value="affiliates" className="flex items-center gap-2"><Users className="h-4 w-4" aria-hidden="true" />{language === 'zh' ? '达人分销' : 'Affiliates'}</TabsTrigger>}
           </TabsList>
 
@@ -193,6 +196,7 @@ export default function AdminPage() {
           <TabsContent value="payments">
             <PaymentTab />
           </TabsContent>
+          {rehearsalEnabled && <TabsContent value="rehearsal"><AffiliateRehearsal key={user.id} userId={user.id} /></TabsContent>}
           {pilotEnabled && <TabsContent value="affiliates"><AffiliatesTab key={user.id} /></TabsContent>}
         </Tabs>
       </div>

@@ -1,6 +1,43 @@
 export type Language = 'zh' | 'en'
 
 export interface Translations {
+  rehearsal: {
+    title: string
+    intro: string
+    mode: string
+    solo: string
+    dual: string
+    create: string
+    refresh: string
+    denied: string
+    unconfirmed: string
+    independent: string
+    conflict: string
+    partner: string
+    customer: string
+    order: string
+    amounts: string
+    batch: string
+    reversal: string
+    maker: string
+    reviewer: string
+    reference: string
+    receipt: string
+    mature: string
+    draft: string
+    approve: string
+    pay: string
+    pay_unknown: string
+    reconcile: string
+    refund: string
+    state_order: string
+    state_mature: string
+    state_draft: string
+    state_approved: string
+    state_unknown: string
+    state_paid: string
+  }
+
   brandName: string
   brandSubtitle: string
 

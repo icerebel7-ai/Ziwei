@@ -65,3 +65,15 @@ export const affiliateOperations = createAffiliateOperations({
     return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('')
   },
 })
+
+
+export async function requestAffiliateRehearsal<T>(
+  userId: string,
+  body: Record<string, unknown>,
+  isMounted: () => boolean,
+) {
+  const { data: { session } } = await supabase.auth.getSession()
+  const isCurrent = () => isMounted() && actorId === userId
+  if (!isCurrent() || session?.user.id !== userId) return null
+  return invokeFunction<{ data: T }>('affiliate-rehearsal', body, { token: session.access_token, isCurrent })
+}
