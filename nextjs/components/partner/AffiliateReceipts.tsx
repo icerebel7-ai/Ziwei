@@ -36,7 +36,7 @@ export default function AffiliateReceipts({ batchId, admin, zh, onScopeLost }: {
     try {
       const result = await affiliateOperations.uploadReceipt(batchId, file, () => load(version, true))
       if (generation.current !== version || result.discarded) return
-      if (result.category === 'forbidden' || result.category === 'unauthenticated') { setItems([]); onScopeLost() }
+      if (result.category === 'forbidden' || result.category === 'unauthenticated') { setItems([]); setFile(null); onScopeLost() }
       if (result.category === 'applied') {
         if (fileInput.current) fileInput.current.value = ''
         setFile(null)
@@ -53,7 +53,7 @@ export default function AffiliateReceipts({ batchId, admin, zh, onScopeLost }: {
       const result = await affiliateOperations.downloadReceipt(item.id)
       if (generation.current !== version) return
       if (result.discarded) return
-      if (result.category === 'forbidden' || result.category === 'unauthenticated') { setItems([]); onScopeLost() }
+      if (result.category === 'forbidden' || result.category === 'unauthenticated') { setItems([]); setFile(null); onScopeLost() }
       if (!(result.data instanceof Blob)) { setMessage(t(affiliateOperationMessageKey(result))); return }
       const url = URL.createObjectURL(result.data); const link = document.createElement('a'); link.href = url
       link.download = `simulation-receipt-${item.id}.${item.mime === 'application/pdf' ? 'pdf' : item.mime === 'image/png' ? 'png' : 'jpg'}`
