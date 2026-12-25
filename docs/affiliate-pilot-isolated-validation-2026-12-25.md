@@ -45,3 +45,26 @@ node scripts/test-affiliate-pilot-local.mjs --all-sql
 
 - Standards：正向签名成功后立即核对付款记录与客户余额，退款及争议后再次核对，避免测试终点掩盖中途积分变化。复跑说明补充从专用项目读取本机密钥的命令。
 - Spec：保留原 pilot SQL 和 SQLSTATE 约束，HTTP 通过专用签名入口并覆盖异参冲突及重放；临时配置和数据只写入一次性项目。全站构建使用项目既有隔离 Staging 配置。一次性分销库缺少 sitemap 所需的匿名文章授权。
+
+## 托管 Edge 部署合同复核
+
+仅访问 Staging `nxugldclbeeuhkwoyewg`。Supabase CLI 回读 `affiliate-pilot-events` ACTIVE v2、`affiliate` ACTIVE v17。真实托管 HTTP 结果如下。
+
+| 请求 | 响应 | Supabase 请求 ID |
+| --- | --- | --- |
+| GET 专用入口 | 405，Method not allowed | `01a2ad34-ec1d-78b5-9e1b-629d741eb413` |
+| POST 无授权头 | 401，No authorization header | `01a2ad34-f14c-757e-819e-7e369ade3fbd` |
+| POST 既有合成账号 JWT、无效签名 | 401，Invalid simulation signature | `01a2ad35-3699-769a-93b4-6c02caf40671` |
+
+第三项验证请求穿过托管网关、应用身份校验及专用签名配置，到达拒签分支。只读事务查得 `restricted=false`、7 名启用成员、74 条达人记录的账号不在启用名单。直接签名入口在数据库要求 `restricted=true`、启用的管理员、客户和达人，以及有归属的 USD `test_mode` 合成订单。后台创建场景还要求整个库通过 `private.assert_affiliate_pilot_dataset()`。旧托管驱动会写共享成员名单和 restricted，因此本轮只做网关、身份及拒签检查，正向 HTTP 仍待验收。
+
+若 Owner 批准另设一次性托管环境，需确认获准的项目标识及应用环境判定方式，准备通过原全库断言的合成数据、隔离名单和专用模拟签名密钥。验收走同一套原 Edge 与 SQL，覆盖管理员命令转发、签名接受、重放、异参冲突、模拟佣金及客户余额不变。该环境无需真实 Dodo 配置。标准初始化、29 项操作模块回归和事件时间解析复跑通过。
+
+### 需要 Owner 确认的上线前提
+
+- **佣金协议**：确认每个合作的首单和复购比例、首单/限期/长期模式、限期起点、锁定规则的时点、延迟付款处理，以及调档告知与生效时间。
+- **实际净额与费用**：确认可扣费用清单与凭证、公司汇总提现／银行／换汇费用及达人出款费各由谁承担、是否分摊与如何分摊。提供可逐单关联的真实服务商账单、退款、拒付及入账样例，并确认未知费用顺延与核对方式。
+- **结算日历及异常**：确认 30 天月结与后续 V3 截批、冻结规则的适用版本，定稿时区、截批日、最低金额及计算口径、是否须银行实际入账。确定部分退款和首单资格、暂停期间计佣、终止尾款及不足抵扣金额如何处理。
+- **付款主体及控制**：确认法律主体、收款国家、达人付款渠道及币种、汇率凭证、税务处理、制单／复核／出纳权限、付款失败或结果未知时的查款与重试授权。单独批准真实对账和付款验收的范围、资金上限、回执及防重通过标准。
+
+业务状态参见 [资金条款](affiliate-money-terms-review.md)、[实施指令](affiliate-implementation-prompt.md) 和 [写入路径规格](../.scratch/affiliate-write-path/spec.md)。`affiliate-001` 继续为 `in_progress`。

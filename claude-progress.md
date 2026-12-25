@@ -1,5 +1,9 @@
 # 项目进度
 
+## 托管分销签名入口复核（2026-12-25）
+
+- Staging 专用入口 ACTIVE v2，实际 HTTP 405、无授权 401、合成 JWT 加无效签名 401。只读查得 restricted=false、7 名启用成员、74 条达人记录在名单外。托管正向验收受共享配置与数据门槛阻塞。Owner 待确认事项见 docs/affiliate-pilot-isolated-validation-2026-12-25.md。
+
 ## 分销灰度隔离验收补证（2026-12-25）
 
 - 在一次性本地数据库原样复跑 pilot SQL，分销 SQL 18 项全部通过。原 Edge handler 的签名正向 loopback HTTP、重放及失败分支均通过。共享 Staging 仍保留原 42501 数据门槛。证据见 docs/affiliate-pilot-isolated-validation-2026-12-25.md。
