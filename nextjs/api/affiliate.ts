@@ -19,11 +19,6 @@ export const createBatch = (data: { partner_id: string; currency: string; min_am
 export const updateBatchStatus = (data: { batch_id: string; status: BatchStatus; receipt_reference: string }) =>
   call<unknown>({ action: 'batch_status', ...data })
 export const syncPayments = () => call<unknown>({ action: 'sync_payments' })
-export const reviewEvent = (data: { event_id: string; cumulative_refunded_gross_minor?: number; evidence: string }) =>
-  call<unknown>({ action: 'review_event', ...data, simulation: true })
-export const releaseHold = (data: { payment_id: string; evidence: string }) =>
-  call<unknown>({ action: 'release_hold', ...data, simulation: true })
-
 export const searchAffiliateUsers = (search: string) => call<{ users: AffiliateSearchUser[] }>({ action: 'admin_users', search })
 export const getAffiliateBatchDetail = (batch_id: string) => call<AffiliateBatchDetail>({ action: 'batch_detail', batch_id })
 

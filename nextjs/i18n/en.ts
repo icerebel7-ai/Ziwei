@@ -375,6 +375,8 @@ export const en: Translations = {
     submit: 'Verify test net amount',
     netVerified: 'The net amount is verified and the order and batch were reloaded.',
     replayedNet: 'Original result replayed: the net amount was already verified; nothing ran again.',
+    eventReviewed: 'Event review saved.',
+    holdReleased: 'Order hold released.',
     partnerSaved: 'Partner access saved.',
     ruleSaved: 'Commission rule saved.',
     feeDraftSaved: 'Fee draft saved.',

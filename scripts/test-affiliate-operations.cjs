@@ -456,6 +456,57 @@ async function test(name, run) {
     assert.equal(refreshes, 1)
   })
 
+  await test('review and release use scoped envelopes and preserve exact minor units', async () => {
+    const { createAffiliateOperations } = load()
+    const requests = []
+    let refreshes = 0
+    const operations = createAffiliateOperations({
+      createRequestId: requestIds('review', 'release'),
+      transport: async request => {
+        requests.push(request)
+        if (request.action === 'release_hold') return commandResponse(request.requestId, 'conflict', 'REQUEST_CONFLICT')
+        return commandResponse(request.requestId, requests.length === 1 ? 'applied' : 'replayed', 'EVENT_REVIEWED')
+      },
+    })
+    const options = { refresh: async () => { refreshes++ } }
+    const draft = { eventId: paymentId, refundedMinor: '0050', evidence: '  simulated review  ' }
+    assert.equal((await operations.reviewEvent(draft, options)).category, 'applied')
+    assert.equal((await operations.reviewEvent({ ...draft, refundedMinor: '50' }, options)).category, 'replayed')
+    assert.equal(requests[0].requestId, requests[1].requestId)
+    assert.equal(requests[0].payload.cumulative_refunded_gross_minor, 50)
+    assert.equal(requests[0].payload.evidence, 'simulated review')
+    assert.equal((await operations.releaseHold({ paymentId, evidence: ' review ' }, options)).category, 'conflict')
+    assert.equal((await operations.reviewEvent({ ...draft, refundedMinor: '1.2' })).category, 'invalid')
+    assert.equal(refreshes, 2)
+    assert.equal(requests.length, 3)
+  })
+
+  await test('review scope blocks writes after 403 and discards a late hold response after account switch', async () => {
+    const { createAffiliateOperations } = load()
+    let identity = 'one'
+    let resolve
+    const seen = []
+    const operations = createAffiliateOperations({
+      identity: () => identity,
+      createRequestId: requestIds('review-denied', 'hold-late'),
+      transport: async request => {
+        seen.push(request.action)
+        if (request.action === 'review_event') return { data: null, error: { status: 403 } }
+        return new Promise(complete => { resolve = complete })
+      },
+    })
+    const hold = { paymentId, evidence: 'simulation' }
+    const options = { refresh: async () => assert.fail('stale command refreshed data') }
+    assert.equal((await operations.reviewEvent({ eventId: paymentId, refundedMinor: '', evidence: 'simulation' })).category, 'forbidden')
+    assert.equal((await operations.releaseHold(hold, options)).category, 'forbidden')
+    identity = 'two'
+    const pending = operations.releaseHold(hold, options)
+    identity = 'three'
+    resolve(commandResponse('hold-late', 'applied', 'HOLD_RELEASED'))
+    assert.equal((await pending).discarded, true)
+    assert.deepEqual(seen, ['review_event', 'release_hold'])
+  })
+
   console.log(`Passed ${count} affiliate operations checks`)
 })().catch(error => {
   console.error(error.message)

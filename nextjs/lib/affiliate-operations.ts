@@ -24,12 +24,14 @@ export interface AffiliateTransportResponse<T> {
   error: AffiliateOperationError | null
 }
 
-type AffiliateAction = 'verify_net' | 'save_settings' | 'admin_upsert' | 'save_rules'
+type AffiliateAction = 'verify_net' | 'save_settings' | 'admin_upsert' | 'save_rules' | 'review_event' | 'release_hold'
 const SUCCESS_CODE: Record<AffiliateAction, string> = {
   verify_net: 'NET_VERIFIED',
   save_settings: 'FEE_DRAFT_SAVED',
   admin_upsert: 'PARTNER_SAVED',
   save_rules: 'RULE_SAVED',
+  review_event: 'EVENT_REVIEWED',
+  release_hold: 'HOLD_RELEASED',
 }
 
 export interface AffiliateCommandEnvelope {
@@ -109,7 +111,20 @@ interface PartnerDraft {
   status: string
 }
 
+interface ReviewEventDraft {
+  eventId: string
+  refundedMinor: string
+  evidence: string
+}
+
+interface ReleaseHoldDraft {
+  paymentId: string
+  evidence: string
+}
+
 export interface AffiliateOperations {
+  reviewEvent(input: ReviewEventDraft, options?: VerifyNetOptions): Promise<AffiliateCommandResult<AffiliateOverview>>
+  releaseHold(input: ReleaseHoldDraft, options?: VerifyNetOptions): Promise<AffiliateCommandResult<AffiliateOverview>>
   savePartner(input: PartnerDraft, options?: VerifyNetOptions): Promise<AffiliateCommandResult<AffiliateOverview>>
   saveRule(input: RuleDraft, options?: VerifyNetOptions): Promise<AffiliateCommandResult<AffiliateOverview>>
   restoreAccess(): void
@@ -285,6 +300,8 @@ export function affiliateOperationMessageKey(result: AffiliateCommandResult): Tr
     if (result.code === 'INVALID_RESPONSE') return 'affiliateOperations.invalidResponse'
     return 'affiliateOperations.responseUnconfirmed'
   }
+  if (result.code === 'EVENT_REVIEWED') return 'affiliateOperations.eventReviewed'
+  if (result.code === 'HOLD_RELEASED') return 'affiliateOperations.holdReleased'
   if (result.code === 'PARTNER_SAVED') return 'affiliateOperations.partnerSaved'
   if (result.code === 'RULE_SAVED') return 'affiliateOperations.ruleSaved'
   if (result.code === 'FEE_DRAFT_SAVED') return 'affiliateOperations.feeDraftSaved'
@@ -372,6 +389,25 @@ export function createAffiliateOperations(deps: AffiliateOperationsDeps): Affili
       partner_id: partnerId || null, first_bps: firstBps, repeat_bps: repeatBps,
       mode: input.mode, months,
     }, options)
+  }
+
+  async function reviewEvent(input: ReviewEventDraft, options: VerifyNetOptions = {}) {
+    const eventId = input.eventId.trim().toLowerCase()
+    const evidence = input.evidence.trim()
+    const hasAmount = input.refundedMinor.trim() !== ''
+    const refundedMinor = hasAmount ? amount(input.refundedMinor) : null
+    if (!UUID.test(eventId) || evidence.length < 3 || (hasAmount && refundedMinor === null)) return invalidDraft()
+    return submit('review_event', {
+      event_id: eventId, evidence, simulation: true,
+      ...(hasAmount ? { cumulative_refunded_gross_minor: refundedMinor } : {}),
+    }, options)
+  }
+
+  async function releaseHold(input: ReleaseHoldDraft, options: VerifyNetOptions = {}) {
+    const paymentId = input.paymentId.trim().toLowerCase()
+    const evidence = input.evidence.trim()
+    if (!UUID.test(paymentId) || evidence.length < 3) return invalidDraft()
+    return submit('release_hold', { payment_id: paymentId, evidence, simulation: true }, options)
   }
 
   async function saveFeeDraft(input: Record<string, string>, options: VerifyNetOptions = {}) {
@@ -519,5 +555,5 @@ export function createAffiliateOperations(deps: AffiliateOperationsDeps): Affili
     }
   }
 
-  return { verifyNet, saveFeeDraft, savePartner, saveRule, restoreAccess: () => { blocked.delete(deps.identity?.()) } }
+  return { verifyNet, saveFeeDraft, savePartner, saveRule, reviewEvent, releaseHold, restoreAccess: () => { blocked.delete(deps.identity?.()) } }
 }

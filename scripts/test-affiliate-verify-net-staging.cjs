@@ -26,14 +26,14 @@ async function account(kind, admin = false) {
   return { id: created.user.id, email, token: session.session.access_token }
 }
 
-async function payment(customer, index) {
+async function payment(customer, index, paidAt = new Date(Date.now() - 40 * 86400000)) {
   const id = crypto.randomUUID()
   const code = `cm_http_${tag}_${index}`
   await ok(db.from('payment_logs').insert({
     id, user_id: customer, package_id: 'simulation', amount: 100, credits: 10,
     status: 'completed', provider: 'dodo', environment: 'test_mode', currency: 'USD',
     provider_payment_id: code, provider_amount: 100, provider_currency: 'USD',
-    fulfillment_status: 'fulfilled', credited_at: new Date(Date.now() - 40 * 86400000).toISOString(),
+    fulfillment_status: 'fulfilled', credited_at: paidAt.toISOString(),
   }))
   const commission = await ok(db.from('affiliate_commissions').select('id').eq('payment_id', id).single())
   return { id, commissionId: commission.id }
@@ -232,12 +232,43 @@ async function main() {
   assert.equal(partnerAfter.status, 'suspended')
   pass('partner envelope updates the existing fixture and replays without another update')
 
+  const heldPayment = await payment(customer.id, 5, new Date())
+  const holdCommand = { action: 'release_hold', requestId: crypto.randomUUID(), payload: {
+    payment_id: heldPayment.id, evidence: 'SIMULATED HOLD REVIEW', simulation: true,
+  } }
+  assert.equal((await call(admin2.token, holdCommand)).status, 400)
+  const restorePartner = { ...partnerCommand, requestId: crypto.randomUUID(), payload: { ...partnerCommand.payload, status: 'active' } }
+  assert.equal((await call(admin2.token, restorePartner)).body.category, 'applied')
+  const releases = await Promise.all([call(admin2.token, holdCommand), call(admin2.token, holdCommand)])
+  assert.deepEqual(releases.map(item => item.body.category).sort(), ['applied', 'replayed'])
+  assert.equal((await call(admin2.token, { ...holdCommand, payload: { ...holdCommand.payload, evidence: 'CHANGED HOLD EVIDENCE' } })).status, 409)
+  const heldAfter = await ok(db.from('affiliate_commissions').select('state').eq('id', heldPayment.commissionId).single())
+  assert.equal(heldAfter.state, 'pending_net')
+  pass('hold release is blocked until reactivation and concurrent replay does not release again')
+
   const invalidFee = { action: 'save_settings', requestId: crypto.randomUUID(),
     payload: { feePolicy: { withdrawal: 'company', bank: 'invalid', partner_transfer: 'unconfirmed' } } }
   const invalidFeeResponse = await call(admin2.token, invalidFee)
   assert.equal(invalidFeeResponse.status, 400)
   assert.equal(invalidFeeResponse.body.error.code, 'INVALID_COMMAND')
   pass('fee envelope rejects unsupported choices without changing shared settings')
+
+  const webhook = `cm_refund_${tag}`
+  await ok(db.rpc('record_affiliate_provider_event', {
+    p_environment: 'test_mode', p_webhook_id: webhook, p_event_type: 'refund.succeeded',
+    p_provider_payment_id: `cm_http_${tag}_1`, p_provider_event_id: webhook,
+    p_amount_minor: 5000, p_currency: 'USD',
+  }))
+  const event = await ok(db.from('affiliate_provider_events').select('id').eq('webhook_id', webhook).single())
+  const review = { action: 'review_event', requestId: crypto.randomUUID(),
+    payload: { event_id: event.id, evidence: 'SIMULATED REFUND REVIEW', simulation: true, cumulative_refunded_gross_minor: 5000 } }
+  const reviews = await Promise.all([call(admin2.token, review), call(admin2.token, review)])
+  assert.deepEqual(reviews.map(item => item.body.category).sort(), ['applied', 'replayed'])
+  assert.equal((await call(ordinary.token, review)).status, 403)
+  assert.equal((await call(admin2.token, { ...review, payload: { ...review.payload, cumulative_refunded_gross_minor: 6000 } })).status, 409)
+  const refundRows = await ok(db.from('affiliate_ledger').select('delta_minor').eq('commission_id', payment1.commissionId).eq('kind', 'refund'))
+  assert.deepEqual(refundRows, [{ delta_minor: -1800 }])
+  pass('concurrent refund reviews append one reversal and reject unauthorized or changed requests')
 
   console.log(`Passed ${checks} verify-net Staging HTTP checks.`)
 }

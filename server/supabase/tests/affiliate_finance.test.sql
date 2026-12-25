@@ -4,7 +4,7 @@ DO $$
 DECLARE
  admin_id uuid:=gen_random_uuid(); partner_user uuid:=gen_random_uuid(); outsider uuid:=gen_random_uuid(); customer uuid:=gen_random_uuid();
  v_partner_id uuid:=gen_random_uuid(); v_payment_id uuid:=gen_random_uuid(); payment2 uuid:=gen_random_uuid();
- v_commission_id uuid; v_batch_id uuid; v_event_id uuid; r jsonb; amount bigint; token text:=substr(gen_random_uuid()::text,1,8);
+ v_commission_id uuid; v_batch_id uuid; v_event_id uuid; review_request uuid:=gen_random_uuid(); r jsonb; amount bigint; token text:=substr(gen_random_uuid()::text,1,8);
 BEGIN
  INSERT INTO auth.users(id,email,created_at,email_confirmed_at,raw_user_meta_data) VALUES
  (admin_id,admin_id||'@example.invalid',now(),now(),'{}'),
@@ -60,8 +60,12 @@ BEGIN
  PERFORM public.record_affiliate_provider_event('test_mode','evt_'||token,'refund.succeeded','sim_pay_'||token,'refund_'||token,5000,'USD');
  SELECT e.id INTO v_event_id FROM public.affiliate_provider_events e WHERE e.webhook_id='evt_'||token;
  IF (SELECT count(*) FROM public.affiliate_provider_events e WHERE e.webhook_id='evt_'||token)<>1 THEN RAISE EXCEPTION 'event dedupe failed'; END IF;
- PERFORM public.affiliate_finance(admin_id,'review_event',jsonb_build_object('event_id',v_event_id,'simulation',true,'evidence','SIMULATED REFUND','cumulative_refunded_gross_minor',5000));
- PERFORM public.affiliate_finance(admin_id,'review_event',jsonb_build_object('event_id',v_event_id,'simulation',true,'evidence','SIMULATED REFUND','cumulative_refunded_gross_minor',5000));
+ r:=public.affiliate_review_command(admin_id,review_request,'review_event',jsonb_build_object('event_id',v_event_id,'simulation',true,'evidence','SIMULATED REFUND','cumulative_refunded_gross_minor',5000));
+ IF r->>'code' IS DISTINCT FROM 'EVENT_REVIEWED' THEN RAISE EXCEPTION 'review did not apply'; END IF;
+ r:=public.affiliate_review_command(admin_id,review_request,'review_event',jsonb_build_object('event_id',v_event_id,'simulation',true,'evidence','SIMULATED REFUND','cumulative_refunded_gross_minor',5000));
+ IF r->>'category' IS DISTINCT FROM 'replayed' THEN RAISE EXCEPTION 'review did not replay'; END IF;
+ r:=public.affiliate_review_command(admin_id,review_request,'review_event',jsonb_build_object('event_id',v_event_id,'simulation',true,'evidence','SIMULATED REFUND','cumulative_refunded_gross_minor',6000));
+ IF r->>'code' IS DISTINCT FROM 'REQUEST_CONFLICT' OR (SELECT count(*) FROM public.affiliate_finance_audit WHERE actor_id=admin_id AND action='review_event')<>1 THEN RAISE EXCEPTION 'refund conflict or replay modified audit'; END IF;
  SELECT c.reversed_minor INTO amount FROM public.affiliate_commissions c WHERE c.payment_id=v_payment_id;
  r:=public.affiliate_finance(partner_user,'partner_overview','{}');
  IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(r->'summary') v WHERE v->>'currency'='USD' AND v->'company_before_aggregate_minor'='null'::jsonb) THEN RAISE EXCEPTION 'refund retain incorrectly claimed known'; END IF;

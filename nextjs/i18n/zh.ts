@@ -375,6 +375,8 @@ export const zh: Translations = {
     submit: '核验测试净额',
     netVerified: '净额已核实，订单和批次已重新读取。',
     replayedNet: '原结果重放：净额已核实，没有再次执行。',
+    eventReviewed: '事件复核已保存。',
+    holdReleased: '订单待审状态已释放。',
     partnerSaved: '达人资格已保存。',
     ruleSaved: '佣金规则已保存。',
     feeDraftSaved: '费用草案已保存。',

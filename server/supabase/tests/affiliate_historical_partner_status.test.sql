@@ -2,6 +2,7 @@
 BEGIN;
 DO $$
 DECLARE
+ hold_request uuid:=gen_random_uuid();
  a uuid:=gen_random_uuid(); terminated_user uuid:=gen_random_uuid(); suspended_user uuid:=gen_random_uuid(); buyer1 uuid:=gen_random_uuid(); buyer2 uuid:=gen_random_uuid();
  pt uuid:=gen_random_uuid(); ps uuid:=gen_random_uuid(); oldpay uuid:=gen_random_uuid(); newpay uuid:=gen_random_uuid(); suspendedpay uuid:=gen_random_uuid(); p_event uuid; n text:=upper(substr(gen_random_uuid()::text,1,8)); r jsonb;
 BEGIN
@@ -47,7 +48,12 @@ BEGIN
  SELECT id INTO p_event FROM public.affiliate_provider_events WHERE webhook_id='hist_won_'||n;
  PERFORM public.affiliate_finance(a,'review_event',jsonb_build_object('event_id',p_event,'evidence','SIMULATED WON','simulation',true));
  IF (SELECT state FROM public.affiliate_commissions WHERE payment_id=suspendedpay)<>'held' THEN RAISE EXCEPTION 'dispute resolution bypassed suspension review'; END IF;
- PERFORM public.affiliate_finance(a,'release_hold',jsonb_build_object('payment_id',suspendedpay,'evidence','SIMULATED REACTIVATION REVIEW','simulation',true));
+ r:=public.affiliate_review_command(a,hold_request,'release_hold',jsonb_build_object('payment_id',suspendedpay,'evidence','SIMULATED REACTIVATION REVIEW','simulation',true));
+ IF r->>'code' IS DISTINCT FROM 'HOLD_RELEASED' THEN RAISE EXCEPTION 'hold command did not apply'; END IF;
+ r:=public.affiliate_review_command(a,hold_request,'release_hold',jsonb_build_object('payment_id',suspendedpay,'evidence','SIMULATED REACTIVATION REVIEW','simulation',true));
+ IF r->>'category' IS DISTINCT FROM 'replayed' THEN RAISE EXCEPTION 'hold command did not replay'; END IF;
+ r:=public.affiliate_review_command(a,hold_request,'release_hold',jsonb_build_object('payment_id',suspendedpay,'evidence','SIMULATED CHANGED EVIDENCE','simulation',true));
+ IF r->>'code' IS DISTINCT FROM 'REQUEST_CONFLICT' OR (SELECT count(*) FROM public.affiliate_finance_audit WHERE actor_id=a AND action='release_hold')<>1 THEN RAISE EXCEPTION 'hold replay or conflict modified audit'; END IF;
  IF (SELECT state FROM public.affiliate_commissions WHERE payment_id=suspendedpay)<>'pending_net' THEN RAISE EXCEPTION 'hold not released to net pending'; END IF;
  PERFORM public.affiliate_finance(a,'verify_net',jsonb_build_object('payment_id',suspendedpay,'currency','USD','gross_minor',10000,'tax_minor',0,'payment_fee_minor',1000,'fx_fee_minor',0,'evidence','SIMULATED NET','simulation',true));
  IF NOT EXISTS(SELECT 1 FROM public.affiliate_commissions WHERE payment_id=suspendedpay AND state='verified' AND commission_minor=3600 AND hold_released_at IS NOT NULL AND rule_snapshot->>'mode'='limited') THEN RAISE EXCEPTION 'reviewed commission not verified or limited logic lost'; END IF;
