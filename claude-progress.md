@@ -6,6 +6,8 @@
 - V3 后续工作流（达人档案/协议、退款案件、半月结算、独立复核、线下付款）不在本规格实现范围；明确未改 30 天冻结、净额计佣、单一 admin 或仅模拟付款，也未启用真实付款。PRD 中 14/15 天、$20 门槛和截批时刻须由服务端按确认后的策略版本决定。
 - 仓库没有 issue tracker 配置（无 `docs/agents/issue-tracker.md`），`gh` 也未登录；本规格按 skill 的内置本地 Markdown 约定保存，未创建 GitHub issue。正式发布前需运行 `setup-matt-pocock-skills` 配置 tracker，再迁移为单一 issue。
 - 未改应用代码或数据库。此前本轮开工 `./init.sh` 通过，归因 19 项、管理入口呈现 6 项和批次 CSV 检查通过；`affiliate-001` 保持 `in_progress`。
+- 用户确认了 7 张垂直切片及依赖后，票据已按本地 Markdown 约定发布到 `.scratch/affiliate-write-path/issues/01-...` 至 `07-...`，均 `Status: ready-for-agent`。02 依赖 01；03–06 在 02 后并行；07 等待 03–06。尚未开始实现。
+- 逻辑原型已在独立分支 `prototype/affiliate-request-lifecycle` 提交（`b7f7936`），未并入 `v1.0.0`，也没有把原型里的行为当成已验证决定。
 
 ## 正式站三账号受限灰度已发布并验收（2026-11-03）
 
