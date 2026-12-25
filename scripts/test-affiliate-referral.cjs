@@ -19,6 +19,10 @@ function load(relative, globals = {}) {
   const source = fs.readFileSync(path.join(__dirname, '..', relative), 'utf8')
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } })
   const context = { exports: {}, URL, URLSearchParams, AbortController, setTimeout, clearTimeout, Date: TestDate,
+    require: name => {
+      assert.equal(name, './affiliate-operations')
+      return load('nextjs/lib/affiliate-operations.ts')
+    },
     process: { env: { NEXT_PUBLIC_AFFILIATE_ENABLED: 'true', NEXT_PUBLIC_SUPABASE_URL: 'https://test.invalid', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'anonymous-key' } }, ...globals }
   vm.runInNewContext(compiled.outputText, context, { filename: relative })
   return context.exports
@@ -33,7 +37,10 @@ function setup() {
   const fetch = async (url, options) => {
     const body = JSON.parse(options.body)
     calls.push({ url, body, headers: options.headers })
-    const response = await handler(body)
+    const data = await handler(body)
+    const response = body.action === 'bind_signup' && data
+      ? { requestId: body.requestId, category: 'applied', code: 'SIGNUP_BINDING_CHECKED', data }
+      : data
     return { ok: true, json: async () => response }
   }
   const globals = { window, fetch }
@@ -125,7 +132,7 @@ function candidate(token) { return { token, expires_at: new Date(now + 30 * DAY)
     await callback.bindStoredAffiliate('user-session-token')
     const request = f.calls.find(item => item.body.action === 'bind_signup')
     assert.equal(request.headers.Authorization, 'Bearer user-session-token')
-    assert.equal(request.body.intent_token, INTENT)
+    assert.equal(request.body.payload.intent_token, INTENT)
     assert.equal(request.body.user_id, undefined)
     assert.equal(f.window.sessionStorage.getItem('whatsfate_affiliate_signup_intent'), null)
   })

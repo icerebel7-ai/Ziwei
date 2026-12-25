@@ -363,6 +363,21 @@ export interface Translations {
   }
 
   affiliateOperations: {
+    pilotDispute: string
+    pilotTitle: string
+    pilotInstructions: string
+    pilotPartner: string
+    pilotChoosePartner: string
+    pilotCreate: string
+    pilotSuccess: string
+    pilotMature: string
+    pilotRefund: string
+    pilotRestart: string
+    pilotPaymentId: string
+    pilotChecking: string
+    pilotPartnerAccess: string
+    pilotPartnerInstructions: string
+    incompleteBatch: string
     title: string
     help: string
     testOrder: string

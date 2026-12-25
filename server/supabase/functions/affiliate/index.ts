@@ -32,6 +32,7 @@ serve(async (req) => {
     if (!body || typeof body !== 'object' || Array.isArray(body)) return jsonError('Invalid request', 400)
     const { action, ...rest } = body
     const commandRequest = typeof action === 'string' && (action === 'verify_net'
+      || (action === 'bind_signup' && ('requestId' in body || 'payload' in body))
       || settingsCommands.has(action) || reviewCommands.has(action) || batchCommands.has(action) || remainingCommands.has(action))
     let payload: Record<string, unknown> = rest
     let commandRequestId = ''
@@ -80,10 +81,13 @@ serve(async (req) => {
       if (!['succeeded','refund','dispute'].includes(String(payload.event_action))) return jsonError('Invalid simulation request', 400, 'INVALID_COMMAND', commandRequestId)
       const secret = Deno.env.get('AFFILIATE_PILOT_WEBHOOK_KEY')
       if (!secret) return jsonError('Simulation is not configured', 503)
-      const event = { action: payload.event_action, payment_id: payload.payment_id, amount_minor: payload.amount_minor, currency: 'USD', occurred_at: payload.occurred_at,
-        ...(payload.event_type ? { event_type: payload.event_type, provider_event_id: payload.provider_event_id } : {}) }
+      const event = {
+        action: payload.event_action, payment_id: payload.payment_id,
+        amount_minor: payload.amount_minor, currency: 'USD', occurred_at: payload.occurred_at,
+        ...(payload.event_action !== 'succeeded' ? { event_type: payload.event_type, provider_event_id: payload.provider_event_id } : {}),
+      }
       const rawEvent = JSON.stringify(event)
-      const id = `pilot_sim_ui_${actorId}_${commandRequestId}`
+      const id = `pilot_sim_ui_${actorId}_${commandRequestId.toLowerCase()}`
       const timestamp = String(Math.floor(Date.now() / 1000))
       const key = await crypto.subtle.importKey('raw', Uint8Array.from(atob(secret.replace(/^whsec_/, '')), ch => ch.charCodeAt(0)), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
       const signature = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`${id}.${timestamp}.${rawEvent}`)))))
@@ -103,7 +107,9 @@ serve(async (req) => {
       const args = { p_actor_id: actorId, p_request_id: commandRequestId, p_payload: payload }
       const command = action === 'verify_net'
         ? await supabase.rpc('affiliate_verify_net_command', args)
-        : await supabase.rpc(reviewCommands.has(action) ? 'affiliate_review_command'
+        : action === 'bind_signup'
+          ? await supabase.rpc('affiliate_bind_signup_command', args)
+          : await supabase.rpc(reviewCommands.has(action) ? 'affiliate_review_command'
           : batchCommands.has(action) ? 'affiliate_batch_command'
           : remainingCommands.has(action) ? 'affiliate_remaining_command' : 'affiliate_admin_settings_command', { ...args, p_action: action })
       if (command.error) {

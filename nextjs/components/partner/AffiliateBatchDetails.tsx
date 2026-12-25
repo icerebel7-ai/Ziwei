@@ -68,7 +68,7 @@ export default function AffiliateBatchDetails({ batchId, language, admin }: { ba
       if (!response.data) {
         if (response.category === 'unauthenticated' || response.category === 'forbidden') setLoaded(null)
         throw new Error(response.code === 'INCOMPLETE_BATCH'
-          ? (zh ? '批次金额或历史组成无法核对，暂不能导出。' : 'Batch composition does not reconcile. Export unavailable.')
+          ? (t('affiliateOperations.incompleteBatch'))
           : t(affiliateOperationMessageKey(response)))
       }
       const data = response.data

@@ -1,3 +1,5 @@
+import { bindAffiliateSignup, type AffiliateCommandEnvelopeResponse } from './affiliate-operations'
+
 // These are candidates only. The server decides eligibility and fixes attribution at registration.
 const CANDIDATE_KEY = 'whatsfate_affiliate_candidate'
 const INTENT_KEY = 'whatsfate_affiliate_signup_intent'
@@ -159,7 +161,8 @@ export async function bindStoredAffiliate(accessToken: string): Promise<void> {
   if (!affiliateAttributionEnabled || !accessToken || typeof window === 'undefined') return
   const intent = getSignupIntent()
   if (!intent) return
-  const result = await request<{ bound: boolean; reason: string }>({ action: 'bind_signup', intent_token: intent.token }, accessToken)
+  const result = await bindAffiliateSignup(intent.token, command =>
+    request<AffiliateCommandEnvelopeResponse<{ bound: boolean; reason: string }>>(command, accessToken))
   if (result && ['bound', 'already_bound', 'existing_user', 'invalid_intent', 'partner_unavailable'].includes(result.reason)) {
     // Do not clear a different flow that may have started while this request was pending.
     if (getSignupIntent()?.token !== intent.token) return

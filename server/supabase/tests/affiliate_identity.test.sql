@@ -59,8 +59,13 @@ BEGIN
   v_intent:=r->>'intent_token';
   INSERT INTO auth.users(id,email,created_at,email_confirmed_at,raw_user_meta_data)
     VALUES(v_oauth,v_oauth||'@example.invalid',clock_timestamp(),clock_timestamp(),'{}');
-  r:=public.affiliate_identity(v_oauth,'bind_signup',jsonb_build_object('intent_token',v_intent));
-  IF r->>'bound' IS DISTINCT FROM 'true' OR NOT EXISTS(SELECT 1 FROM public.affiliate_attributions WHERE user_id=v_oauth AND partner_id=v_pb AND source='manual') THEN RAISE EXCEPTION 'manual/OAuth binding failed'; END IF;
+  r:=public.affiliate_bind_signup_command(v_oauth,v_intent::uuid,jsonb_build_object('intent_token',upper(v_intent)));
+  IF r->>'category' IS DISTINCT FROM 'applied' OR r#>>'{data,bound}' IS DISTINCT FROM 'true'
+    OR NOT EXISTS(SELECT 1 FROM public.affiliate_attributions WHERE user_id=v_oauth AND partner_id=v_pb AND source='manual') THEN RAISE EXCEPTION 'manual/OAuth binding failed'; END IF;
+  IF public.affiliate_bind_signup_command(v_oauth,v_intent::uuid,jsonb_build_object('intent_token',v_intent))
+    IS DISTINCT FROM jsonb_set(r,'{category}','"replayed"') THEN RAISE EXCEPTION 'signup command did not replay original binding'; END IF;
+  IF public.affiliate_bind_signup_command(v_oauth,v_intent::uuid,jsonb_build_object('intent_token',gen_random_uuid()))->>'code'
+    IS DISTINCT FROM 'REQUEST_CONFLICT' THEN RAISE EXCEPTION 'signup command reused with a different intent'; END IF;
   INSERT INTO auth.users(id,email,created_at,email_confirmed_at,raw_user_meta_data)
     VALUES(v_other,v_other||'@example.invalid',clock_timestamp(),clock_timestamp(),'{}');
   r:=public.affiliate_identity(v_other,'bind_signup',jsonb_build_object('intent_token',v_intent));

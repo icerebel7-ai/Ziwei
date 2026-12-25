@@ -512,7 +512,7 @@ async function test(name, run) {
     const requests = []
     let refreshes = 0
     const operations = createAffiliateOperations({
-      createRequestId: requestIds('create-batch', 'change-batch'),
+      createRequestId: requestIds('create-batch', 'next-batch', 'change-batch'),
       transport: async request => {
         requests.push(request)
         return request.action === 'create_batch'
@@ -529,7 +529,7 @@ async function test(name, run) {
       status: 'approved', receiptReference: '',
     }, options)
     assert.equal(result.category, 'conflict')
-    assert.equal(requests[0].requestId, requests[1].requestId)
+    assert.notEqual(requests[0].requestId, requests[1].requestId)
     assert.equal(requests[0].payload.min_amount, 50)
     assert.equal(requests[0].payload.simulation, true)
     assert.equal(requests[2].payload.expected_status, 'draft')
@@ -548,16 +548,20 @@ async function test(name, run) {
       resourceTransport: async (_endpoint, body) => {
         requests.push(body)
         if (requests.length === 1) return failure(503, 'INTERRUPTED')
-        if (body.action === 'upload') return { data: { receipt_id: paymentId }, error: null }
+        if (body.action === 'upload') return { data: { requestId: body.requestId, category: 'applied', code: 'RECEIPT_SAVED', data: { receipt_id: paymentId } }, error: null }
         if (requests.length === 3) return { data: { batch: { id: paymentId } }, error: null }
         return failure(403, 'FORBIDDEN')
       },
     })
     const file = { type: 'application/pdf', size: 3 }
     assert.equal((await operations.uploadReceipt(paymentId, file)).category, 'unknown')
-    assert.equal((await operations.uploadReceipt(paymentId, file, async () => { refreshes++ })).category, 'applied')
+    const responses = await Promise.all([
+      operations.uploadReceipt(paymentId, file, async () => { refreshes++ }),
+      operations.uploadReceipt(paymentId, file, async () => { refreshes++ }),
+    ])
+    assert.deepEqual(responses.map(response => response.category), ['applied', 'applied'])
     assert.equal(refreshes, 1)
-    assert.equal(requests[0].request_id, requests[1].request_id)
+    assert.equal(requests[0].requestId, requests[1].requestId)
     assert.equal((await operations.batchDetail(paymentId)).category, 'applied')
     assert.equal((await operations.batchDetail(paymentId)).category, 'forbidden')
     assert.equal(requests.length, 4)

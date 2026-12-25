@@ -621,6 +621,13 @@ export function createAffiliateOperations(deps: AffiliateOperationsDeps): Affili
       if (result.category === 'applied' || result.category === 'replayed' || result.category === 'conflict' || result.category === 'invalid') {
         terminal.add(intentKey)
       }
+      if (action === 'create_batch' && (result.category === 'applied' || result.category === 'replayed')) {
+        requestIds.delete(intentKey)
+        terminal.delete(intentKey)
+        if (storageKey) {
+          try { deps.removeStoredRequest?.(storageKey) } catch { /* The server receipt remains replayable. */ }
+        }
+      }
       const shouldRefresh = result.category === 'applied' || result.category === 'replayed'
         || (result.category === 'conflict' && result.code === 'VERSION_CHANGED')
       if (shouldRefresh && options.refresh) {
@@ -664,6 +671,7 @@ export function createAffiliateOperations(deps: AffiliateOperationsDeps): Affili
     }, options)
   }
 
+  const receiptUploads = new Map<string, Promise<AffiliateCommandResult<{ receipt_id: string }>>>()
   const receiptRequests = new Map<string, string>()
 
   function discarded<T>(requestId = ''): AffiliateCommandResult<T> {
@@ -725,23 +733,36 @@ export function createAffiliateOperations(deps: AffiliateOperationsDeps): Affili
     let encoded
     try { encoded = await deps.encodeReceipt?.(file) } catch { /* The file could not be read. */ }
     if (scope !== deps.identity?.()) return discarded()
+    if (blocked.has(scope)) return discarded()
     if (!encoded) return { category: 'invalid', code: 'INVALID_RECEIPT_FILE', message: '', requestId: '' }
     const key = `affiliate-receipt:${actor}:${batchId}:${encoded.digest}`
+    const uploadKey = JSON.stringify([scope, key])
+    const running = receiptUploads.get(uploadKey)
+    if (running) return running
     let requestId = receiptRequests.get(key)
     try { requestId ||= deps.storage?.getItem(key) ?? undefined } catch { /* Use the in-memory request. */ }
     requestId ||= createRequestId()
     receiptRequests.set(key, requestId)
     try { deps.storage?.setItem(key, requestId) } catch { /* Use the in-memory request. */ }
-    const result = await resource<{ receipt_id: string }>('affiliate-receipts', {
-      action: 'upload', batch_id: batchId, request_id: requestId, mime: file.type, content: encoded.content,
-    }, 'RECEIPT_SAVED', requestId, scope)
-    if (!result.data || !UUID.test(result.data.receipt_id)) {
-      return result.category === 'applied' ? { category: 'unknown', code: 'INVALID_RESPONSE', message: '', requestId } : result
+    const upload = (async (): Promise<AffiliateCommandResult<{ receipt_id: string }>> => {
+      const result = await resource<{ requestId: string; category: 'applied' | 'replayed'; code: string; data: { receipt_id: string } }>('affiliate-receipts', {
+        action: 'upload', requestId, payload: { batch_id: batchId, mime: file.type, content: encoded.content },
+      }, 'RECEIPT_SAVED', requestId, scope)
+      if (result.data?.requestId !== requestId || result.data.code !== 'RECEIPT_SAVED' || !['applied', 'replayed'].includes(result.data.category) || !UUID.test(result.data.data?.receipt_id)) {
+        return result.category === 'applied' ? { category: 'unknown', code: 'INVALID_RESPONSE', message: '', requestId } : { ...result, data: undefined }
+      }
+      const saved = { ...result, category: result.data.category, data: result.data.data }
+      receiptRequests.delete(key)
+      try { deps.removeStoredRequest?.(key) } catch { /* The committed receipt remains replayable. */ }
+      try { await refresh?.() } catch { return scope !== deps.identity?.() ? discarded(requestId) : { ...saved, refreshFailed: true } }
+      return scope !== deps.identity?.() ? discarded(requestId) : saved
+    })()
+    receiptUploads.set(uploadKey, upload)
+    try {
+      return await upload
+    } finally {
+      receiptUploads.delete(uploadKey)
     }
-    receiptRequests.delete(key)
-    try { deps.removeStoredRequest?.(key) } catch { /* The committed receipt remains replayable. */ }
-    try { await refresh?.() } catch { return scope !== deps.identity?.() ? discarded(requestId) : { ...result, refreshFailed: true } }
-    return scope !== deps.identity?.() ? discarded(requestId) : result
   }
 
   return {
@@ -755,4 +776,16 @@ export function createAffiliateOperations(deps: AffiliateOperationsDeps): Affili
     listReceipts: batchId => resource('affiliate-receipts', { action: 'list', batch_id: batchId }, 'RECEIPTS_LISTED'),
     downloadReceipt: receiptId => resource('affiliate-receipts', { action: 'download', receipt_id: receiptId }, 'RECEIPT_DOWNLOADED'),
     verifyNet, saveFeeDraft, savePartner, saveRule, reviewEvent, releaseHold, createBatch, changeBatchStatus, restoreAccess: () => { blocked.delete(deps.identity?.()) } }
+}
+
+
+export async function bindAffiliateSignup(
+  intentToken: string,
+  transport: (command: { action: 'bind_signup'; requestId: string; payload: { intent_token: string } }) => Promise<AffiliateCommandEnvelopeResponse<{ bound: boolean; reason: string }> | null>,
+) {
+  if (!UUID.test(intentToken)) return null
+  const requestId = intentToken.toLowerCase()
+  const result = await transport({ action: 'bind_signup', requestId, payload: { intent_token: requestId } })
+  return result?.requestId === requestId && result.code === 'SIGNUP_BINDING_CHECKED'
+    && (result.category === 'applied' || result.category === 'replayed') ? result.data ?? null : null
 }

@@ -204,7 +204,7 @@ const server = createServer(async (req, res) => {
     const handler = handlers.get(req.url)
     if (!handler) { res.writeHead(404).end(); return }
     const response = await handler(new Request(origin + req.url, {
-      method: req.method, headers: req.headers, body: Buffer.concat(chunks),
+      method: req.method, headers: req.headers, body: req.method === 'POST' ? Buffer.concat(chunks) : undefined,
     }))
     res.writeHead(response.status, Object.fromEntries(response.headers))
     res.end(Buffer.from(await response.arrayBuffer()))
@@ -249,6 +249,12 @@ try {
   assert.equal((await command('pilot_event', success, eventId)).data.credits_granted, false)
   await assertNoCreditsGranted(payment)
   assert.equal((await command('pilot_event', success, eventId)).category, 'replayed')
+  const equivalentOccurrence = success.occurred_at.endsWith('Z')
+    ? success.occurred_at.replace(/Z$/, '+00:00')
+    : success.occurred_at.replace(/\+00:00$/, 'Z')
+  assert.equal((await command('pilot_event', { ...success, occurred_at: equivalentOccurrence,
+    payment_id: payment.toUpperCase() }, eventId)).category, 'replayed')
+  assert.equal((await fetch(origin + '/functions/v1/affiliate-pilot-events', { method: 'OPTIONS' })).status, 200)
   assert.equal((await command('pilot_event', { ...success, amount_minor: 9999 }, eventId, 409)).error.code, 'REQUEST_CONFLICT')
   await command('verify_net', { payment_id: payment, currency: 'USD', gross_minor: 10000, tax_minor: 0,
     payment_fee_minor: 1000, fx_fee_minor: 0, simulation: true, evidence: 'Local fictional receipt' })
@@ -256,6 +262,15 @@ try {
   assert.equal((await command('pilot_mature', { payment_id: payment }, maturityId)).category, 'applied')
   assert.equal((await command('pilot_mature', { payment_id: payment }, maturityId)).category, 'replayed')
   await command('create_batch', { partner_id: partner, currency: 'USD', min_amount: 1, simulation: true })
+  const { rows: [batch] } = await p.query('SELECT id, amount_minor FROM public.affiliate_batches WHERE partner_id=$1', [partner])
+  const transition = { batch_id: batch.id, expected_amount_minor: Number(batch.amount_minor), simulation: true }
+  const rejected = randomUUID()
+  const submit = { ...transition, expected_status: 'approved', status: 'submitted' }
+  const conflict = await command('batch_status', submit, rejected, 409)
+  assert.equal(conflict.error.code, 'VERSION_CHANGED')
+  await command('batch_status', { ...transition, expected_status: 'draft', status: 'approved' })
+  assert.deepEqual(await command('batch_status', submit, rejected, 409), conflict)
+  assert.equal((await command('batch_status', submit)).category, 'applied')
   const refundId = randomUUID()
   const refund = { ...success, event_action: 'refund', amount_minor: 5000,
     event_type: 'refund.succeeded', provider_event_id: 'pilot_sim_refund_' + payment }

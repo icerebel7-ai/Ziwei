@@ -3,10 +3,13 @@ import { affiliatePilotAllowed } from '../_shared/affiliate-pilot.ts'
 import { verifyDodoSignature } from '../_shared/dodo-webhook.ts'
 import { createServiceClient } from '../_shared/client.ts'
 import { getAuthenticatedUser } from '../_shared/auth.ts'
+import { handleCORS } from '../_shared/cors.ts'
 import { jsonOk, jsonError } from '../_shared/response.ts'
 
 // Dedicated simulation ingress. Never mount it as the real provider webhook.
 serve(async req => {
+  const cors = handleCORS(req)
+  if (cors) return cors
   if (req.method !== 'POST') return jsonError('Method not allowed', 405)
   const secret = Deno.env.get('AFFILIATE_PILOT_WEBHOOK_KEY')
   if (!secret) return jsonError('Simulation is not configured', 503)
