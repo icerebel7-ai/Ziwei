@@ -67,6 +67,7 @@
         "沿现有标准启动路径验收，原支付/积分/邀请/分享链路回归通过。"
       ],
       "evidence": [
+        "2026-12-25：票据 05 迁移模拟批次创建和状态写入，隔离 Staging 验收见 docs/affiliate-write-path-ticket-05-validation-2026-12-25.md。",
         "2026-12-25：票据 04 迁移退款争议复核及暂停订单释放，隔离 Staging 验收见 docs/affiliate-write-path-ticket-04-validation-2026-12-25.md。",
         "2026-12-25：票据 03 迁移达人资格、规则与费用草案写入，隔离 Staging 验收见 docs/affiliate-write-path-ticket-03-validation-2026-12-25.md。",
         "2026-12-25：票据 02 已在独立 Staging 验收，HTTP 13 项、SQL 16/17，pilot 场景因既有数据门槛未覆盖。证据见 docs/affiliate-write-path-ticket-02-validation-2026-12-25.md。",

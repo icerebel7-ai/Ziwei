@@ -4,7 +4,7 @@ DO $$
 DECLARE
  admin_id uuid:=gen_random_uuid(); partner_user uuid:=gen_random_uuid(); outsider uuid:=gen_random_uuid(); customer uuid:=gen_random_uuid();
  v_partner_id uuid:=gen_random_uuid(); v_payment_id uuid:=gen_random_uuid(); payment2 uuid:=gen_random_uuid();
- v_commission_id uuid; v_batch_id uuid; v_event_id uuid; review_request uuid:=gen_random_uuid(); r jsonb; amount bigint; token text:=substr(gen_random_uuid()::text,1,8);
+ v_commission_id uuid; v_batch_id uuid; v_event_id uuid; review_request uuid:=gen_random_uuid(); batch_request uuid:=gen_random_uuid(); status_request uuid:=gen_random_uuid(); r jsonb; amount bigint; token text:=substr(gen_random_uuid()::text,1,8);
 BEGIN
  INSERT INTO auth.users(id,email,created_at,email_confirmed_at,raw_user_meta_data) VALUES
  (admin_id,admin_id||'@example.invalid',now(),now(),'{}'),
@@ -43,12 +43,20 @@ BEGIN
  r:=public.affiliate_finance(partner_user,'partner_overview','{}');
  IF r#>>'{commissions,0,evidence}' IS NOT NULL THEN RAISE EXCEPTION 'private evidence leaked'; END IF;
  IF (r#>>'{settings,payoutsEnabled}')::boolean THEN RAISE EXCEPTION 'real payouts enabled'; END IF;
- PERFORM public.affiliate_finance(admin_id,'create_batch',jsonb_build_object('partner_id',v_partner_id,'currency','USD','min_amount',3500,'simulation',true));
+ r:=public.affiliate_batch_command(admin_id,batch_request,'create_batch',jsonb_build_object('partner_id',v_partner_id,'currency','USD','min_amount',3500,'simulation',true));
+ IF r->>'code' IS DISTINCT FROM 'BATCH_CREATED' THEN RAISE EXCEPTION 'batch command did not apply'; END IF;
+ r:=public.affiliate_batch_command(admin_id,batch_request,'create_batch',jsonb_build_object('partner_id',v_partner_id,'currency','USD','min_amount',3500,'simulation',true));
+ IF r->>'category' IS DISTINCT FROM 'replayed' OR (SELECT count(*) FROM public.affiliate_batches WHERE partner_id=v_partner_id)<>1 THEN RAISE EXCEPTION 'batch replay created another batch'; END IF;
  SELECT b.id INTO v_batch_id FROM public.affiliate_batches b WHERE b.partner_id=v_partner_id;
  BEGIN
    PERFORM public.affiliate_finance(admin_id,'create_batch',jsonb_build_object('partner_id',v_partner_id,'currency','USD','simulation',true)); RAISE EXCEPTION 'duplicate batch allowed';
  EXCEPTION WHEN raise_exception THEN IF SQLERRM='duplicate batch allowed' THEN RAISE; END IF; END;
- PERFORM public.affiliate_finance(admin_id,'batch_status',jsonb_build_object('batch_id',v_batch_id,'status','approved'));
+ r:=public.affiliate_batch_command(admin_id,gen_random_uuid(),'batch_status',jsonb_build_object('batch_id',v_batch_id,'status','approved','expected_status','draft','expected_amount_minor',3599,'simulation',true));
+ IF r->>'code' IS DISTINCT FROM 'VERSION_CHANGED' OR r->'data'->>'amountMinor' IS DISTINCT FROM '3600' THEN RAISE EXCEPTION 'stale amount approved'; END IF;
+ r:=public.affiliate_batch_command(admin_id,status_request,'batch_status',jsonb_build_object('batch_id',v_batch_id,'status','approved','expected_status','draft','expected_amount_minor',3600,'simulation',true));
+ IF r->>'code' IS DISTINCT FROM 'BATCH_STATUS_SAVED' THEN RAISE EXCEPTION 'batch status not applied'; END IF;
+ r:=public.affiliate_batch_command(admin_id,status_request,'batch_status',jsonb_build_object('batch_id',v_batch_id,'status','approved','expected_status','draft','expected_amount_minor',3600,'simulation',true));
+ IF r->>'category' IS DISTINCT FROM 'replayed' OR (SELECT count(*) FROM public.affiliate_finance_audit WHERE actor_id=admin_id AND action='batch_status')<>1 THEN RAISE EXCEPTION 'status replay modified audit'; END IF;
  PERFORM public.affiliate_finance(admin_id,'batch_status',jsonb_build_object('batch_id',v_batch_id,'status','submitted'));
  PERFORM public.affiliate_finance(admin_id,'batch_status',jsonb_build_object('batch_id',v_batch_id,'status','unknown'));
  BEGIN

@@ -24,7 +24,7 @@ export interface AffiliateTransportResponse<T> {
   error: AffiliateOperationError | null
 }
 
-type AffiliateAction = 'verify_net' | 'save_settings' | 'admin_upsert' | 'save_rules' | 'review_event' | 'release_hold'
+type AffiliateAction = 'verify_net' | 'save_settings' | 'admin_upsert' | 'save_rules' | 'review_event' | 'release_hold' | 'create_batch' | 'batch_status'
 const SUCCESS_CODE: Record<AffiliateAction, string> = {
   verify_net: 'NET_VERIFIED',
   save_settings: 'FEE_DRAFT_SAVED',
@@ -32,6 +32,8 @@ const SUCCESS_CODE: Record<AffiliateAction, string> = {
   save_rules: 'RULE_SAVED',
   review_event: 'EVENT_REVIEWED',
   release_hold: 'HOLD_RELEASED',
+  create_batch: 'BATCH_CREATED',
+  batch_status: 'BATCH_STATUS_SAVED',
 }
 
 export interface AffiliateCommandEnvelope {
@@ -122,7 +124,23 @@ interface ReleaseHoldDraft {
   evidence: string
 }
 
+interface BatchDraft {
+  partnerId: string
+  currency: string
+  minimumMinor: string
+}
+
+interface BatchStatusDraft {
+  batchId: string
+  expectedStatus: string
+  expectedAmountMinor: number
+  status: string
+  receiptReference: string
+}
+
 export interface AffiliateOperations {
+  createBatch(input: BatchDraft, options?: VerifyNetOptions): Promise<AffiliateCommandResult<AffiliateOverview>>
+  changeBatchStatus(input: BatchStatusDraft, options?: VerifyNetOptions): Promise<AffiliateCommandResult<AffiliateOverview>>
   reviewEvent(input: ReviewEventDraft, options?: VerifyNetOptions): Promise<AffiliateCommandResult<AffiliateOverview>>
   releaseHold(input: ReleaseHoldDraft, options?: VerifyNetOptions): Promise<AffiliateCommandResult<AffiliateOverview>>
   savePartner(input: PartnerDraft, options?: VerifyNetOptions): Promise<AffiliateCommandResult<AffiliateOverview>>
@@ -291,6 +309,7 @@ export function affiliateOperationMessageKey(result: AffiliateCommandResult): Tr
   if (result.category === 'forbidden') return 'affiliateOperations.forbidden'
   if (result.category === 'retryable') return 'affiliateOperations.rateLimited'
   if (result.category === 'conflict') {
+    if (result.code === 'BATCH_TRANSITION_REJECTED') return 'affiliateOperations.batchTransitionRejected'
     return result.code === 'VERSION_CHANGED' ? 'affiliateOperations.versionChanged' : 'affiliateOperations.requestConflict'
   }
   if (result.category === 'invalid') return 'affiliateOperations.invalidInput'
@@ -300,6 +319,8 @@ export function affiliateOperationMessageKey(result: AffiliateCommandResult): Tr
     if (result.code === 'INVALID_RESPONSE') return 'affiliateOperations.invalidResponse'
     return 'affiliateOperations.responseUnconfirmed'
   }
+  if (result.code === 'BATCH_CREATED') return 'affiliateOperations.batchCreated'
+  if (result.code === 'BATCH_STATUS_SAVED') return 'affiliateOperations.batchStatusSaved'
   if (result.code === 'EVENT_REVIEWED') return 'affiliateOperations.eventReviewed'
   if (result.code === 'HOLD_RELEASED') return 'affiliateOperations.holdReleased'
   if (result.code === 'PARTNER_SAVED') return 'affiliateOperations.partnerSaved'
@@ -408,6 +429,25 @@ export function createAffiliateOperations(deps: AffiliateOperationsDeps): Affili
     const evidence = input.evidence.trim()
     if (!UUID.test(paymentId) || evidence.length < 3) return invalidDraft()
     return submit('release_hold', { payment_id: paymentId, evidence, simulation: true }, options)
+  }
+
+  async function createBatch(input: BatchDraft, options: VerifyNetOptions = {}) {
+    const partnerId = input.partnerId.trim().toLowerCase()
+    const currency = input.currency.trim().toUpperCase()
+    const minimum = amount(input.minimumMinor)
+    if (!UUID.test(partnerId) || !CURRENCY.test(currency) || minimum === null) return invalidDraft()
+    return submit('create_batch', { partner_id: partnerId, currency, min_amount: minimum, simulation: true }, options)
+  }
+
+  async function changeBatchStatus(input: BatchStatusDraft, options: VerifyNetOptions = {}) {
+    const batchId = input.batchId.trim().toLowerCase()
+    const statuses = ['draft', 'approved', 'submitted', 'unknown', 'failed', 'paid_simulated']
+    if (!UUID.test(batchId) || !statuses.includes(input.expectedStatus) || !statuses.includes(input.status)
+      || amount(input.expectedAmountMinor) === null) return invalidDraft()
+    return submit('batch_status', {
+      batch_id: batchId, expected_status: input.expectedStatus, expected_amount_minor: input.expectedAmountMinor,
+      status: input.status, receipt_reference: input.receiptReference.trim(), simulation: true,
+    }, options)
   }
 
   async function saveFeeDraft(input: Record<string, string>, options: VerifyNetOptions = {}) {
@@ -555,5 +595,5 @@ export function createAffiliateOperations(deps: AffiliateOperationsDeps): Affili
     }
   }
 
-  return { verifyNet, saveFeeDraft, savePartner, saveRule, reviewEvent, releaseHold, restoreAccess: () => { blocked.delete(deps.identity?.()) } }
+  return { verifyNet, saveFeeDraft, savePartner, saveRule, reviewEvent, releaseHold, createBatch, changeBatchStatus, restoreAccess: () => { blocked.delete(deps.identity?.()) } }
 }

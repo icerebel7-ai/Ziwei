@@ -16,6 +16,7 @@ const financeActions = new Set([
 ])
 const settingsCommands = new Set(['admin_upsert', 'save_rules', 'save_settings'])
 const reviewCommands = new Set(['review_event', 'release_hold'])
+const batchCommands = new Set(['create_batch', 'batch_status'])
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 serve(async (req) => {
@@ -31,7 +32,7 @@ serve(async (req) => {
     const { action, ...rest } = body
     // The flat legacy request shape stays readable through the migration window;
     // the admin view uses the requestId envelope, and ticket 07 retires direct paths.
-    const commandRequest = (action === 'verify_net' || (typeof action === 'string' && (settingsCommands.has(action) || reviewCommands.has(action))))
+    const commandRequest = (action === 'verify_net' || (typeof action === 'string' && (settingsCommands.has(action) || reviewCommands.has(action) || batchCommands.has(action))))
       && (Object.prototype.hasOwnProperty.call(body, 'requestId') || Object.prototype.hasOwnProperty.call(body, 'payload'))
     let payload: Record<string, unknown> = rest
     let commandRequestId = ''
@@ -105,7 +106,8 @@ serve(async (req) => {
       const args = { p_actor_id: actorId, p_request_id: commandRequestId, p_payload: payload }
       const command = action === 'verify_net'
         ? await supabase.rpc('affiliate_verify_net_command', args)
-        : await supabase.rpc(reviewCommands.has(action) ? 'affiliate_review_command' : 'affiliate_admin_settings_command', { ...args, p_action: action })
+        : await supabase.rpc(reviewCommands.has(action) ? 'affiliate_review_command'
+          : batchCommands.has(action) ? 'affiliate_batch_command' : 'affiliate_admin_settings_command', { ...args, p_action: action })
       if (command.error) {
         console.error('affiliate command failed', { action, code: command.error.code })
         if (command.error.code === '42501') return jsonError('Access denied', 403, 'FORBIDDEN', commandRequestId)
@@ -127,8 +129,8 @@ serve(async (req) => {
           400, commandResult.code || 'INVALID_INPUT', commandRequestId, { fieldErrors: commandResult.fieldErrors || {} })
       }
       if (commandResult?.requestId === commandRequestId && commandResult.category === 'conflict') {
-        if (commandResult.code === 'VERSION_CHANGED') {
-          return jsonError('Review the current order state.', 409, 'VERSION_CHANGED', commandRequestId, { current: commandResult.data })
+        if (commandResult.code === 'VERSION_CHANGED' || commandResult.code === 'BATCH_TRANSITION_REJECTED') {
+          return jsonError('Review the current state.', 409, commandResult.code, commandRequestId, { current: commandResult.data })
         }
         return jsonError('This request id was already used with different values.', 409, commandResult.code || 'REQUEST_CONFLICT', commandRequestId)
       }

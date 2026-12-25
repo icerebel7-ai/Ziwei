@@ -507,6 +507,36 @@ async function test(name, run) {
     assert.deepEqual(seen, ['review_event', 'release_hold'])
   })
 
+  await test('simulated batches submit integer thresholds and use the reviewed state snapshot', async () => {
+    const { createAffiliateOperations } = load()
+    const requests = []
+    let refreshes = 0
+    const operations = createAffiliateOperations({
+      createRequestId: requestIds('create-batch', 'change-batch'),
+      transport: async request => {
+        requests.push(request)
+        return request.action === 'create_batch'
+          ? commandResponse(request.requestId, 'applied', 'BATCH_CREATED')
+          : commandResponse(request.requestId, 'conflict', 'VERSION_CHANGED')
+      },
+    })
+    const options = { refresh: async () => { refreshes++ } }
+    const batch = { partnerId: paymentId, currency: ' usd ', minimumMinor: '050' }
+    await operations.createBatch(batch, options)
+    await operations.createBatch(batch, options)
+    const result = await operations.changeBatchStatus({
+      batchId: paymentId, expectedStatus: 'draft', expectedAmountMinor: 300,
+      status: 'approved', receiptReference: '',
+    }, options)
+    assert.equal(result.category, 'conflict')
+    assert.equal(requests[0].requestId, requests[1].requestId)
+    assert.equal(requests[0].payload.min_amount, 50)
+    assert.equal(requests[0].payload.simulation, true)
+    assert.equal(requests[2].payload.expected_status, 'draft')
+    assert.equal(requests[2].payload.expected_amount_minor, 300)
+    assert.equal(refreshes, 3)
+  })
+
   console.log(`Passed ${count} affiliate operations checks`)
 })().catch(error => {
   console.error(error.message)

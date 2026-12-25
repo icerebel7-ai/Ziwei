@@ -270,6 +270,36 @@ async function main() {
   assert.deepEqual(refundRows, [{ delta_minor: -1800 }])
   pass('concurrent refund reviews append one reversal and reject unauthorized or changed requests')
 
+  const createBatch = { action: 'create_batch', requestId: crypto.randomUUID(),
+    payload: { partner_id: partnerId, currency: 'USD', min_amount: 1, simulation: true } }
+  const creates = await Promise.all([call(admin2.token, createBatch), call(admin2.token, createBatch)])
+  assert.deepEqual(creates.map(item => item.body.category).sort(), ['applied', 'replayed'])
+  const batch = await ok(db.from('affiliate_batches').select('id,amount_minor').eq('partner_id', partnerId).single())
+  const failBatch = { action: 'batch_status', requestId: crypto.randomUUID(), payload: {
+    batch_id: batch.id, expected_status: 'draft', expected_amount_minor: batch.amount_minor, status: 'failed', simulation: true,
+  } }
+  const staleAmount = await call(admin2.token, { ...failBatch, requestId: crypto.randomUUID(),
+    payload: { ...failBatch.payload, expected_amount_minor: batch.amount_minor - 1 } })
+  assert.equal(staleAmount.status, 409)
+  assert.deepEqual(staleAmount.body.error.current, { status: 'draft', amountMinor: String(batch.amount_minor) })
+  const failures = await Promise.all([call(admin2.token, failBatch), call(admin2.token, failBatch)])
+  assert.deepEqual(failures.map(item => item.body.category).sort(), ['applied', 'replayed'])
+  const attached = await ok(db.from('affiliate_ledger').select('id').eq('batch_id', batch.id))
+  assert.deepEqual(attached, [])
+  const historical = await call(admin2.token, { action: 'batch_detail', batch_id: batch.id })
+  assert.equal(historical.status, 200)
+  assert.equal(historical.body.composition_complete, true)
+  assert.ok(historical.body.items.length > 0)
+  const invalidTransition = await call(admin2.token, { ...failBatch, requestId: crypto.randomUUID(),
+    payload: { ...failBatch.payload, expected_status: 'failed', status: 'approved' } })
+  assert.equal(invalidTransition.status, 409)
+  assert.equal(invalidTransition.body.error.code, 'BATCH_TRANSITION_REJECTED')
+  assert.equal(invalidTransition.body.error.current.status, 'failed')
+  const staleState = await call(admin2.token, { ...failBatch, requestId: crypto.randomUUID() })
+  assert.equal(staleState.status, 409)
+  assert.equal(staleState.body.error.current.status, 'failed')
+  pass('batch creation, stale review, and failed release use one committed change per request')
+
   console.log(`Passed ${checks} verify-net Staging HTTP checks.`)
 }
 

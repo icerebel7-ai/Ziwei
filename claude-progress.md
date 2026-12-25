@@ -1,5 +1,10 @@
 # 项目进度
 
+## 达人分销写入路径票据 05 已验收（2026-12-25）
+
+- 模拟批次创建、状态变更和服务端复核快照已进入统一接缝。隔离 Staging 命令、过期冲突及失败释放证据见 docs/affiliate-write-path-ticket-05-validation-2026-12-25.md。
+- affiliate-001 保持 in_progress。下一张为 06，07 等待 06。
+
 ## 达人分销写入路径票据 04 已验收（2026-12-25）
 
 - 退款与争议复核及暂停订单释放已进入统一写入接缝，隔离 Staging 的并发、重放、冲回和权限验收通过。证据见 docs/affiliate-write-path-ticket-04-validation-2026-12-25.md。

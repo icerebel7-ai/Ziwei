@@ -1,6 +1,6 @@
 import { invokeFunction } from './client'
 import type { ApiResponse } from './types'
-import type { AffiliateMe, AffiliateOverview, AffiliatePartner, AffiliateBatchDetail, AffiliateSearchUser, BatchStatus } from '@/types/affiliate'
+import type { AffiliateMe, AffiliateOverview, AffiliatePartner, AffiliateBatchDetail, AffiliateSearchUser } from '@/types/affiliate'
 
 export const affiliateEnabled = process.env.NEXT_PUBLIC_AFFILIATE_ENABLED === 'true'
 
@@ -14,10 +14,6 @@ export const getAffiliateMe = () => call<AffiliateMe>({ action: 'me' })
 export const getAdminOverview = () => call<AffiliateOverview>({ action: 'admin_overview' })
 export const getPartnerOverview = () => call<AffiliateOverview>({ action: 'partner_overview' })
 export const listPartners = () => call<{ partners: AffiliatePartner[] }>({ action: 'admin_list' })
-export const createBatch = (data: { partner_id: string; currency: string; min_amount: number }) =>
-  call<unknown>({ action: 'create_batch', ...data, simulation: true })
-export const updateBatchStatus = (data: { batch_id: string; status: BatchStatus; receipt_reference: string }) =>
-  call<unknown>({ action: 'batch_status', ...data })
 export const syncPayments = () => call<unknown>({ action: 'sync_payments' })
 export const searchAffiliateUsers = (search: string) => call<{ users: AffiliateSearchUser[] }>({ action: 'admin_users', search })
 export const getAffiliateBatchDetail = (batch_id: string) => call<AffiliateBatchDetail>({ action: 'batch_detail', batch_id })
