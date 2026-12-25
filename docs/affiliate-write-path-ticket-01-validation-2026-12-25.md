@@ -14,8 +14,8 @@
 ## 实际运行的验证
 
 - `./init.sh`：通过（依赖、TypeScript）。
-- `node scripts/test-affiliate-operations.cjs`：10 项通过。覆盖领域值规范化、同意图复用请求号、响应丢失后同号重试、在途双击合并、字段级无效、409 冲突、401/403、刷新失败仍保留提交结果、响应请求号不符、文案键。
-- `node scripts/test-affiliate-verify-net-staging.cjs`（固定 Staging）：9 项通过。覆盖无效 requestId、无效命令载荷、首次生效及单条账本/审计、相同键同参重放、相同键异参 409、并发 HTTP 只执行一次、跨操作者 requestId 隔离、非管理员拒绝、撤权后不能回放旧结果。
+- `node scripts/test-affiliate-operations.cjs`：11 项通过。覆盖领域值规范化、同意图复用请求号、响应丢失后同号重试、在途双击合并、字段级无效及服务端 fieldErrors 映射、409 冲突、401/403、刷新失败仍保留提交结果、响应请求号不符、文案键。
+- `node scripts/test-affiliate-verify-net-staging.cjs`（固定 Staging）：10 项通过。覆盖无效 requestId、无效命令载荷、服务端金额不匹配返回字段级原因、首次生效及单条账本/审计、相同键同参重放、相同键异参 409、并发 HTTP 只执行一次、跨操作者 requestId 隔离、非管理员拒绝、撤权后不能回放旧结果。
 - `server/supabase/tests/affiliate_command_verify_net.test.sql`（Staging，事务内全部回滚）：通过。另覆盖命令记录不随回放新增、冲突零变更、失败命令不留终态记录、跨操作者独立、权限、撤权后拒绝，以及“财务函数已修改后在写入命令记录时强制失败”时佣金、账本、审计整体回滚。
 - 全部 `affiliate_*.test.sql` 中，本切片相关及其他既有财务/退款/争议/回执/报告/归因测试均通过；`affiliate_pilot_scenarios.test.sql` 在 Staging 失败于既有的 `private.assert_affiliate_pilot_dataset()`：该测试临时把灰度设为 restricted，但 Staging 同时保存非灰度虚构数据；失败发生在进入新命令代码前，属于该测试的 pilot-only 数据集前置条件，不是本切片改动。
 - `cd nextjs && NODE_EXTRA_CA_CERTS=/etc/ssl/cert.pem npm run build`：通过，25 页生成。
@@ -34,4 +34,4 @@
 - 版本或审批摘要过期、账号切换时晚到响应丢弃、未知外部付款结果，以及跨账号写入上下文统一清理，是票据 02 的范围。
 - 硬刷新后继续复用未结清 requestId、终态后显式开启新意图仍待票据 02 收敛；当前模块实例在 SPA 内重新挂载时保留请求号。
 - 旧的不带 requestId 的平铺 `verify_net` 请求暂时保留一个迁移窗口；新视图只发新信封，票据 07 负责删除旧直连路径。
-- 服务端业务校验产生的错误仍可能只返回通用 `INVALID_COMMAND`；客户端只对格式/必填/非负整数/证据长度给出字段级原因。
+- 支付不存在、非测试订单、币种不支持/不一致、毛额不匹配、费用超过毛额已在命令层返回 `fieldErrors`；证据等规范化字段在更早的 SQL 异常路径仍只返回通用 `INVALID_COMMAND`，后续要持续补齐，不重复财务函数内部规则。

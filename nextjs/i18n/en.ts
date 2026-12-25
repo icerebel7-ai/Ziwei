@@ -389,5 +389,11 @@ export const en: Translations = {
     invalidCurrency: 'Use a three-letter currency code.',
     invalidAmount: 'Enter a non-negative whole amount in minor units.',
     evidenceTooShort: 'Evidence must be at least 3 characters.',
+    paymentNotFound: 'No matching order was found.',
+    notTestOrder: 'This order is not a verifiable USD test order.',
+    unsupportedCurrency: 'Only USD test orders can be verified.',
+    currencyMismatch: 'The selected currency does not match the order currency.',
+    grossMismatch: 'The gross amount does not match the selected order. Reload and select it again.',
+    feesExceedGross: 'Tax and fees cannot exceed the gross amount.',
   },
 }

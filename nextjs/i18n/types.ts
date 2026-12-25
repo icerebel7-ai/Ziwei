@@ -389,6 +389,12 @@ export interface Translations {
     invalidCurrency: string
     invalidAmount: string
     evidenceTooShort: string
+    paymentNotFound: string
+    notTestOrder: string
+    unsupportedCurrency: string
+    currencyMismatch: string
+    grossMismatch: string
+    feesExceedGross: string
   }
 }
 

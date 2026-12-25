@@ -389,5 +389,11 @@ export const zh: Translations = {
     invalidCurrency: '币种必须是三个字母的代码。',
     invalidAmount: '请输入非负的整数金额。',
     evidenceTooShort: '凭据说明至少需要 3 个字符。',
+    paymentNotFound: '未找到匹配的订单。',
+    notTestOrder: '该订单不是可核验的 USD 测试订单。',
+    unsupportedCurrency: '目前只支持 USD 测试订单。',
+    currencyMismatch: '所选币种与订单币种不一致。',
+    grossMismatch: '原额与所选订单不一致，请重新选择订单并刷新数据。',
+    feesExceedGross: '税费与手续费合计不能超过原额。',
   },
 }

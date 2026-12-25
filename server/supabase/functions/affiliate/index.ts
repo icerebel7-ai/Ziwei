@@ -110,7 +110,12 @@ serve(async (req) => {
         requestId?: string
         category?: string
         code?: string
+        fieldErrors?: Record<string, string>
       } | null
+      if (commandResult?.requestId === commandRequestId && commandResult.category === 'invalid') {
+        return jsonError('Request could not be applied. Check the fields and values.',
+          400, commandResult.code || 'INVALID_INPUT', commandRequestId, { fieldErrors: commandResult.fieldErrors || {} })
+      }
       if (commandResult?.category === 'conflict') {
         return jsonError('This request id was already used with different values.', 409, commandResult.code || 'REQUEST_CONFLICT', commandRequestId)
       }

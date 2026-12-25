@@ -4,7 +4,7 @@
 
 - 实现 `01-safe-net-verification-seam`：浏览器 affiliate operations module（请求号复用、在途双击合并、字段校验、稳定结果、成功后刷新）、新 `verify_net` 命令信封、私有命令记录与事务级 advisory lock、Edge 结果映射，以及迁出的 `AffiliateVerifyNetPanel`。旧平铺 `verify_net` 请求保留迁移窗口，新视图只走 operations module。
 - 新迁移 `20261225120000_affiliate_verify_net_command.sql`、SQL 测试、HTTP/Staging 驱动与 i18n 文案已提交。只为隔离 Staging `nxugldclbeeuhkwoyewg` 应用迁移并部署 `affiliate` Edge；生产未迁移、未部署，真实付款未启用。
-- 验证：`./init.sh`、Next 25 页生产构建、模块 10 项、Staging HTTP 9 项、新 SQL 命令测试（含强制回执失败后的整体回滚）通过；其他既有 affiliate SQL 回归除 `affiliate_pilot_scenarios.test.sql` 外通过。该测试因 Staging 同时存在非灰度虚构数据，在进入新命令前的既有 `assert_affiliate_pilot_dataset()` 前置条件失败。旧 `test-affiliate-staging.cjs` 的 9 项断言通过，但脚本末尾回写本机配置被沙箱拒绝，未计完整通过。Security Advisor 仍为原 13 项既有 WARN，无新对象发现。证据见 `docs/affiliate-write-path-ticket-01-validation-2026-12-25.md`。
+- 验证：`./init.sh`、Next 25 页生产构建、模块 11 项、Staging HTTP 10 项、新 SQL 命令测试（含字段级业务输入原因、强制回执失败后的整体回滚）通过；其他既有 affiliate SQL 回归除 `affiliate_pilot_scenarios.test.sql` 外通过。该测试因 Staging 同时存在非灰度虚构数据，在进入新命令前的既有 `assert_affiliate_pilot_dataset()` 前置条件失败。旧 `test-affiliate-staging.cjs` 的 9 项断言通过，但脚本末尾回写本机配置被沙箱拒绝，未计完整通过。Security Advisor 仍为原 13 项既有 WARN，无新对象发现。证据见 `docs/affiliate-write-path-ticket-01-validation-2026-12-25.md`。
 - 票据 02 仍待完成：版本/审批冲突、账号切换晚到响应、未知外部结果与集中清理；硬刷新后的 requestId 生命周期、业务校验字段级原因和移除旧平铺写入路径也未完成。`affiliate-001` 保持 `in_progress`。
 
 ## 达人分销写入路径 V3 规格（2026-12-25，仅规格）

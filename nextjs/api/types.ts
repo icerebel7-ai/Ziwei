@@ -8,4 +8,5 @@ export interface ApiError {
   code?: string
   status?: number
   requestId?: string
+  fieldErrors?: Record<string, string>
 }

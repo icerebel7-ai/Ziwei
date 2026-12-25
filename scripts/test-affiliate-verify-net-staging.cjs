@@ -85,6 +85,7 @@ async function main() {
   const payment1 = await payment(customer.id, 1)
   const payment2 = await payment(customer.id, 2)
   const payment3 = await payment(customer.id, 3)
+  const payment4 = await payment(customer.id, 4)
 
   let response = await call(admin1.token, requestBody(payment1.id, 'not-a-uuid'))
   assert.equal(response.status, 400)
@@ -95,6 +96,14 @@ async function main() {
   assert.equal(response.status, 400)
   assert.equal(response.body.error.code, 'INVALID_COMMAND')
   pass('Edge maps malformed domain input to a stable invalid command code')
+
+  response = await call(admin1.token, requestBody(payment4.id, crypto.randomUUID(), { gross_minor: 9999 }))
+  assert.equal(response.status, 400)
+  assert.equal(response.body.error.code, 'INVALID_INPUT')
+  assert.equal(response.body.error.fieldErrors.gross_minor, 'GROSS_MISMATCH')
+  assert.equal(await ledgerCount(payment4.commissionId), 0)
+  assert.deepEqual(await db.from('affiliate_commissions').select('net_minor').eq('id', payment4.commissionId).single().then(result => result.data), { net_minor: null })
+  pass('a server-side amount mismatch is returned as a field-level invalid result')
 
   const request1 = crypto.randomUUID()
   response = await call(admin1.token, requestBody(payment1.id, request1))

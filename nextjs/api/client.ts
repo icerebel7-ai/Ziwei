@@ -33,6 +33,7 @@ export async function invokeFunction<T>(
       let message = error.message
       let code: string | undefined
       let requestId: string | undefined
+      let fieldErrors: Record<string, string> | undefined
       if (context) {
         try {
           const payload = await context.clone().json()
@@ -41,12 +42,16 @@ export async function invokeFunction<T>(
             message = payload.error.message
             if (typeof payload.error.code === 'string') code = payload.error.code
             if (typeof payload.error.requestId === 'string') requestId = payload.error.requestId
+            if (payload.error.fieldErrors && typeof payload.error.fieldErrors === 'object' && !Array.isArray(payload.error.fieldErrors)) {
+              const fields = Object.fromEntries(Object.entries(payload.error.fieldErrors).filter((entry): entry is [string, string] => typeof entry[1] === 'string'))
+              if (Object.keys(fields).length > 0) fieldErrors = fields
+            }
           }
         } catch {
           // Keep the SDK fallback when the function did not return JSON.
         }
       }
-      return { data: null, error: { message, status, code, requestId } }
+      return { data: null, error: { message, status, code, requestId, fieldErrors } }
     }
 
     return { data: data as T, error: null }

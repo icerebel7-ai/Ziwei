@@ -6,9 +6,9 @@ export function jsonOk(data: unknown): Response {
   return new Response(JSON.stringify(data), { headers: jsonHeaders })
 }
 
-export function jsonError(message: string, status = 500, code?: string, requestId?: string): Response {
+export function jsonError(message: string, status = 500, code?: string, requestId?: string, details?: Record<string, unknown>): Response {
   const error = code
-    ? { message, code, ...(requestId ? { requestId } : {}) }
+    ? { message, code, ...(requestId ? { requestId } : {}), ...(details || {}) }
     : message
   return new Response(
     JSON.stringify({ error }),

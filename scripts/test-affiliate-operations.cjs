@@ -180,6 +180,26 @@ async function test(name, run) {
     assert.equal(calls, 0)
   })
 
+  await test('preserves field-level reasons returned by the server', async () => {
+    const { createAffiliateOperations } = load()
+    const operations = createAffiliateOperations({
+      createRequestId: requestIds('rid-server-invalid'),
+      transport: apiResponse(async () => ({
+        data: null,
+        error: {
+          status: 400,
+          code: 'INVALID_INPUT',
+          message: 'invalid fields',
+          fieldErrors: { gross_minor: 'GROSS_MISMATCH', tax_minor: 'FEES_EXCEED_GROSS' },
+        },
+      })),
+    })
+    const result = await operations.verifyNet(baseInput)
+    assert.equal(result.category, 'invalid')
+    assert.equal(result.fieldErrors.grossMinor, 'GROSS_MISMATCH')
+    assert.equal(result.fieldErrors.taxMinor, 'FEES_EXCEED_GROSS')
+  })
+
   await test('maps a request conflict without refreshing or treating it as applied', async () => {
     const { createAffiliateOperations } = load()
     let refreshed = 0

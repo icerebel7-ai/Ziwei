@@ -106,14 +106,20 @@ BEGIN
     RAISE EXCEPTION 'conflict changed finance or command state';
   END IF;
 
-  -- A failed command leaves no terminal command receipt, so a corrected retry is possible.
-  BEGIN
-    PERFORM public.affiliate_verify_net_command(admin_id,request2,payload||jsonb_build_object('payment_id',payment1,'gross_minor',9999));
-    RAISE EXCEPTION 'invalid net amount unexpectedly succeeded';
-  EXCEPTION WHEN raise_exception THEN
-    IF SQLERRM='invalid net amount unexpectedly succeeded' THEN RAISE; END IF;
-  END;
+  -- Business validation returns field-level reasons and leaves no terminal receipt.
+  r := public.affiliate_verify_net_command(admin_id,request2,payload||jsonb_build_object('payment_id',payment3,'gross_minor',9999));
+  IF r->>'category' IS DISTINCT FROM 'invalid' OR r->>'code' IS DISTINCT FROM 'INVALID_INPUT'
+    OR r#>>'{fieldErrors,gross_minor}' IS DISTINCT FROM 'GROSS_MISMATCH' THEN
+    RAISE EXCEPTION 'gross mismatch did not return a field-level invalid result: %',r;
+  END IF;
+  r := public.affiliate_verify_net_command(admin_id,request2,payload||jsonb_build_object('payment_id',payment3,'tax_minor',12000));
+  IF r->>'category' IS DISTINCT FROM 'invalid'
+    OR r#>>'{fieldErrors,tax_minor}' IS DISTINCT FROM 'FEES_EXCEED_GROSS' THEN
+    RAISE EXCEPTION 'excess fees did not return a field-level invalid result: %',r;
+  END IF;
   IF EXISTS(SELECT 1 FROM private.affiliate_command_executions WHERE actor_id=admin_id AND request_id=request2)
+    OR (SELECT c.net_minor FROM public.affiliate_commissions c WHERE c.id=commission3) IS NOT NULL
+    OR EXISTS(SELECT 1 FROM public.affiliate_ledger l WHERE l.commission_id=commission3)
     OR (SELECT count(*) FROM public.affiliate_finance_audit WHERE actor_id=admin_id AND action='verify_net')<>audit_before THEN
     RAISE EXCEPTION 'failed command became replayable or wrote audit';
   END IF;

@@ -16,6 +16,7 @@ export interface AffiliateOperationError {
   code?: string
   status?: number
   requestId?: string
+  fieldErrors?: Record<string, string>
 }
 
 export interface AffiliateTransportResponse<T> {
@@ -171,6 +172,26 @@ function resultFromEnvelope(
   }
 }
 
+const SERVER_FIELD_NAMES: Record<string, VerifyNetField> = {
+  payment_id: 'paymentId',
+  currency: 'currency',
+  gross_minor: 'grossMinor',
+  tax_minor: 'taxMinor',
+  payment_fee_minor: 'paymentFeeMinor',
+  fx_fee_minor: 'fxFeeMinor',
+  evidence: 'evidence',
+}
+
+function fieldErrorsFromServer(source?: Record<string, string>): Partial<Record<VerifyNetField, string>> | undefined {
+  if (!source) return undefined
+  const errors: Partial<Record<VerifyNetField, string>> = {}
+  for (const [serverField, code] of Object.entries(source)) {
+    const field = SERVER_FIELD_NAMES[serverField]
+    if (field && typeof code === 'string') errors[field] = code
+  }
+  return Object.keys(errors).length > 0 ? errors : undefined
+}
+
 function resultFromError(
   requestId: string,
   error: AffiliateOperationError,
@@ -196,7 +217,15 @@ function resultFromError(
       requestId,
     }
   }
-  return { category: 'invalid', code: error.code || 'INVALID_INPUT', message: error.message, requestId }
+  const result: AffiliateCommandResult<AffiliateOverview> = {
+    category: 'invalid',
+    code: error.code || 'INVALID_INPUT',
+    message: error.message,
+    requestId,
+  }
+  const fieldErrors = fieldErrorsFromServer(error.fieldErrors)
+  if (fieldErrors) result.fieldErrors = fieldErrors
+  return result
 }
 
 export function affiliateOperationMessageKey(result: AffiliateCommandResult): TranslationKey {
@@ -224,6 +253,12 @@ const FIELD_MESSAGE_KEYS: Record<string, TranslationKey> = {
   INVALID_CURRENCY: 'affiliateOperations.invalidCurrency',
   INVALID_AMOUNT: 'affiliateOperations.invalidAmount',
   EVIDENCE_TOO_SHORT: 'affiliateOperations.evidenceTooShort',
+  PAYMENT_NOT_FOUND: 'affiliateOperations.paymentNotFound',
+  NOT_TEST_ORDER: 'affiliateOperations.notTestOrder',
+  UNSUPPORTED_CURRENCY: 'affiliateOperations.unsupportedCurrency',
+  CURRENCY_MISMATCH: 'affiliateOperations.currencyMismatch',
+  GROSS_MISMATCH: 'affiliateOperations.grossMismatch',
+  FEES_EXCEED_GROSS: 'affiliateOperations.feesExceedGross',
 }
 
 export function affiliateFieldMessageKey(code: string | undefined): TranslationKey {

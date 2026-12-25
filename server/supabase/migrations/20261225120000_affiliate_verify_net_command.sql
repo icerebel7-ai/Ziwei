@@ -138,6 +138,11 @@ DECLARE
   v_fingerprint text;
   v_prior jsonb;
   v_result jsonb;
+  v_commission public.affiliate_commissions%ROWTYPE;
+  v_gross bigint;
+  v_tax bigint;
+  v_payment_fee bigint;
+  v_fx_fee bigint;
 BEGIN
   IF p_actor_id IS NULL OR p_request_id IS NULL THEN
     RAISE EXCEPTION 'Actor and request ID required' USING ERRCODE='22023';
@@ -162,6 +167,41 @@ BEGIN
   );
   v_prior:=private.affiliate_command_claim(p_actor_id,'verify_net',p_request_id,v_fingerprint);
   IF v_prior IS NOT NULL THEN RETURN v_prior; END IF;
+
+  SELECT c.* INTO v_commission FROM public.affiliate_commissions c
+    WHERE c.payment_id=(v_payload->>'payment_id')::uuid;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('requestId',p_request_id,'category','invalid','code','INVALID_INPUT',
+      'fieldErrors',jsonb_build_object('payment_id','PAYMENT_NOT_FOUND'));
+  END IF;
+  IF v_commission.environment IS DISTINCT FROM 'test_mode' THEN
+    RETURN jsonb_build_object('requestId',p_request_id,'category','invalid','code','INVALID_INPUT',
+      'fieldErrors',jsonb_build_object('payment_id','NOT_TEST_ORDER'));
+  END IF;
+  IF v_commission.currency IS DISTINCT FROM 'USD' THEN
+    RETURN jsonb_build_object('requestId',p_request_id,'category','invalid','code','INVALID_INPUT',
+      'fieldErrors',jsonb_build_object('currency','UNSUPPORTED_CURRENCY'));
+  END IF;
+  IF (v_payload->>'currency') IS DISTINCT FROM v_commission.currency THEN
+    RETURN jsonb_build_object('requestId',p_request_id,'category','invalid','code','INVALID_INPUT',
+      'fieldErrors',jsonb_build_object('currency','CURRENCY_MISMATCH'));
+  END IF;
+  v_gross:=(v_payload->>'gross_minor')::bigint;
+  v_tax:=(v_payload->>'tax_minor')::bigint;
+  v_payment_fee:=(v_payload->>'payment_fee_minor')::bigint;
+  v_fx_fee:=(v_payload->>'fx_fee_minor')::bigint;
+  IF v_gross IS DISTINCT FROM v_commission.gross_minor THEN
+    RETURN jsonb_build_object('requestId',p_request_id,'category','invalid','code','INVALID_INPUT',
+      'fieldErrors',jsonb_build_object('gross_minor','GROSS_MISMATCH'));
+  END IF;
+  IF v_tax+v_payment_fee+v_fx_fee>v_gross THEN
+    RETURN jsonb_build_object('requestId',p_request_id,'category','invalid','code','INVALID_INPUT',
+      'fieldErrors',jsonb_build_object(
+        'tax_minor','FEES_EXCEED_GROSS',
+        'payment_fee_minor','FEES_EXCEED_GROSS',
+        'fx_fee_minor','FEES_EXCEED_GROSS'
+      ));
+  END IF;
 
   v_result:=public.affiliate_finance(p_actor_id,'verify_net',v_payload);
   INSERT INTO private.affiliate_command_executions(
