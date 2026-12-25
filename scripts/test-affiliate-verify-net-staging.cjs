@@ -300,6 +300,34 @@ async function main() {
   assert.equal(staleState.body.error.current.status, 'failed')
   pass('batch creation, stale review, and failed release use one committed change per request')
 
+  const legacyWrite = await call(admin2.token, { action: 'verify_net', ...requestBody(payment4.id, crypto.randomUUID()).payload })
+  assert.equal(legacyWrite.status, 400)
+  assert.equal(legacyWrite.body.error.code, 'INVALID_REQUEST_ID')
+  assert.equal(await ledgerCount(payment4.commissionId), 0)
+  pass('legacy flat writes are rejected without modifying the ledger')
+
+  const sync = { action: 'sync_payments', requestId: crypto.randomUUID(), payload: {} }
+  const paymentBeforeSync = await ok(db.from('payment_logs').select('status,credited_at,credits').eq('id', payment4.id).single())
+  const syncs = await Promise.all([call(admin2.token, sync), call(admin2.token, sync)])
+  assert.deepEqual(syncs.map(item => item.body.category).sort(), ['applied', 'replayed'])
+  assert.equal((await call(ordinary.token, sync)).status, 403)
+  assert.deepEqual(await ok(db.from('payment_logs').select('status,credited_at,credits').eq('id', payment4.id).single()), paymentBeforeSync)
+  assert.equal((await commission(payment4.commissionId)).net_minor, null)
+  const syncAudit = await ok(db.from('affiliate_finance_audit').select('id').eq('actor_id', admin2.id).eq('action', 'sync_payments'))
+  assert.equal(syncAudit.length, 1)
+  pass('payment reconciliation replays without duplicate audit, charge, credit or invented net')
+
+  const deniedPilot = await call(admin2.token, {
+    action: 'pilot_scenario', requestId: crypto.randomUUID(), payload: { partner_id: partnerId },
+  })
+  assert.equal(deniedPilot.status, 403)
+  assert.equal(deniedPilot.body.error.code, 'FORBIDDEN')
+  const deniedMaturity = await call(admin2.token, {
+    action: 'pilot_mature', requestId: crypto.randomUUID(), payload: { payment_id: payment1.id },
+  })
+  assert.equal(deniedMaturity.status, 403)
+  pass('non-pilot Staging cannot create or mature a pilot scenario through the admin Edge')
+
   console.log(`Passed ${checks} verify-net Staging HTTP checks.`)
 }
 

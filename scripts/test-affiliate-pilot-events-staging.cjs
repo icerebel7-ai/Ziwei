@@ -29,11 +29,15 @@ async function main(){
   assert.deepEqual(await ok(db.from('profiles').select('id,credits').in('id',[admin.id,customer.id]).order('id')),before)
   assert.equal((await ok(db.from('payment_logs').select('credited_at').eq('id',payment).single())).credited_at,null)
   const call=async body=>{const r=await fetch(c.url+'/functions/v1/affiliate',{method:'POST',headers:{apikey:c.anon,authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify(body)});const data=await r.json();assert.equal(r.status,200,JSON.stringify(data));return data}
-  const request_id=crypto.randomUUID(),scenario=await call({action:'pilot_scenario',partner_id:partner,request_id})
-  assert.deepEqual(await call({action:'pilot_scenario',partner_id:partner,request_id}),scenario)
-  const event={action:'pilot_event',event_action:'succeeded',request_id:crypto.randomUUID(),payment_id:scenario.payment_id,amount_minor:10000,occurred_at:scenario.occurred_at}
-  assert.equal((await call(event)).credits_granted,false)
-  assert.equal((await call(event)).duplicate,true)
+  const scenarioRequest={action:'pilot_scenario',requestId:crypto.randomUUID(),payload:{partner_id:partner}}
+  const firstScenario=await call(scenarioRequest),scenario=firstScenario.data
+  assert.equal(firstScenario.category,'applied')
+  const replayedScenario=await call(scenarioRequest)
+  assert.equal(replayedScenario.category,'replayed')
+  assert.deepEqual(replayedScenario.data,scenario)
+  const event={action:'pilot_event',requestId:crypto.randomUUID(),payload:{event_action:'succeeded',payment_id:scenario.payment_id,amount_minor:10000,occurred_at:scenario.occurred_at}}
+  assert.equal((await call(event)).data.credits_granted,false)
+  assert.equal((await call(event)).category,'replayed')
   assert.equal((await ok(db.from('affiliate_commissions').select('state').eq('payment_id',scenario.payment_id).single())).state,'pending_net')
   console.log('ok: scenario retry and UI-to-signed-ingress success/replay, current-time commission')
   console.log('ok: invalid signature rejected, signed success accepted, replay idempotent, zero credit mutation')

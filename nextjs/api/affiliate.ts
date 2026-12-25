@@ -14,10 +14,4 @@ export const getAffiliateMe = () => call<AffiliateMe>({ action: 'me' })
 export const getAdminOverview = () => call<AffiliateOverview>({ action: 'admin_overview' })
 export const getPartnerOverview = () => call<AffiliateOverview>({ action: 'partner_overview' })
 export const listPartners = () => call<{ partners: AffiliatePartner[] }>({ action: 'admin_list' })
-export const syncPayments = () => call<unknown>({ action: 'sync_payments' })
 export const searchAffiliateUsers = (search: string) => call<{ users: AffiliateSearchUser[] }>({ action: 'admin_users', search })
-
-export interface PilotScenario { payment_id: string; partner_id: string; occurred_at: string; simulation: true }
-export const createPilotScenario = (partner_id: string, request_id: string) => call<PilotScenario>({ action: 'pilot_scenario', partner_id, request_id })
-export const sendPilotEvent = (data: Record<string, unknown>) => call<unknown>({ action: 'pilot_event', ...data })
-export const maturePilotScenario = (payment_id: string) => call<unknown>({ action: 'pilot_mature', payment_id })

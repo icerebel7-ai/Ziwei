@@ -28,7 +28,7 @@ async function operation(action, payload = {}, token) {
   const response = await fetch(`${URL}/functions/v1/affiliate`, {
     method: 'POST',
     headers: { apikey: config.anon, 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-    body: JSON.stringify({ action, ...payload }),
+    body: JSON.stringify(action === 'admin_upsert' ? { action, requestId: crypto.randomUUID(), payload } : { action, ...payload }),
   })
   if (!response.ok) throw new Error('Staging affiliate fixture operation failed')
   return response.json()
@@ -48,7 +48,8 @@ async function run() {
   if (role.error) throw new Error('Could not prepare isolated administrator')
   const ownerLogin = requireData(await anonymous().auth.signInWithPassword({ email: owner.email, password: owner.password }), 'Could not authenticate fixture administrator')
   const code = `OTP_${crypto.randomBytes(6).toString('hex').toUpperCase()}`
-  const saved = await operation('admin_upsert', { user_id: partner.id, code, status: 'active' }, ownerLogin.session.access_token)
+  await operation('admin_upsert', { user_id: partner.id, code, status: 'active' }, ownerLogin.session.access_token)
+  const savedPartner = requireData(await service.from('affiliate_partners').select('id').eq('user_id', partner.id).single(), 'Could not read saved partner')
   const candidate = await operation('validate_candidate', { code })
   const intent = await operation('prepare_signup', { candidate_token: candidate.token })
   const invitation = requireData(await service.rpc('generate_invite_code', { p_user_id: inviter.id }), 'Could not prepare independent invitation code')
@@ -65,7 +66,7 @@ async function run() {
 
   const initial = requireData(await service.from('profiles').select('credits,invited_by').eq('id', generated.user.id).single(), 'Could not inspect initial signup state')
   const attribution = requireData(await service.from('affiliate_attributions').select('partner_id,source').eq('user_id', generated.user.id).single(), 'Cash attribution did not bind at signup')
-  check(attribution.partner_id === saved.partner.id && attribution.source === 'link' && initial.invited_by === inviter.id && initial.credits === 0,
+  check(attribution.partner_id === savedPartner.id && attribution.source === 'link' && initial.invited_by === inviter.id && initial.credits === 0,
     'unconfirmed registration fixes cash attribution and independent points inviter without granting credits')
 
   const beforeLogin = await anonymous().auth.signInWithPassword({ email, password })
@@ -97,7 +98,7 @@ async function run() {
 
   const replayIntent = await operation('bind_signup', { intent_token: intent.intent_token }, verified.session.access_token)
   const unchanged = requireData(await service.from('affiliate_attributions').select('partner_id').eq('user_id', generated.user.id).single(), 'Could not inspect immutable signup attribution')
-  check(replayIntent.reason === 'already_bound' && unchanged.partner_id === saved.partner.id,
+  check(replayIntent.reason === 'already_bound' && unchanged.partner_id === savedPartner.id,
     'post-verification intent retry preserves the registration-time cash attribution')
 
   const freshIntent = await operation('prepare_signup', { candidate_token: candidate.token })

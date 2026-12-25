@@ -15,7 +15,7 @@ function ok(name) { console.log(`ok ${++checks} - ${name}`) }
 async function call(action, payload = {}, token) {
   const response = await fetch(`${cfg.url}/functions/v1/affiliate`, {
     method: 'POST', headers: { apikey: cfg.anon, 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-    body: JSON.stringify({ action, ...payload }),
+    body: JSON.stringify(action === 'admin_upsert' ? { action, requestId: crypto.randomUUID(), payload } : { action, ...payload }),
   })
   return { status: response.status, data: await response.json() }
 }
@@ -48,6 +48,8 @@ async function run() {
   const pa = await call('admin_upsert', { user_id: a.id, code: codeA, status: 'active' }, sessions.owner.token)
   const pb = await call('admin_upsert', { user_id: b.id, code: codeB, status: 'active' }, sessions.owner.token)
   assert.equal(pa.status, 200); assert.equal(pb.status, 200)
+  const paRead = await call('me', {}, sessions.a.token); const pbRead = await call('me', {}, sessions.b.token)
+  assert.equal(paRead.status, 200); assert.equal(pbRead.status, 200)
   const me = await call('me', { p_actor_id: owner.id }, sessions.a.token)
   assert.equal(me.data.partner.user_id, a.id)
   assert.equal(me.data.payoutsEnabled, false)
@@ -64,7 +66,7 @@ async function run() {
   const customer = await createUser('new', { affiliate_intent: intent.data.intent_token, invite_code: invitation.data })
   const { data: attribution, error: attributionError } = await admin.from('affiliate_attributions').select('*').eq('user_id', customer.id).single()
   if (attributionError) throw attributionError
-  assert.equal(attribution.partner_id, pb.data.partner.id); assert.equal(attribution.source, 'manual')
+  assert.equal(attribution.partner_id, pbRead.data.partner.id); assert.equal(attribution.source, 'manual')
   ok('email signup consumes verified intent and manual code overrides link')
   const profile = await admin.from('profiles').select('invited_by').eq('id', customer.id).single()
   assert.equal(profile.data.invited_by, a.id)
@@ -80,7 +82,7 @@ async function run() {
   assert.equal(bound.data.bound, true)
   const replacementIntent = await call('prepare_signup', { manual_code: codeB })
   await call('bind_signup', { intent_token: replacementIntent.data.intent_token }, oauthSession.token)
-  assert.equal((await admin.from('affiliate_attributions').select('partner_id').eq('user_id', oauth.id).single()).data.partner_id, pa.data.partner.id)
+  assert.equal((await admin.from('affiliate_attributions').select('partner_id').eq('user_id', oauth.id).single()).data.partner_id, paRead.data.partner.id)
   ok('post-auth new-user binding works and existing attribution never changes')
   const { data: directRows, error: directError } = await sessions.a.client.from('affiliate_partners').select('*')
   assert.equal(directError, null); assert.equal(directRows.length, 1); assert.equal(directRows[0].user_id, a.id)
@@ -93,7 +95,7 @@ async function run() {
   assert.equal((await call('me', {}, sessions.a.token)).data.partner.status, 'suspended')
   ok('status changes take effect with an existing access token')
   // Preserve only these fictional identities for browser acceptance; never log passwords.
-  cfg.fixtures = { owner, a, b, old, customer, oauth, codeA, codeB, partnerA: pa.data.partner.id, partnerB: pb.data.partner.id }
+  cfg.fixtures = { owner, a, b, old, customer, oauth, codeA, codeB, partnerA: paRead.data.partner.id, partnerB: pbRead.data.partner.id }
   fs.writeFileSync(file, JSON.stringify(cfg), { mode: 0o600 })
   console.log(`Passed ${checks} staging HTTP/API checks; fictional credentials retained privately for browser QA.`)
 }

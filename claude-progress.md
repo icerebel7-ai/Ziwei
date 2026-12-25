@@ -1,5 +1,10 @@
 # 项目进度
 
+## 达人分销写入路径票据 07 已验收（2026-12-25）
+
+- 付款事实同步与演练写入已迁入统一接缝，旧平铺写入关闭。隔离 Staging 的增量迁移、Edge 部署及可运行回归见 docs/affiliate-write-path-ticket-07-validation-2026-12-25.md。
+- 现有 01–07 写入路径票据收尾。affiliate-001 保持 in_progress，整体功能清单仍包含真实付款验证和业务确认等条件。pilot 正向 HTTP 与既有 42501 场景未覆盖。
+
 ## 达人分销写入路径票据 06 已验收（2026-12-25）
 
 - 私有回执、批次明细与 CSV 已迁到统一接缝。隔离 Staging 回执及报告证据见 docs/affiliate-write-path-ticket-06-validation-2026-12-25.md。

@@ -24,7 +24,7 @@ export interface AffiliateTransportResponse<T> {
   error: AffiliateOperationError | null
 }
 
-type AffiliateAction = 'verify_net' | 'save_settings' | 'admin_upsert' | 'save_rules' | 'review_event' | 'release_hold' | 'create_batch' | 'batch_status'
+type AffiliateAction = 'verify_net' | 'save_settings' | 'admin_upsert' | 'save_rules' | 'review_event' | 'release_hold' | 'create_batch' | 'batch_status' | 'sync_payments' | 'pilot_scenario' | 'pilot_event' | 'pilot_mature'
 const SUCCESS_CODE: Record<AffiliateAction, string> = {
   verify_net: 'NET_VERIFIED',
   save_settings: 'FEE_DRAFT_SAVED',
@@ -34,6 +34,10 @@ const SUCCESS_CODE: Record<AffiliateAction, string> = {
   release_hold: 'HOLD_RELEASED',
   create_batch: 'BATCH_CREATED',
   batch_status: 'BATCH_STATUS_SAVED',
+  sync_payments: 'PAYMENTS_SYNCED',
+  pilot_scenario: 'PILOT_SCENARIO_CREATED',
+  pilot_event: 'PILOT_EVENT_SIMULATED',
+  pilot_mature: 'PILOT_MATURITY_SIMULATED',
 }
 
 export interface AffiliateCommandEnvelope {
@@ -151,7 +155,27 @@ interface BatchStatusDraft {
   receiptReference: string
 }
 
+export interface PilotScenario {
+  payment_id: string
+  partner_id: string
+  occurred_at: string
+  simulation: true
+}
+
+interface PilotEventDraft {
+  paymentId: string
+  kind: 'succeeded' | 'refund' | 'dispute'
+  amountMinor: number
+  occurredAt: string
+  eventType?: string
+  resourceId?: string
+}
+
 export interface AffiliateOperations {
+  syncPayments(options?: VerifyNetOptions): Promise<AffiliateCommandResult<AffiliateOverview>>
+  createPilotScenario(partnerId: string, options?: VerifyNetOptions): Promise<AffiliateCommandResult<PilotScenario>>
+  sendPilotEvent(event: PilotEventDraft, options?: VerifyNetOptions): Promise<AffiliateCommandResult<AffiliateOverview>>
+  maturePilotScenario(paymentId: string, options?: VerifyNetOptions): Promise<AffiliateCommandResult<AffiliateOverview>>
   batchDetail(batchId: string): Promise<AffiliateCommandResult<AffiliateBatchDetail>>
   exportBatch(batchId: string): Promise<AffiliateCommandResult<{ detail: AffiliateBatchDetail; csv: string }>>
   listReceipts(batchId: string): Promise<AffiliateCommandResult<{ receipts: AffiliateReceipt[] }>>
@@ -339,6 +363,8 @@ export function affiliateOperationMessageKey(result: AffiliateCommandResult): Tr
     return 'affiliateOperations.responseUnconfirmed'
   }
   if (result.code === 'RECEIPT_SAVED') return 'affiliateOperations.receiptSaved'
+  if (result.code === 'PAYMENTS_SYNCED') return 'affiliateOperations.paymentsSynced'
+  if (['PILOT_SCENARIO_CREATED', 'PILOT_EVENT_SIMULATED', 'PILOT_MATURITY_SIMULATED'].includes(result.code)) return 'affiliateOperations.pilotApplied'
   if (result.code === 'BATCH_CREATED') return 'affiliateOperations.batchCreated'
   if (result.code === 'BATCH_STATUS_SAVED') return 'affiliateOperations.batchStatusSaved'
   if (result.code === 'EVENT_REVIEWED') return 'affiliateOperations.eventReviewed'
@@ -615,6 +641,29 @@ export function createAffiliateOperations(deps: AffiliateOperationsDeps): Affili
     }
   }
 
+  async function createPilotScenario(partnerId: string, options: VerifyNetOptions = {}): Promise<AffiliateCommandResult<PilotScenario>> {
+    if (!UUID.test(partnerId)) return { category: 'invalid', code: 'INVALID_INPUT', message: '', requestId: '' }
+    const { data, ...result } = await submit('pilot_scenario', { partner_id: partnerId.toLowerCase() }, options)
+    if (!data) return result
+    const scenario = data as unknown as PilotScenario
+    if (scenario.simulation !== true || !UUID.test(scenario.payment_id) || typeof scenario.occurred_at !== 'string') {
+      return { ...result, category: 'unknown', code: 'INVALID_RESPONSE' }
+    }
+    return { ...result, data: scenario }
+  }
+
+  async function sendPilotEvent(event: PilotEventDraft, options: VerifyNetOptions = {}) {
+    const occurred = Date.parse(event.occurredAt)
+    if (!UUID.test(event.paymentId) || !amount(event.amountMinor) || !Number.isFinite(occurred)
+      || !['succeeded', 'refund', 'dispute'].includes(event.kind)) return invalidDraft()
+    if (event.kind !== 'succeeded' && (!event.eventType || !event.resourceId?.startsWith('pilot_sim_'))) return invalidDraft()
+    return submit('pilot_event', {
+      payment_id: event.paymentId.toLowerCase(), event_action: event.kind, amount_minor: event.amountMinor,
+      occurred_at: new Date(occurred).toISOString(),
+      ...(event.kind === 'succeeded' ? {} : { event_type: event.eventType, provider_event_id: event.resourceId }),
+    }, options)
+  }
+
   const receiptRequests = new Map<string, string>()
 
   function discarded<T>(requestId = ''): AffiliateCommandResult<T> {
@@ -695,7 +744,14 @@ export function createAffiliateOperations(deps: AffiliateOperationsDeps): Affili
     return scope !== deps.identity?.() ? discarded(requestId) : result
   }
 
-  return { batchDetail, exportBatch, uploadReceipt,
+  return {
+    syncPayments: options => submit('sync_payments', {}, options ?? {}),
+    createPilotScenario,
+    sendPilotEvent,
+    maturePilotScenario: (paymentId, options) => UUID.test(paymentId)
+      ? submit('pilot_mature', { payment_id: paymentId.toLowerCase() }, options ?? {})
+      : Promise.resolve(invalidDraft()),
+    batchDetail, exportBatch, uploadReceipt,
     listReceipts: batchId => resource('affiliate-receipts', { action: 'list', batch_id: batchId }, 'RECEIPTS_LISTED'),
     downloadReceipt: receiptId => resource('affiliate-receipts', { action: 'download', receipt_id: receiptId }, 'RECEIPT_DOWNLOADED'),
     verifyNet, saveFeeDraft, savePartner, saveRule, reviewEvent, releaseHold, createBatch, changeBatchStatus, restoreAccess: () => { blocked.delete(deps.identity?.()) } }

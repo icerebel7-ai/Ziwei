@@ -598,6 +598,33 @@ async function test(name, run) {
     assert.equal(result.requestId, 'existing-receipt')
   })
 
+  await test('reconciliation and pilot actions use command identity rather than direct writes', async () => {
+    const { createAffiliateOperations } = load()
+    const actions = []
+    const success = {
+      sync_payments: 'PAYMENTS_SYNCED', pilot_scenario: 'PILOT_SCENARIO_CREATED',
+      pilot_event: 'PILOT_EVENT_SIMULATED', pilot_mature: 'PILOT_MATURITY_SIMULATED',
+    }
+    const scenario = { payment_id: paymentId, partner_id: paymentId, occurred_at: '2026-12-25T00:00:00.000Z', simulation: true }
+    const operations = createAffiliateOperations({
+      createRequestId: requestIds('sync', 'scenario', 'event', 'mature'),
+      transport: async request => {
+        actions.push(request)
+        return commandResponse(request.requestId, 'applied', success[request.action], scenario)
+      },
+    })
+    await operations.syncPayments()
+    assert.equal((await operations.createPilotScenario(paymentId)).data.payment_id, paymentId)
+    const event = { paymentId, kind: 'dispute', amountMinor: 5000, occurredAt: scenario.occurred_at,
+      eventType: 'dispute.opened', resourceId: 'pilot_sim_fixture' }
+    await operations.sendPilotEvent(event)
+    await operations.sendPilotEvent(event)
+    await operations.maturePilotScenario(paymentId)
+    assert.deepEqual(actions.map(x => x.action), ['sync_payments', 'pilot_scenario', 'pilot_event', 'pilot_event', 'pilot_mature'])
+    assert.equal(actions[2].requestId, actions[3].requestId)
+    assert.equal(actions[3].payload.event_type, 'dispute.opened')
+  })
+
   console.log(`Passed ${count} affiliate operations checks`)
 })().catch(error => {
   console.error(error.message)

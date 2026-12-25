@@ -376,6 +376,8 @@ export const en: Translations = {
     netVerified: 'The net amount is verified and the order and batch were reloaded.',
     replayedNet: 'Original result replayed: the net amount was already verified; nothing ran again.',
     batchTransitionRejected: 'The current batch state does not allow this transition.',
+    paymentsSynced: 'Payment reconciliation completed.',
+    pilotApplied: 'Simulation applied.',
     receiptSaved: 'Test receipt saved.',
     invalidReceiptFile: 'Choose a PDF, PNG or JPEG up to 5 MB.',
     batchCreated: 'Simulated batch created.',

@@ -8,7 +8,7 @@ BEGIN
  RAISE EXCEPTION 'Simulation unexpectedly allowed: %',action;
 END $$;
 DO $$
-DECLARE a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); outsider uuid:=gen_random_uuid(); partner uuid:=gen_random_uuid(); pay uuid:=gen_random_uuid(); livepay uuid:=gen_random_uuid(); foreignpay uuid:=gen_random_uuid(); payload jsonb; refund jsonb; dispute jsonb; result jsonb; credits_before bigint; lots_before bigint; ledger_before bigint; provider_count bigint; event_time timestamptz:=now();
+DECLARE scenario_request uuid:=gen_random_uuid(); scenario jsonb; a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); outsider uuid:=gen_random_uuid(); partner uuid:=gen_random_uuid(); pay uuid:=gen_random_uuid(); livepay uuid:=gen_random_uuid(); foreignpay uuid:=gen_random_uuid(); payload jsonb; refund jsonb; dispute jsonb; result jsonb; credits_before bigint; lots_before bigint; ledger_before bigint; provider_count bigint; event_time timestamptz:=now();
 BEGIN
  UPDATE private.affiliate_pilot_settings SET restricted=true WHERE id;
  INSERT INTO auth.users(id,email,created_at,email_confirmed_at,raw_user_meta_data) VALUES
@@ -48,6 +48,14 @@ BEGIN
  dispute:=payload||jsonb_build_object('webhook_id','pilot_sim_dispute_'||pay,'event_type','dispute.lost','provider_event_id','pilot_sim_dispute_resource_'||pay,'occurred_at',event_time+interval '2 seconds');
  PERFORM public.affiliate_pilot_simulate(a,'dispute',dispute);
  PERFORM pg_temp.sim_deny(a,'dispute',dispute||jsonb_build_object('webhook_id','pilot_sim_dispute_conflict_'||pay,'event_type','dispute.won'),'22023');
+ scenario:=public.affiliate_remaining_command(a,scenario_request,'pilot_scenario',jsonb_build_object('partner_id',partner));
+ IF scenario->>'code' IS DISTINCT FROM 'PILOT_SCENARIO_CREATED' THEN RAISE EXCEPTION 'Scenario command did not apply'; END IF;
+ result:=public.affiliate_remaining_command(a,scenario_request,'pilot_scenario',jsonb_build_object('partner_id',partner));
+ IF result->>'category' IS DISTINCT FROM 'replayed' OR result->'data' IS DISTINCT FROM scenario->'data' THEN RAISE EXCEPTION 'Scenario command did not replay'; END IF;
+ BEGIN
+   PERFORM public.affiliate_remaining_command(a,gen_random_uuid(),'pilot_mature',jsonb_build_object('payment_id',scenario->'data'->>'payment_id'));
+   RAISE EXCEPTION 'Unverified scenario allowed to mature';
+ EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
  UPDATE private.affiliate_pilot_members SET enabled=false WHERE user_id=a;
  PERFORM pg_temp.sim_deny(a,'succeeded',payload,'42501');
  IF (SELECT sum(credits) FROM public.profiles WHERE id IN (a,b,outsider))<>credits_before OR (SELECT count(*) FROM public.credit_lots WHERE user_id IN (a,b,outsider))<>lots_before OR (SELECT count(*) FROM public.credit_ledger WHERE user_id IN (a,b,outsider))<>ledger_before THEN RAISE EXCEPTION 'Simulation issued credits'; END IF;

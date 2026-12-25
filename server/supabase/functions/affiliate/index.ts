@@ -17,6 +17,7 @@ const financeActions = new Set([
 const settingsCommands = new Set(['admin_upsert', 'save_rules', 'save_settings'])
 const reviewCommands = new Set(['review_event', 'release_hold'])
 const batchCommands = new Set(['create_batch', 'batch_status'])
+const remainingCommands = new Set(['sync_payments', ...pilotActions])
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 serve(async (req) => {
@@ -30,10 +31,8 @@ serve(async (req) => {
     try { body = JSON.parse(raw) } catch { return jsonError('Invalid JSON', 400) }
     if (!body || typeof body !== 'object' || Array.isArray(body)) return jsonError('Invalid request', 400)
     const { action, ...rest } = body
-    // The flat legacy request shape stays readable through the migration window;
-    // the admin view uses the requestId envelope, and ticket 07 retires direct paths.
-    const commandRequest = (action === 'verify_net' || (typeof action === 'string' && (settingsCommands.has(action) || reviewCommands.has(action) || batchCommands.has(action))))
-      && (Object.prototype.hasOwnProperty.call(body, 'requestId') || Object.prototype.hasOwnProperty.call(body, 'payload'))
+    const commandRequest = typeof action === 'string' && (action === 'verify_net'
+      || settingsCommands.has(action) || reviewCommands.has(action) || batchCommands.has(action) || remainingCommands.has(action))
     let payload: Record<string, unknown> = rest
     let commandRequestId = ''
     if (commandRequest) {
@@ -78,36 +77,35 @@ serve(async (req) => {
       }
     }
     if (action === 'pilot_event') {
-      if (typeof payload.request_id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(payload.request_id) || !['succeeded','refund','dispute'].includes(String(payload.event_action))) return jsonError('Invalid simulation request', 400)
+      if (!['succeeded','refund','dispute'].includes(String(payload.event_action))) return jsonError('Invalid simulation request', 400, 'INVALID_COMMAND', commandRequestId)
       const secret = Deno.env.get('AFFILIATE_PILOT_WEBHOOK_KEY')
       if (!secret) return jsonError('Simulation is not configured', 503)
       const event = { action: payload.event_action, payment_id: payload.payment_id, amount_minor: payload.amount_minor, currency: 'USD', occurred_at: payload.occurred_at,
         ...(payload.event_type ? { event_type: payload.event_type, provider_event_id: payload.provider_event_id } : {}) }
       const rawEvent = JSON.stringify(event)
-      const id = 'pilot_sim_ui_' + payload.request_id
+      const id = `pilot_sim_ui_${actorId}_${commandRequestId}`
       const timestamp = String(Math.floor(Date.now() / 1000))
       const key = await crypto.subtle.importKey('raw', Uint8Array.from(atob(secret.replace(/^whsec_/, '')), ch => ch.charCodeAt(0)), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
       const signature = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`${id}.${timestamp}.${rawEvent}`)))))
       const response = await fetch(Deno.env.get('SUPABASE_URL') + '/functions/v1/affiliate-pilot-events', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: req.headers.get('Authorization')!, apikey: Deno.env.get('SUPABASE_ANON_KEY') || '', 'webhook-id': id, 'webhook-timestamp': timestamp, 'webhook-signature': 'v1,' + signature }, body: rawEvent })
-      if (!response.ok) return jsonError('Simulation could not be applied', response.status >= 500 ? 503 : 400)
-      return jsonOk(await response.json())
-    }
-    if (action === 'pilot_mature') {
-      const result = await supabase.rpc('affiliate_pilot_mature', { p_actor_id: actorId, p_payment_id: payload.payment_id })
-      if (result.error) return jsonError('Verify the fictional order net before simulated maturity', result.error.code === '42501' ? 403 : 400)
-      return jsonOk(result.data)
-    }
-    if (action === 'pilot_scenario') {
-      const scenario = await supabase.rpc('affiliate_pilot_create_scenario', { p_actor_id: actorId, p_partner_id: payload.partner_id, p_request_id: payload.request_id })
-      if (scenario.error) return jsonError('Simulation could not be created', scenario.error.code === '42501' ? 403 : 400)
-      return jsonOk(scenario.data)
+      if (!response.ok) {
+        if (response.status === 409) return jsonError('Simulation request conflict.', 409, 'REQUEST_CONFLICT', commandRequestId)
+        if (response.status === 403) return jsonError('Access denied', 403, 'FORBIDDEN', commandRequestId)
+        if (response.status === 401) return jsonError('Simulation authorization could not be confirmed', 503, 'COMMAND_OUTCOME_UNCONFIRMED', commandRequestId)
+        return jsonError('Simulation could not be applied', response.status >= 500 ? 503 : 400,
+          response.status >= 500 ? 'COMMAND_OUTCOME_UNCONFIRMED' : 'INVALID_COMMAND', commandRequestId)
+      }
+      const data = await response.json()
+      return jsonOk({ requestId: commandRequestId, code: 'PILOT_EVENT_SIMULATED',
+        category: data?.duplicate ? 'replayed' : 'applied', data })
     }
     if (commandRequest) {
       const args = { p_actor_id: actorId, p_request_id: commandRequestId, p_payload: payload }
       const command = action === 'verify_net'
         ? await supabase.rpc('affiliate_verify_net_command', args)
         : await supabase.rpc(reviewCommands.has(action) ? 'affiliate_review_command'
-          : batchCommands.has(action) ? 'affiliate_batch_command' : 'affiliate_admin_settings_command', { ...args, p_action: action })
+          : batchCommands.has(action) ? 'affiliate_batch_command'
+          : remainingCommands.has(action) ? 'affiliate_remaining_command' : 'affiliate_admin_settings_command', { ...args, p_action: action })
       if (command.error) {
         console.error('affiliate command failed', { action, code: command.error.code })
         if (command.error.code === '42501') return jsonError('Access denied', 403, 'FORBIDDEN', commandRequestId)

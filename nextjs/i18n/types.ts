@@ -376,6 +376,8 @@ export interface Translations {
     netVerified: string
     replayedNet: string
     batchTransitionRejected: string
+    paymentsSynced: string
+    pilotApplied: string
     receiptSaved: string
     invalidReceiptFile: string
     batchCreated: string

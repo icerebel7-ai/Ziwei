@@ -25,6 +25,9 @@ serve(async req => {
     const { action, ...payload } = body
     const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw)))).map(n => n.toString(16).padStart(2, '0')).join('')
     const { data, error } = await client.rpc('affiliate_pilot_simulate', { p_actor_id: auth.user!.id, p_action: action, p_payload: { ...payload, webhook_id: webhookId, body_sha256: hash } })
+    if (error?.code === '22023' && ['Simulation webhook conflict', 'Simulation resource conflict'].includes(error.message)) {
+      return jsonError('Simulation request conflict.', 409, 'REQUEST_CONFLICT')
+    }
     if (error) return jsonError('Simulation could not be applied', error.code === '42501' ? 403 : 400)
     return jsonOk(data)
   } catch { return jsonError('Simulation could not be applied', 500) }
