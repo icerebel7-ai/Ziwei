@@ -139,6 +139,32 @@ async function test(name, run) {
     assert.equal(refreshed, 1)
   })
 
+  await test('shares one in-flight request for a double click', async () => {
+    const { createAffiliateOperations } = load()
+    let release
+    let calls = 0
+    let refreshed = 0
+    const pending = new Promise(resolve => { release = resolve })
+    const operations = createAffiliateOperations({
+      createRequestId: requestIds('rid-double'),
+      transport: apiResponse(async () => {
+        calls++
+        await pending
+        return commandResponse('rid-double', 'applied', 'NET_VERIFIED')
+      }),
+    })
+    const refresh = async () => { refreshed++ }
+    const first = operations.verifyNet(baseInput, { refresh })
+    const second = operations.verifyNet(baseInput, { refresh })
+    await Promise.resolve()
+    assert.equal(calls, 1)
+    release()
+    const results = await Promise.all([first, second])
+    assert.deepEqual(results.map(result => result.category), ['applied', 'applied'])
+    assert.equal(calls, 1)
+    assert.equal(refreshed, 1)
+  })
+
   await test('returns field-level invalid results without sending a request', async () => {
     const { createAffiliateOperations } = load()
     let calls = 0
@@ -210,13 +236,11 @@ async function test(name, run) {
     assert.equal(result.code, 'INVALID_RESPONSE')
   })
 
-  await test('maps stable result and field codes to bilingual copy', async () => {
-    const { affiliateOperationMessage, affiliateFieldMessage } = load()
+  await test('maps stable result and field codes to translation keys', async () => {
+    const { affiliateOperationMessageKey, affiliateFieldMessageKey } = load()
     const conflict = { category: 'conflict', code: 'REQUEST_CONFLICT', message: 'raw', requestId: 'rid' }
-    assert.match(affiliateOperationMessage(conflict, 'zh'), /冲突/)
-    assert.match(affiliateOperationMessage(conflict, 'en'), /different values/)
-    assert.match(affiliateFieldMessage('INVALID_AMOUNT', 'zh'), /整数/)
-    assert.match(affiliateFieldMessage('INVALID_AMOUNT', 'en'), /whole amount/)
+    assert.equal(affiliateOperationMessageKey(conflict), 'affiliateOperations.requestConflict')
+    assert.equal(affiliateFieldMessageKey('INVALID_AMOUNT'), 'affiliateOperations.invalidAmount')
   })
 
   console.log(`Passed ${count} affiliate operations checks`)

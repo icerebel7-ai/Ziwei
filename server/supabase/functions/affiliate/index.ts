@@ -27,6 +27,8 @@ serve(async (req) => {
     try { body = JSON.parse(raw) } catch { return jsonError('Invalid JSON', 400) }
     if (!body || typeof body !== 'object' || Array.isArray(body)) return jsonError('Invalid request', 400)
     const { action, ...rest } = body
+    // The flat legacy request shape stays readable through the migration window;
+    // the admin view uses the requestId envelope, and ticket 07 retires direct paths.
     const commandRequest = action === 'verify_net'
       && (Object.prototype.hasOwnProperty.call(body, 'requestId') || Object.prototype.hasOwnProperty.call(body, 'payload'))
     let payload: Record<string, unknown> = rest

@@ -1,5 +1,16 @@
 -- Run only against Ziwei Staging. Fictional fixtures and all changes roll back.
 BEGIN;
+CREATE FUNCTION pg_temp.affiliate_test_fail_command_receipt() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW.request_id::text=current_setting('affiliate_test.fail_request',true) THEN
+    RAISE EXCEPTION 'forced command receipt failure';
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER affiliate_test_fail_command_receipt
+  BEFORE INSERT ON private.affiliate_command_executions
+  FOR EACH ROW EXECUTE FUNCTION pg_temp.affiliate_test_fail_command_receipt();
 DO $$
 DECLARE
   admin_id uuid := gen_random_uuid();
@@ -9,10 +20,13 @@ DECLARE
   partner_id uuid := gen_random_uuid();
   payment1 uuid := gen_random_uuid();
   payment2 uuid := gen_random_uuid();
+  payment3 uuid := gen_random_uuid();
   commission1 uuid;
   commission2 uuid;
+  commission3 uuid;
   request1 uuid := gen_random_uuid();
   request2 uuid := gen_random_uuid();
+  request3 uuid := gen_random_uuid();
   token text := substr(gen_random_uuid()::text, 1, 8);
   payload jsonb;
   r jsonb;
@@ -35,10 +49,12 @@ BEGIN
   INSERT INTO public.payment_logs(id,user_id,package_id,amount,credits,status,provider,environment,currency,provider_payment_id,provider_amount,provider_currency,fulfillment_status,credited_at)
     VALUES
       (payment1,customer,'simulation',100,10,'completed','dodo','test_mode','USD','cm_pay1_'||token,100,'USD','fulfilled',now()-interval '40 days'),
-      (payment2,customer,'simulation',100,10,'completed','dodo','test_mode','USD','cm_pay2_'||token,100,'USD','fulfilled',now()-interval '39 days');
+      (payment2,customer,'simulation',100,10,'completed','dodo','test_mode','USD','cm_pay2_'||token,100,'USD','fulfilled',now()-interval '39 days'),
+      (payment3,customer,'simulation',100,10,'completed','dodo','test_mode','USD','cm_pay3_'||token,100,'USD','fulfilled',now()-interval '38 days');
   SELECT c.id INTO commission1 FROM public.affiliate_commissions c WHERE c.payment_id=payment1;
   SELECT c.id INTO commission2 FROM public.affiliate_commissions c WHERE c.payment_id=payment2;
-  IF commission1 IS NULL OR commission2 IS NULL THEN RAISE EXCEPTION 'fixture commissions missing'; END IF;
+  SELECT c.id INTO commission3 FROM public.affiliate_commissions c WHERE c.payment_id=payment3;
+  IF commission1 IS NULL OR commission2 IS NULL OR commission3 IS NULL THEN RAISE EXCEPTION 'fixture commissions missing'; END IF;
 
   payload := jsonb_build_object(
     'payment_id',payment1,
@@ -108,6 +124,23 @@ BEGIN
     OR (SELECT count(*) FROM private.affiliate_command_executions WHERE request_id=request1)<>2
     OR (SELECT count(*) FROM private.affiliate_command_executions e WHERE e.actor_id=other_admin AND e.request_id=request1)<>1 THEN
     RAISE EXCEPTION 'cross-actor replay scope was wrong: %',r;
+  END IF;
+
+  -- A failure after the finance mutation has run must roll back the commission,
+  -- ledger and audit together with the missing command receipt.
+  PERFORM set_config('affiliate_test.fail_request',request3::text,true);
+  BEGIN
+    PERFORM public.affiliate_verify_net_command(admin_id,request3,payload||jsonb_build_object('payment_id',payment3));
+    RAISE EXCEPTION 'forced receipt failure was not raised';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM='forced receipt failure was not raised' THEN RAISE; END IF;
+  END;
+  PERFORM set_config('affiliate_test.fail_request','',true);
+  IF EXISTS(SELECT 1 FROM private.affiliate_command_executions WHERE actor_id=admin_id AND request_id=request3)
+    OR (SELECT c.net_minor FROM public.affiliate_commissions c WHERE c.id=commission3) IS NOT NULL
+    OR EXISTS(SELECT 1 FROM public.affiliate_ledger l WHERE l.commission_id=commission3)
+    OR (SELECT count(*) FROM public.affiliate_finance_audit WHERE actor_id=admin_id AND action='verify_net')<>audit_before THEN
+    RAISE EXCEPTION 'post-finance failure left partial command changes';
   END IF;
 
   IF has_function_privilege('authenticated','public.affiliate_verify_net_command(uuid,uuid,jsonb)','EXECUTE')

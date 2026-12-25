@@ -361,6 +361,35 @@ export interface Translations {
     reorderFailed: string
     fillBothFields: string
   }
+
+  affiliateOperations: {
+    title: string
+    help: string
+    testOrder: string
+    selectOrder: string
+    taxMinor: string
+    paymentFeeMinor: string
+    fxFeeMinor: string
+    evidenceLabel: string
+    verifying: string
+    submit: string
+    netVerified: string
+    replayedNet: string
+    requestConflict: string
+    invalidInput: string
+    invalidResponse: string
+    unauthenticated: string
+    forbidden: string
+    rateLimited: string
+    responseUnconfirmed: string
+    networkError: string
+    refreshFailed: string
+    required: string
+    invalidPaymentId: string
+    invalidCurrency: string
+    invalidAmount: string
+    evidenceTooShort: string
+  }
 }
 
 type LeafPaths<T, Prefix extends string = ''> =

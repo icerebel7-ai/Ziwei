@@ -1,4 +1,5 @@
 import type { AffiliateOverview } from '@/types/affiliate'
+import type { TranslationKey } from '@/i18n'
 
 export type AffiliateCommandCategory =
   | 'applied'
@@ -9,8 +10,6 @@ export type AffiliateCommandCategory =
   | 'forbidden'
   | 'retryable'
   | 'unknown'
-
-export type AffiliateLanguage = 'zh' | 'en'
 
 export interface AffiliateOperationError {
   message: string
@@ -200,82 +199,49 @@ function resultFromError(
   return { category: 'invalid', code: error.code || 'INVALID_INPUT', message: error.message, requestId }
 }
 
-const MESSAGES: Record<AffiliateLanguage, Record<string, string>> = {
-  zh: {
-    NET_VERIFIED: '净额已核实，订单和批次已重新读取。',
-    REQUEST_CONFLICT: '请求冲突：同一请求号的参数与服务端记录不同；没有任何修改。请重新读取后再操作。',
-    INVALID_INPUT: '请检查标记的字段后重试。',
-    INVALID_RESPONSE: '服务端返回了无法核对的结果；没有据此修改本地数据。',
-    UNAUTHENTICATED: '登录已失效，请重新登录后再试。',
-    FORBIDDEN: '当前账号没有权限，已停止重试。',
-    RATE_LIMITED: '请求暂时受限；没有发生变更，可稍后用同一请求重试。',
-    RESPONSE_UNCONFIRMED: '服务端结果尚未确认；请用同一请求重试。',
-    NETWORK_ERROR: '没有收到响应；服务端是否已生效尚未确认。可以重试同一请求。',
-    INVALID_AMOUNT: '请输入非负的整数金额。',
-    INVALID_PAYMENT_ID: '订单标识无效。',
-    INVALID_CURRENCY: '币种必须是三个字母的代码。',
-    REQUIRED: '此项必填。',
-    EVIDENCE_TOO_SHORT: '凭据说明至少需要 3 个字符。',
-  },
-  en: {
-    NET_VERIFIED: 'The net amount is verified and the order and batch were reloaded.',
-    REQUEST_CONFLICT: 'Request conflict: this request id was already used with different values; nothing changed. Reload before trying again.',
-    INVALID_INPUT: 'Check the marked fields and try again.',
-    INVALID_RESPONSE: 'The server response could not be reconciled; local data was not changed.',
-    UNAUTHENTICATED: 'Your session has expired. Sign in again before retrying.',
-    FORBIDDEN: 'This account no longer has permission; retrying stopped.',
-    RATE_LIMITED: 'The request is temporarily limited; nothing changed. Retry the same request later.',
-    RESPONSE_UNCONFIRMED: 'The server outcome is unconfirmed; retry the same request to confirm it.',
-    NETWORK_ERROR: 'No response arrived, so we cannot confirm whether the server changed anything. Retry the same request.',
-    INVALID_AMOUNT: 'Enter a non-negative whole amount in minor units.',
-    INVALID_PAYMENT_ID: 'The order identifier is invalid.',
-    INVALID_CURRENCY: 'Use a three-letter currency code.',
-    REQUIRED: 'This field is required.',
-    EVIDENCE_TOO_SHORT: 'Evidence must be at least 3 characters.',
-  },
+export function affiliateOperationMessageKey(result: AffiliateCommandResult): TranslationKey {
+  if (result.category === 'unauthenticated') return 'affiliateOperations.unauthenticated'
+  if (result.category === 'forbidden') return 'affiliateOperations.forbidden'
+  if (result.category === 'retryable') return 'affiliateOperations.rateLimited'
+  if (result.category === 'conflict') return 'affiliateOperations.requestConflict'
+  if (result.category === 'invalid') return 'affiliateOperations.invalidInput'
+  if (result.category === 'unknown') {
+    if (result.code === 'NETWORK_ERROR') return 'affiliateOperations.networkError'
+    if (result.code === 'INVALID_RESPONSE') return 'affiliateOperations.invalidResponse'
+    return 'affiliateOperations.responseUnconfirmed'
+  }
+  if (result.code === 'NET_VERIFIED') {
+    return result.category === 'replayed'
+      ? 'affiliateOperations.replayedNet'
+      : 'affiliateOperations.netVerified'
+  }
+  return 'affiliateOperations.invalidResponse'
 }
 
-export function affiliateOperationMessage(
-  result: AffiliateCommandResult,
-  language: AffiliateLanguage,
-): string {
-  const messages = MESSAGES[language]
-  const code = result.code === 'NET_VERIFIED_REPLAYED' ? 'NET_VERIFIED' : result.code
-  let text = messages[code]
-  if (!text) {
-    if (result.category === 'replayed') text = language === 'zh' ? '已返回原结果；没有再次执行。' : 'The original result was returned; nothing ran again.'
-    else if (result.category === 'conflict') text = messages.REQUEST_CONFLICT
-    else if (result.category === 'forbidden') text = messages.FORBIDDEN
-    else if (result.category === 'unauthenticated') text = messages.UNAUTHENTICATED
-    else if (result.category === 'retryable') text = messages.RATE_LIMITED
-    else if (result.category === 'unknown') text = messages.RESPONSE_UNCONFIRMED
-    else if (result.category === 'invalid') text = messages.INVALID_INPUT
-    else text = result.message || (language === 'zh' ? '操作未完成。' : 'The operation did not complete.')
-  }
-  if (result.category === 'replayed' && code === 'NET_VERIFIED') {
-    text = language === 'zh' ? '原结果重放：净额已核实，没有再次执行。' : 'Original result replayed: the net amount was already verified; nothing ran again.'
-  }
-  if (result.refreshFailed) {
-    text += language === 'zh' ? ' 结果已生效，但重新读取失败，请手动刷新。' : ' The result was applied, but reloading failed; refresh manually.'
-  }
-  return text
+const FIELD_MESSAGE_KEYS: Record<string, TranslationKey> = {
+  REQUIRED: 'affiliateOperations.required',
+  INVALID_PAYMENT_ID: 'affiliateOperations.invalidPaymentId',
+  INVALID_CURRENCY: 'affiliateOperations.invalidCurrency',
+  INVALID_AMOUNT: 'affiliateOperations.invalidAmount',
+  EVIDENCE_TOO_SHORT: 'affiliateOperations.evidenceTooShort',
 }
 
-export function affiliateFieldMessage(code: string | undefined, language: AffiliateLanguage): string {
-  if (!code) return ''
-  return MESSAGES[language][code] || code
+export function affiliateFieldMessageKey(code: string | undefined): TranslationKey {
+  return (code && FIELD_MESSAGE_KEYS[code]) || 'affiliateOperations.invalidInput'
 }
 
 export function createAffiliateOperations(deps: AffiliateOperationsDeps): AffiliateOperations {
   const createRequestId = deps.createRequestId || defaultCreateRequestId
   const requestIds = new Map<string, string>()
+  const inFlight = new Map<string, Promise<AffiliateCommandResult<AffiliateOverview>>>()
 
   async function verifyNet(
     input: VerifyNetInput,
     options: VerifyNetOptions = {},
   ): Promise<AffiliateCommandResult<AffiliateOverview>> {
     const normalized = normalizeVerifyNet(input)
-    if (!normalized.payload) {
+    const payload = normalized.payload
+    if (!payload) {
       return {
         category: 'invalid',
         code: 'INVALID_INPUT',
@@ -285,44 +251,55 @@ export function createAffiliateOperations(deps: AffiliateOperationsDeps): Affili
       }
     }
 
-    const intentKey = JSON.stringify(normalized.payload)
+    const intentKey = JSON.stringify(payload)
     let requestId = requestIds.get(intentKey)
     if (!requestId) {
       requestId = createRequestId()
       requestIds.set(intentKey, requestId)
     }
+    const running = inFlight.get(intentKey)
+    if (running) return running
 
-    let response: AffiliateTransportResponse<AffiliateCommandEnvelopeResponse<unknown>>
-    try {
-      response = await deps.transport({
-        action: 'verify_net',
-        requestId,
-        payload: normalized.payload,
-      })
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      return {
-        category: 'unknown',
-        code: 'NETWORK_ERROR',
-        message,
-        requestId,
-      }
-    }
-
-    if (response.error) return resultFromError(requestId, response.error)
-    if (!response.data) {
-      return { category: 'unknown', code: 'INVALID_RESPONSE', message: '', requestId }
-    }
-
-    const result = resultFromEnvelope(requestId, response.data)
-    if ((result.category === 'applied' || result.category === 'replayed') && options.refresh) {
+    const pending = (async (): Promise<AffiliateCommandResult<AffiliateOverview>> => {
+      let response: AffiliateTransportResponse<AffiliateCommandEnvelopeResponse<unknown>>
       try {
-        await options.refresh()
-      } catch {
-        return { ...result, refreshFailed: true }
+        response = await deps.transport({
+          action: 'verify_net',
+          requestId,
+          payload,
+        })
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        return {
+          category: 'unknown',
+          code: 'NETWORK_ERROR',
+          message,
+          requestId,
+        }
       }
+
+      if (response.error) return resultFromError(requestId, response.error)
+      if (!response.data) {
+        return { category: 'unknown', code: 'INVALID_RESPONSE', message: '', requestId }
+      }
+
+      const result = resultFromEnvelope(requestId, response.data)
+      if ((result.category === 'applied' || result.category === 'replayed') && options.refresh) {
+        try {
+          await options.refresh()
+        } catch {
+          return { ...result, refreshFailed: true }
+        }
+      }
+      return result
+    })()
+
+    inFlight.set(intentKey, pending)
+    try {
+      return await pending
+    } finally {
+      if (inFlight.get(intentKey) === pending) inFlight.delete(intentKey)
     }
-    return result
   }
 
   return { verifyNet }

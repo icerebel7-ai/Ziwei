@@ -436,6 +436,14 @@ export type Database = {
         Args: { p_user_id: string; p_credits: number }
         Returns: undefined
       }
+      affiliate_verify_net_command: {
+        Args: {
+          p_actor_id: string
+          p_request_id: string
+          p_payload: Record<string, unknown>
+        }
+        Returns: Record<string, unknown>
+      }
     }
     Enums: Record<string, never>
     CompositeTypes: Record<string, never>
