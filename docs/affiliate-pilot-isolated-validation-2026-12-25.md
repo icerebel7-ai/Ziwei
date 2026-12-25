@@ -16,6 +16,19 @@ npm install --prefix "$pilot_scratch" @electric-sql/pglite@0.6.4 @electric-sql/p
 ZIWEI_PILOT_TEST_DIR="$pilot_scratch" node scripts/test-affiliate-pilot-local.mjs --all-sql
 ```
 
+## 独立 Supabase 复跑
+
+- 专用 Colima profile 与 Supabase CLI 项目均为 `ziwei-pilot-acceptance`，API 只从本机 `127.0.0.1:55321` 调用。临时项目目录独立初始化，使用 PostgreSQL 15、Auth、PostgREST 与 API 网关。只在此项目做本地 reset、导入仓库 schema 和迁移、创建虚构用户并设定模拟灰度数据。
+- 驱动使用本机 Auth 创建用户并取得 JWT，原 handler 通过真实 PostgREST 执行数据库 RPC。两个原 handler 由 Node 承载，经回环 HTTP 互相调用。测试注入 Staging 项目标识作为应用分支选择，HTTP 传输仅允许回环地址。专用随机签名密钥仅在本次测试进程内生成。托管 Edge Runtime 的网关及部署合同未纳入此次正向验证。
+- 复跑需要一个空的同名临时 Supabase CLI 项目。将 API 端口配置到 55321，在专用 Colima socket 下启动本地 PostgreSQL、Auth、PostgREST 和 API 网关。从该项目的 `supabase status -o env` 读取本地匿名及 service role 密钥，在仓库根目录用以下变量运行驱动。已加载过 schema 的实例须先在临时目录执行 `supabase db reset --local`。
+
+```sh
+export DOCKER_HOST="unix://$HOME/.colima/ziwei-pilot-acceptance/docker.sock"
+export ZIWEI_PILOT_LOCAL_API=http://127.0.0.1:55321
+export ZIWEI_PILOT_LOCAL_ANON_KEY ZIWEI_PILOT_LOCAL_SERVICE_KEY
+node scripts/test-affiliate-pilot-local.mjs --all-sql
+```
+
 ## 其他回归和功能状态
 
 - 既有隔离 Staging 的 22 项命令 HTTP 通过。18 个分销 SQL 文件有 17 个通过，原 pilot 场景仍因共享数据在原断言处返回 42501。共享名单、restricted 配置和断言均未调整。

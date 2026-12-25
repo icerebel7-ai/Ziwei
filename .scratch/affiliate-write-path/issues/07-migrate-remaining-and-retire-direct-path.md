@@ -17,3 +17,5 @@
 验收及 pilot 缺口见 [验证记录](../../../docs/affiliate-write-path-ticket-07-validation-2026-12-25.md)。
 
 2026-12-25：原 pilot SQL 与签名正向 loopback HTTP 的隔离补证见 [验证记录](../../../docs/affiliate-pilot-isolated-validation-2026-12-25.md)。
+
+原 pilot SQL 与专用签名正向 HTTP 已在一次性本地环境补验，见 [隔离验收记录](../../../docs/affiliate-pilot-isolated-validation-2026-12-25.md)。

@@ -31,19 +31,19 @@ async function openDatabase() {
   if (localApi) {
     assert.equal(localSql("SELECT to_regclass('public.profiles') IS NULL;").trim(), 't', 'Local fixture must use a fresh database.')
     return {
-    exec: async sql => localSql(sql),
-    async query(sql, params) {
-      const values = params.map(value => {
-        assert.match(value, /^[a-zA-Z0-9@._-]+$/)
-        return "'" + value + "'"
-      })
-      const statement = sql.replace(/\$(\d+)/g, (_, pos) => values[Number(pos) - 1])
-      if (statement.startsWith('SELECT')) {
-        return { rows: JSON.parse(localSql("SELECT coalesce(json_agg(q), '[]') FROM (" + statement + ') q;')) }
-      }
-      localSql(statement + ';')
-    },
-    async close() {},
+      exec: async sql => localSql(sql),
+      async query(sql, params) {
+        const values = params.map(value => {
+          assert.match(value, /^[a-zA-Z0-9@._-]+$/)
+          return "'" + value + "'"
+        })
+        const statement = sql.replace(/\$(\d+)/g, (_, pos) => values[Number(pos) - 1])
+        if (statement.startsWith('SELECT')) {
+          return { rows: JSON.parse(localSql("SELECT coalesce(json_agg(q), '[]') FROM (" + statement + ') q;')) }
+        }
+        localSql(statement + ';')
+      },
+      async close() {},
     }
   }
   const scratch = process.env.ZIWEI_PILOT_TEST_DIR
@@ -58,6 +58,7 @@ async function openDatabase() {
 
 const p = await openDatabase()
 const root = fileURLToPath(new URL('../server/supabase', import.meta.url))
+if (localApi) await p.exec('ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO service_role; ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO service_role;')
 if (!localApi) await p.exec(`
 CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO service_role;
@@ -86,10 +87,10 @@ for (const name of ['schema.sql', ...migrations.map(name => 'migrations/' + name
     const sql=readFileSync(root+'/'+name,'utf8')
     if (name.startsWith('migrations/202605')) {
       for(const [,policy,table] of sql.matchAll(/CREATE POLICY ("[^"]+"|\w+) ON ([a-z_.]+)/gi)) {
-        await p.exec('DROP POLICY IF EXISTS '+policy+' ON '+table)
+        await p.exec(`DO $$ BEGIN IF to_regclass('${table}') IS NOT NULL THEN DROP POLICY IF EXISTS ${policy} ON ${table}; END IF; END $$;`)
       }
     }
-    await p.exec(sql)
+    await p.exec(localApi && name.startsWith('migrations/') && !/^BEGIN;/mi.test(sql) ? 'BEGIN;\n' + sql + '\nCOMMIT;' : sql)
     if (name === 'migrations/20261225120006_affiliate_remaining_commands.sql') {
       await p.exec('UPDATE private.affiliate_pilot_settings SET restricted=false')
     }
@@ -111,8 +112,17 @@ const env = {
 }
 const rpcNames = new Set(['affiliate_remaining_command', 'affiliate_pilot_simulate',
   'affiliate_verify_net_command', 'affiliate_batch_command'])
+const localClientOptions = {
+  auth: { persistSession: false, autoRefreshToken: false },
+  global: {
+    fetch(input, options) {
+      assert.equal(new URL(input instanceof Request ? input.url : input).origin, localApi)
+      return fetch(input, { ...options, redirect: 'error', signal: AbortSignal.timeout(15000) })
+    },
+  },
+}
 const client = localApi ? requireRepo('../nextjs/node_modules/@supabase/supabase-js').createClient(
-  localApi, process.env.ZIWEI_PILOT_LOCAL_SERVICE_KEY, { auth: { persistSession: false, autoRefreshToken: false } },
+  localApi, process.env.ZIWEI_PILOT_LOCAL_SERVICE_KEY, localClientOptions,
 ) : {
   auth: { getUser: async key => ({ data: { user: key === token ? { id: actor } : null } }) },
   async rpc(name, args) {
@@ -148,7 +158,7 @@ function loadEdge(filename, route) {
     assert.equal(url.origin, stageIdentifier)
     assert.equal(url.pathname, '/functions/v1/affiliate-pilot-events')
     assert.equal(url.search, '')
-    return fetch(origin + url.pathname, { ...options, redirect: 'error' })
+    return fetch(origin + url.pathname, { ...options, redirect: 'error', signal: AbortSignal.timeout(15000) })
   }
   vm.runInNewContext(compiled.outputText, {
     exports, Request, Response, TextEncoder, TextDecoder, crypto, atob, btoa, console, fetch: localFetch,
@@ -164,13 +174,14 @@ function loadEdge(filename, route) {
 }
 
 if (localApi) {
+  await p.exec("NOTIFY pgrst, 'reload schema'")
   const email = actor + '@example.com'
   const password = randomBytes(24).toString('base64url')
   const created = await client.auth.admin.createUser({ email, password, email_confirm: true })
   if (created.error) throw created.error
   actor = created.data.user.id
   const authClient = requireRepo('../nextjs/node_modules/@supabase/supabase-js').createClient(
-    localApi, process.env.ZIWEI_PILOT_LOCAL_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false } },
+    localApi, process.env.ZIWEI_PILOT_LOCAL_ANON_KEY, localClientOptions,
   )
   const signedIn = await authClient.auth.signInWithPassword({ email, password })
   if (signedIn.error) throw signedIn.error
@@ -208,7 +219,7 @@ origin = 'http://127.0.0.1:' + server.address().port
 async function command(action, payload, requestId = randomUUID(), expectedStatus = 200) {
   const response = await fetch(origin + '/functions/v1/affiliate', {
     method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
-    body: JSON.stringify({ action, payload, requestId }),
+    body: JSON.stringify({ action, payload, requestId }), signal: AbortSignal.timeout(20000),
   })
   const result = await response.json()
   assert.equal(response.status, expectedStatus, JSON.stringify(result))
@@ -224,7 +235,7 @@ try {
   const invalid = await fetch(origin + '/functions/v1/affiliate-pilot-events', {
     method: 'POST', headers: { authorization: 'Bearer ' + token, 'webhook-id': 'pilot_sim_invalid',
       'webhook-timestamp': String(Math.floor(Date.now() / 1000)), 'webhook-signature': 'v1,invalid' },
-    body: JSON.stringify(success),
+    body: JSON.stringify(success), signal: AbortSignal.timeout(15000),
   })
   assert.equal(invalid.status, 401)
   const eventId = randomUUID()
@@ -245,9 +256,10 @@ try {
   const dispute = { ...success, event_action: 'dispute', event_type: 'dispute.opened',
     provider_event_id: 'pilot_sim_dispute_' + payment }
   assert.equal((await command('pilot_event', dispute)).category, 'applied')
-  const { rows: [paymentFact] } = await p.query('SELECT credits, credited_at FROM public.payment_logs WHERE id=$1', [payment])
+  const { rows: [paymentFact] } = await p.query('SELECT p.credits, p.credited_at, pr.credits AS customer_credits FROM public.payment_logs p JOIN public.profiles pr ON pr.id=p.user_id WHERE p.id=$1', [payment])
   assert.equal(paymentFact.credits, 0)
   assert.equal(paymentFact.credited_at, null)
+  assert.equal(paymentFact.customer_credits, 0)
   console.log('PASS loopback signed HTTP scenario, conflict, replay, net, maturity, batch, refund, dispute and no credit grant')
 } finally {
   await new Promise(resolve => server.close(resolve))

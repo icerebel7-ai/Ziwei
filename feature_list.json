@@ -67,7 +67,7 @@
         "沿现有标准启动路径验收，原支付/积分/邀请/分享链路回归通过。"
       ],
       "evidence": [
-        "2026-12-25：隔离本地分销 SQL 18/18，原 pilot 断言和签名正向 loopback HTTP 通过。共享 Staging 既有数据门槛仍在。见 docs/affiliate-pilot-isolated-validation-2026-12-25.md。",
+        "2026-12-25：隔离本地 Supabase 和 PGlite 均通过分销 SQL 18/18；原 pilot 断言和签名正向 loopback HTTP 通过，Supabase 复跑使用本地 Auth JWT 与 PostgREST。共享 Staging 既有数据门槛仍在。见 docs/affiliate-pilot-isolated-validation-2026-12-25.md。",
         "2026-12-25：票据 07 收尾并移除旧平铺写入，完整可运行回归和 pilot 未覆盖项见 docs/affiliate-write-path-ticket-07-validation-2026-12-25.md。",
         "2026-12-25：票据 06 迁移私有回执、批次明细与 CSV，隔离 Staging 验收见 docs/affiliate-write-path-ticket-06-validation-2026-12-25.md。",
         "2026-12-25：票据 05 迁移模拟批次创建和状态写入，隔离 Staging 验收见 docs/affiliate-write-path-ticket-05-validation-2026-12-25.md。",
@@ -96,7 +96,7 @@
         "2026-11-02：针对Vercel部署的Turbopack内部字体模块报错，将生产build明确改为Webpack；init.sh和关闭分销的生产配置25页构建通过，待远端重新部署验收。",
         "2026-11-03：正式站指定三账号受限灰度已安装；19迁移原子回滚演练、Staging签名HTTP、生产完整虚构佣金/模拟到期/结算/私有回执/部分退款通过。保留原admin及积分，真实收款链路未部署或切换，payoutsEnabled=false。详见docs/affiliate-production-pilot-2026-11-03.md；最终生产部署dpl_ASTsN9v8WDzRn2PFe8ZLWhq12ysN READY并绑定www，英文320/中文390新面板及达人明细/回执复核通过；真实注册与外部支付仍未验收。"
       ],
-      "notes": "私有模拟回执幂等重试已在Staging验证，浏览器上传恢复；旧记录诊断清理和完整双语手机验收仍待完成。人工补证、实际费用及真实服务商联调仍未完成；真实付款关闭，整体in_progress。2026-12-25：候选03写入路径 V3 规格及7张垂直切片已发布；票据01已实现并验证于隔离Staging（requestId幂等、操作模块、Edge和界面），证据见docs/affiliate-write-path-ticket-01-validation-2026-12-25.md。票据02起未实现，未生产部署。"
+      "notes": "写入路径票据01–07已完成。独立本地Supabase通过18项分销SQL和签名正向HTTP。整体验收仍待确认费用与付款前提、真实注册与服务商联调、真实支付/退款/拒付逐单对账，以及批次与真实付款核对和付款防重。旧回执诊断清理与完整双语移动端验收仍待复核。真实付款保持关闭。"
     },
     {
       "id": "auth-divination-001",
