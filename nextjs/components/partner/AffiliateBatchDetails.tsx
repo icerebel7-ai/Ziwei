@@ -4,9 +4,11 @@ import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import AffiliateReceipts from './AffiliateReceipts'
 import { useAuth } from '@/contexts/AuthContext'
-import { getAffiliateBatchDetail } from '@/api/affiliate'
+import { affiliateOperations } from '@/api/affiliate-operations'
+import { affiliateOperationMessageKey } from '@/lib/affiliate-operations'
+import { useLanguage } from '@/contexts/LanguageContext'
 import type { AffiliateBatchDetail } from '@/types/affiliate'
-import { batchCsvFilename, buildAffiliateBatchCsv, formatExactMinor } from '@/lib/affiliate-batch-csv'
+import { batchCsvFilename, formatExactMinor } from '@/lib/affiliate-batch-csv'
 
 function displayAmount(value: string, currency: string, zh: boolean) {
   try { return formatExactMinor(value, currency) } catch { return zh ? '金额待核' : 'Amount requires review' }
@@ -31,6 +33,7 @@ function RuleSnapshot({ snapshot, zh }: { snapshot: Record<string, unknown>; zh:
 }
 
 export default function AffiliateBatchDetails({ batchId, language, admin }: { batchId: string; language: string; admin: boolean }) {
+  const { t } = useLanguage()
   const { user } = useAuth()
   const identity = user?.id || null
   const identityRef = useRef(identity)
@@ -58,24 +61,21 @@ export default function AffiliateBatchDetails({ batchId, language, admin }: { ba
     setOpenedFor(currentUser); setBusy(true); setError(''); setNotice('')
     if (!download) setLoaded(null)
     try {
-      // Reauthorize every export rather than exporting previously cached account data.
-      const response = await getAffiliateBatchDetail(batchId)
-      if (request.current !== sequence || identityRef.current !== currentUser) return
-      if (response.error || !response.data) {
-        if (response.error?.status === 401 || response.error?.status === 403) setLoaded(null)
-        throw new Error(response.error?.message || (zh ? '无法加载批次明细。' : 'Batch details could not be loaded.'))
+      const response = download
+        ? await affiliateOperations.exportBatch(batchId)
+        : await affiliateOperations.batchDetail(batchId)
+      if (request.current !== sequence || identityRef.current !== currentUser || response.discarded) return
+      if (!response.data) {
+        if (response.category === 'unauthenticated' || response.category === 'forbidden') setLoaded(null)
+        throw new Error(response.code === 'INCOMPLETE_BATCH'
+          ? (zh ? '批次金额或历史组成无法核对，暂不能导出。' : 'Batch composition does not reconcile. Export unavailable.')
+          : t(affiliateOperationMessageKey(response)))
       }
-      if (response.data.batch.id !== batchId) throw new Error(zh ? '批次信息不匹配，请刷新后重试。' : 'Batch details do not match. Refresh to retry.')
-      setLoaded({ userId: currentUser, data: response.data })
-      if (download) {
-        let csv: string
-        let filename: string
-        try {
-          csv = buildAffiliateBatchCsv(response.data)
-          filename = batchCsvFilename(batchId)
-        } catch {
-          throw new Error(zh ? '批次金额或历史组成无法核对，暂不能导出。请重新加载后人工核查。' : 'The batch amount or historical composition does not reconcile. Reload and review it before exporting.')
-        }
+      const data = response.data
+      setLoaded({ userId: currentUser, data: 'detail' in data ? data.detail : data })
+      if ('csv' in data) {
+        const { csv } = data
+        const filename = batchCsvFilename(batchId)
         const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
         const link = document.createElement('a')
         link.href = url; link.download = filename
@@ -103,7 +103,7 @@ export default function AffiliateBatchDetails({ batchId, language, admin }: { ba
       {error && <div role="alert" className="text-sm text-rose-200">{error}<Button type="button" variant="ghost" disabled={busy} onClick={() => void fetchDetail()}>{zh ? '重新加载明细' : 'Reload details'}</Button></div>}
       {notice && <p role="status" className="text-sm text-emerald-300">{notice}</p>}
       {detail && <>
-        <AffiliateReceipts batchId={batchId} admin={admin} zh={zh} />
+        <AffiliateReceipts batchId={batchId} admin={admin} zh={zh} onScopeLost={() => { setLoaded(null); setError(t('affiliateOperations.forbidden')) }} />
         <p className="break-words text-sm font-medium tabular-nums text-white">{zh ? '批次金额' : 'Batch amount'}: {displayAmount(detail.batch.amount_minor, detail.batch.currency, zh)}</p>
         {!detail.composition_complete && <p role="alert" className="text-sm text-amber-200">{zh ? '历史组成不完整或金额无法核对，暂不能导出完整结算单。保留现有记录，不自动重建。' : 'The historical composition is incomplete or does not reconcile. A complete settlement CSV cannot be exported. Existing records are retained without reconstruction.'}</p>}
         {!detail.items.length ? <p className="text-sm text-gray-400">{zh ? '暂无可核对的明细。' : 'No composition details are available.'}</p> : <ul className="space-y-3">

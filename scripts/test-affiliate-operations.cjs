@@ -537,6 +537,67 @@ async function test(name, run) {
     assert.equal(refreshes, 3)
   })
 
+  await test('keeps a receipt request ID after a lost response and reauthorizes each detail read', async () => {
+    const { createAffiliateOperations } = load()
+    const requests = []
+    let refreshes = 0
+    const operations = createAffiliateOperations({
+      identity: () => 'actor',
+      createRequestId: requestIds('receipt-request'),
+      encodeReceipt: async () => ({ digest: 'fixture', content: 'PDF' }),
+      resourceTransport: async (_endpoint, body) => {
+        requests.push(body)
+        if (requests.length === 1) return failure(503, 'INTERRUPTED')
+        if (body.action === 'upload') return { data: { receipt_id: paymentId }, error: null }
+        if (requests.length === 3) return { data: { batch: { id: paymentId } }, error: null }
+        return failure(403, 'FORBIDDEN')
+      },
+    })
+    const file = { type: 'application/pdf', size: 3 }
+    assert.equal((await operations.uploadReceipt(paymentId, file)).category, 'unknown')
+    assert.equal((await operations.uploadReceipt(paymentId, file, async () => { refreshes++ })).category, 'applied')
+    assert.equal(refreshes, 1)
+    assert.equal(requests[0].request_id, requests[1].request_id)
+    assert.equal((await operations.batchDetail(paymentId)).category, 'applied')
+    assert.equal((await operations.batchDetail(paymentId)).category, 'forbidden')
+    assert.equal(requests.length, 4)
+  })
+
+  await test('CSV export reauthorizes and does not export a denied or stale detail', async () => {
+    const { createAffiliateOperations } = load()
+    let scope = 'actor'
+    let calls = 0
+    let exports = 0
+    const operations = createAffiliateOperations({
+      identity: () => scope,
+      buildCsv: () => { exports++; return 'fixture csv' },
+      resourceTransport: async () => {
+        if (++calls === 2) return failure(403, 'FORBIDDEN')
+        if (calls === 3) scope = 'different-account'
+        return { data: { batch: { id: paymentId } }, error: null }
+      },
+    })
+    assert.equal((await operations.batchDetail(paymentId)).category, 'applied')
+    assert.equal((await operations.exportBatch(paymentId)).category, 'forbidden')
+    operations.restoreAccess()
+    assert.equal((await operations.exportBatch(paymentId)).discarded, true)
+    assert.equal((await operations.exportBatch(paymentId)).data.csv, 'fixture csv')
+    assert.equal(exports, 1)
+    assert.equal(calls, 4)
+  })
+
+  await test('receipt conflicts retain the attempted request and do not refresh', async () => {
+    const { createAffiliateOperations } = load()
+    const operations = createAffiliateOperations({
+      createRequestId: requestIds('existing-receipt'),
+      encodeReceipt: async () => ({ digest: 'fixture', content: 'PNG' }),
+      resourceTransport: async () => failure(409, 'REQUEST_CONFLICT'),
+    })
+    const result = await operations.uploadReceipt(paymentId, { type: 'image/png', size: 3 }, async () => assert.fail('conflict refreshed'))
+    assert.equal(result.category, 'conflict')
+    assert.equal(result.requestId, 'existing-receipt')
+  })
+
   console.log(`Passed ${count} affiliate operations checks`)
 })().catch(error => {
   console.error(error.message)

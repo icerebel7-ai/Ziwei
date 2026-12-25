@@ -376,6 +376,8 @@ export const zh: Translations = {
     netVerified: '净额已核实，订单和批次已重新读取。',
     replayedNet: '原结果重放：净额已核实，没有再次执行。',
     batchTransitionRejected: '当前批次状态不允许此操作。',
+    receiptSaved: '模拟回执已保存。',
+    invalidReceiptFile: '请选择不超过 5 MB 的 PDF、PNG 或 JPEG。',
     batchCreated: '模拟批次已创建。',
     batchStatusSaved: '批次状态已保存。',
     eventReviewed: '事件复核已保存。',

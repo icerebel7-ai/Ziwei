@@ -20,7 +20,7 @@ async function main(){
  await ok(db.storage.from('affiliate-simulation-receipts').upload(first.object_key,bytes,{contentType:'application/pdf',upsert:false}))
  let res=await api(token,body(key));assert.equal(res.status,200);assert.equal((await res.json()).receipt_id,first.receipt_id)
  res=await api(token,body(key));assert.equal(res.status,200);assert.equal((await res.json()).receipt_id,first.receipt_id)
- const changed={...body(key),content:Buffer.from('%PDF-other\n').toString('base64')};assert.equal((await api(token,changed)).status,400)
+ const changed={...body(key),content:Buffer.from('%PDF-other\n').toString('base64')};const conflict=await api(token,changed);assert.equal(conflict.status,409);assert.equal((await conflict.json()).error.code,'REQUEST_CONFLICT')
  const parallelKey=crypto.randomUUID();const responses=await Promise.all([api(token,body(parallelKey)),api(token,body(parallelKey))]); const values=await Promise.all(responses.map(async r=>({status:r.status,body:await r.json()})))
  assert(values.every(x=>[200,503].includes(x.status)));const retry=await api(token,body(parallelKey));assert.equal(retry.status,200);const settled=await retry.json();assert(values.filter(x=>x.status===200).every(x=>x.body.receipt_id===settled.receipt_id))
  const records=await ok(db.from('affiliate_simulation_receipts').select('id').eq('created_by',user.id).eq('request_id',parallelKey));assert.equal(records.length,1)

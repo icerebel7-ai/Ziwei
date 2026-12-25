@@ -1,4 +1,4 @@
-import type { AffiliateOverview } from '@/types/affiliate'
+import type { AffiliateBatchDetail, AffiliateOverview } from '@/types/affiliate'
 import type { TranslationKey } from '@/i18n'
 
 export type AffiliateCommandCategory =
@@ -90,12 +90,25 @@ export interface VerifyNetOptions {
   newIntent?: boolean
 }
 
+export interface AffiliateReceipt {
+  id: string
+  mime: string
+  size: number
+  created_at: string
+}
+
+type ResourceEndpoint = 'affiliate' | 'affiliate-receipts'
+
 export interface AffiliateOperationsDeps {
+  resourceTransport?: <T>(endpoint: ResourceEndpoint, body: Record<string, unknown>) => Promise<AffiliateTransportResponse<T>>
+  encodeReceipt?: (file: File) => Promise<{ digest: string; content: string }>
+  buildCsv?: (detail: AffiliateBatchDetail) => string
   transport: AffiliateOperationTransport
   createRequestId?: () => string
   identity?: () => string | null
   storageIdentity?: () => string | null
   storage?: Pick<Storage, 'getItem' | 'setItem'>
+  removeStoredRequest?: (key: string) => void
   digestIntent?: (intent: string) => Promise<string>
 }
 
@@ -139,6 +152,11 @@ interface BatchStatusDraft {
 }
 
 export interface AffiliateOperations {
+  batchDetail(batchId: string): Promise<AffiliateCommandResult<AffiliateBatchDetail>>
+  exportBatch(batchId: string): Promise<AffiliateCommandResult<{ detail: AffiliateBatchDetail; csv: string }>>
+  listReceipts(batchId: string): Promise<AffiliateCommandResult<{ receipts: AffiliateReceipt[] }>>
+  downloadReceipt(receiptId: string): Promise<AffiliateCommandResult<Blob>>
+  uploadReceipt(batchId: string, file: File, refresh?: () => Promise<void>): Promise<AffiliateCommandResult<{ receipt_id: string }>>
   createBatch(input: BatchDraft, options?: VerifyNetOptions): Promise<AffiliateCommandResult<AffiliateOverview>>
   changeBatchStatus(input: BatchStatusDraft, options?: VerifyNetOptions): Promise<AffiliateCommandResult<AffiliateOverview>>
   reviewEvent(input: ReviewEventDraft, options?: VerifyNetOptions): Promise<AffiliateCommandResult<AffiliateOverview>>
@@ -265,10 +283,10 @@ function fieldErrorsFromServer(source?: Record<string, string>): Partial<Record<
   return Object.keys(errors).length > 0 ? errors : undefined
 }
 
-function resultFromError(
+function resultFromError<T = AffiliateOverview>(
   requestId: string,
   error: AffiliateOperationError,
-): AffiliateCommandResult<AffiliateOverview> {
+): AffiliateCommandResult<T> {
   const status = error.status
   if (error.code === 'AWAITING_RECEIPT' && error.requestId === requestId) {
     return { category: 'unknown', code: error.code, message: '', requestId }
@@ -293,7 +311,7 @@ function resultFromError(
       requestId,
     }
   }
-  const result: AffiliateCommandResult<AffiliateOverview> = {
+  const result: AffiliateCommandResult<T> = {
     category: 'invalid',
     code: error.code || 'INVALID_INPUT',
     message: error.message,
@@ -312,6 +330,7 @@ export function affiliateOperationMessageKey(result: AffiliateCommandResult): Tr
     if (result.code === 'BATCH_TRANSITION_REJECTED') return 'affiliateOperations.batchTransitionRejected'
     return result.code === 'VERSION_CHANGED' ? 'affiliateOperations.versionChanged' : 'affiliateOperations.requestConflict'
   }
+  if (result.code === 'INVALID_RECEIPT_FILE') return 'affiliateOperations.invalidReceiptFile'
   if (result.category === 'invalid') return 'affiliateOperations.invalidInput'
   if (result.category === 'unknown') {
     if (result.code === 'AWAITING_RECEIPT') return 'affiliateOperations.awaitingReceipt'
@@ -319,6 +338,7 @@ export function affiliateOperationMessageKey(result: AffiliateCommandResult): Tr
     if (result.code === 'INVALID_RESPONSE') return 'affiliateOperations.invalidResponse'
     return 'affiliateOperations.responseUnconfirmed'
   }
+  if (result.code === 'RECEIPT_SAVED') return 'affiliateOperations.receiptSaved'
   if (result.code === 'BATCH_CREATED') return 'affiliateOperations.batchCreated'
   if (result.code === 'BATCH_STATUS_SAVED') return 'affiliateOperations.batchStatusSaved'
   if (result.code === 'EVENT_REVIEWED') return 'affiliateOperations.eventReviewed'
@@ -357,7 +377,7 @@ export function createAffiliateOperations(deps: AffiliateOperationsDeps): Affili
   const requestIds = new Map<string, string>()
   const terminal = new Set<string>()
   const awaiting = new Map<string, string>()
-  const blocked = new Map<string | null | undefined, AffiliateCommandResult<AffiliateOverview>>()
+  const blocked = new Map<string | null | undefined, AffiliateCommandResult<never>>()
   const inFlight = new Map<string, Promise<AffiliateCommandResult<AffiliateOverview>>>()
 
   async function verifyNet(
@@ -562,7 +582,7 @@ export function createAffiliateOperations(deps: AffiliateOperationsDeps): Affili
         }
       }
       if (result.category === 'unauthenticated' || result.category === 'forbidden') {
-        blocked.set(identity, result)
+        blocked.set(identity, { category: result.category, code: result.code, message: result.message, requestId })
         const prefix = JSON.stringify([identity]).slice(0, -1) + ','
         for (const key of requestIds.keys()) {
           if (key.startsWith(prefix)) {
@@ -595,5 +615,88 @@ export function createAffiliateOperations(deps: AffiliateOperationsDeps): Affili
     }
   }
 
-  return { verifyNet, saveFeeDraft, savePartner, saveRule, reviewEvent, releaseHold, createBatch, changeBatchStatus, restoreAccess: () => { blocked.delete(deps.identity?.()) } }
+  const receiptRequests = new Map<string, string>()
+
+  function discarded<T>(requestId = ''): AffiliateCommandResult<T> {
+    return { category: 'unknown', code: 'SCOPE_CHANGED', message: '', discarded: true, requestId }
+  }
+
+  async function resource<T>(
+    endpoint: ResourceEndpoint, body: Record<string, unknown>, code: string,
+    requestId = '', scope = deps.identity?.(),
+  ): Promise<AffiliateCommandResult<T>> {
+    if (scope === null || scope !== deps.identity?.()) return discarded(requestId)
+    const denied = blocked.get(scope)
+    if (denied) return denied
+    try {
+      const response = await deps.resourceTransport?.<T>(endpoint, body)
+      if (scope !== deps.identity?.() || blocked.has(scope)) return discarded(requestId)
+      if (response?.error) {
+        const result = resultFromError<never>(requestId, response.error)
+        if (result.category === 'unauthenticated' || result.category === 'forbidden') blocked.set(scope, result)
+        return result
+      }
+      if (response?.data != null) return { category: 'applied', code, requestId, message: '', data: response.data }
+    } catch {
+      if (scope !== deps.identity?.() || blocked.has(scope)) return discarded(requestId)
+    }
+    return { category: 'unknown', code: 'RESPONSE_UNCONFIRMED', message: '', requestId }
+  }
+
+  async function batchDetail(batchId: string): Promise<AffiliateCommandResult<AffiliateBatchDetail>> {
+    const result = await resource<AffiliateBatchDetail>('affiliate', { action: 'batch_detail', batch_id: batchId }, 'BATCH_DETAIL')
+    if (result.data && result.data.batch?.id !== batchId) {
+      return { category: 'unknown', code: 'INVALID_RESPONSE', message: '', requestId: '' }
+    }
+    return result
+  }
+
+  async function exportBatch(batchId: string): Promise<AffiliateCommandResult<{ detail: AffiliateBatchDetail; csv: string }>> {
+    const scope = deps.identity?.()
+    const { data, ...result } = await batchDetail(batchId)
+    if (scope !== deps.identity?.()) return discarded()
+    if (!data) return result
+    try {
+      if (!deps.buildCsv) throw new Error('CSV unavailable')
+      return { ...result, data: { detail: data, csv: deps.buildCsv(data) } }
+    } catch {
+      return { category: 'invalid', code: 'INCOMPLETE_BATCH', message: '', requestId: '' }
+    }
+  }
+
+  async function uploadReceipt(batchId: string, file: File, refresh?: () => Promise<void>): Promise<AffiliateCommandResult<{ receipt_id: string }>> {
+    if (!['application/pdf', 'image/png', 'image/jpeg'].includes(file.type) || !file.size || file.size > 5 * 1024 * 1024) {
+      return { category: 'invalid', code: 'INVALID_RECEIPT_FILE', message: '', requestId: '' }
+    }
+    const scope = deps.identity?.()
+    const actor = deps.storageIdentity?.() ?? scope
+    if (scope === null) return discarded()
+    const denied = blocked.get(scope)
+    if (denied) return denied
+    let encoded
+    try { encoded = await deps.encodeReceipt?.(file) } catch { /* The file could not be read. */ }
+    if (scope !== deps.identity?.()) return discarded()
+    if (!encoded) return { category: 'invalid', code: 'INVALID_RECEIPT_FILE', message: '', requestId: '' }
+    const key = `affiliate-receipt:${actor}:${batchId}:${encoded.digest}`
+    let requestId = receiptRequests.get(key)
+    try { requestId ||= deps.storage?.getItem(key) ?? undefined } catch { /* Use the in-memory request. */ }
+    requestId ||= createRequestId()
+    receiptRequests.set(key, requestId)
+    try { deps.storage?.setItem(key, requestId) } catch { /* Use the in-memory request. */ }
+    const result = await resource<{ receipt_id: string }>('affiliate-receipts', {
+      action: 'upload', batch_id: batchId, request_id: requestId, mime: file.type, content: encoded.content,
+    }, 'RECEIPT_SAVED', requestId, scope)
+    if (!result.data || !UUID.test(result.data.receipt_id)) {
+      return result.category === 'applied' ? { category: 'unknown', code: 'INVALID_RESPONSE', message: '', requestId } : result
+    }
+    receiptRequests.delete(key)
+    try { deps.removeStoredRequest?.(key) } catch { /* The committed receipt remains replayable. */ }
+    try { await refresh?.() } catch { return scope !== deps.identity?.() ? discarded(requestId) : { ...result, refreshFailed: true } }
+    return scope !== deps.identity?.() ? discarded(requestId) : result
+  }
+
+  return { batchDetail, exportBatch, uploadReceipt,
+    listReceipts: batchId => resource('affiliate-receipts', { action: 'list', batch_id: batchId }, 'RECEIPTS_LISTED'),
+    downloadReceipt: receiptId => resource('affiliate-receipts', { action: 'download', receipt_id: receiptId }, 'RECEIPT_DOWNLOADED'),
+    verifyNet, saveFeeDraft, savePartner, saveRule, reviewEvent, releaseHold, createBatch, changeBatchStatus, restoreAccess: () => { blocked.delete(deps.identity?.()) } }
 }

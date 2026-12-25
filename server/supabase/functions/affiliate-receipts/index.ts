@@ -76,7 +76,10 @@ serve(async req => {
     }
     return jsonError('Invalid action', 400)
   } catch (error) {
-    const code = (error as { code?: string })?.code
+    const { code, message } = (error ?? {}) as { code?: string; message?: string }
+    if (code === '22023' && message === 'Request ID does not match this receipt') {
+      return jsonError('Receipt request does not match the original file.', 409, 'REQUEST_CONFLICT')
+    }
     if (code === '42501') return jsonError('Access denied', 403)
     if (['22023', '22P02', 'P0001'].includes(code || '')) return jsonError('Request could not be applied', 400)
     console.error('affiliate receipt operation failed', { code })

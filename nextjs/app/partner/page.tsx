@@ -7,6 +7,7 @@ import { Copy, RefreshCw, ShieldX } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/contexts/AuthContext'
 import { useLanguage } from '@/contexts/LanguageContext'
+import { affiliateOperations } from '@/api/affiliate-operations'
 import { affiliateEnabled as featureEnabled, getAffiliateMe, getPartnerOverview } from '@/api/affiliate'
 import type { AffiliateOverview, AffiliatePartner } from '@/types/affiliate'
 import { useAffiliateAccess } from '@/hooks/useAffiliateAccess'
@@ -37,6 +38,7 @@ export default function PartnerPage() {
     const overview = await getPartnerOverview()
     if (id !== request.current) return
     if (overview.error || !overview.data) return setView({ kind: 'error', message: overview.error?.message || (language === 'zh' ? '达人数据加载失败。' : 'Partner data could not be loaded.') })
+    affiliateOperations.restoreAccess()
     const url = new URL('/', window.location.origin)
     url.searchParams.set('partner', me.data.partner.code)
     setLink(url.toString())

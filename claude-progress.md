@@ -1,5 +1,10 @@
 # 项目进度
 
+## 达人分销写入路径票据 06 已验收（2026-12-25）
+
+- 私有回执、批次明细与 CSV 已迁到统一接缝。隔离 Staging 回执及报告证据见 docs/affiliate-write-path-ticket-06-validation-2026-12-25.md。
+- affiliate-001 保持 in_progress。下一张为 07。
+
 ## 达人分销写入路径票据 05 已验收（2026-12-25）
 
 - 模拟批次创建、状态变更和服务端复核快照已进入统一接缝。隔离 Staging 命令、过期冲突及失败释放证据见 docs/affiliate-write-path-ticket-05-validation-2026-12-25.md。

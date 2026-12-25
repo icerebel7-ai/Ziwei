@@ -1,4 +1,5 @@
 import { invokeFunction, supabase } from './client'
+import { buildAffiliateBatchCsv } from '@/lib/affiliate-batch-csv'
 import { affiliateEnabled } from './affiliate'
 import {
   createAffiliateOperations,
@@ -22,7 +23,7 @@ if (typeof window !== 'undefined') {
 
 const identity = () => actorId ? `${actorId}:${generation}` : null
 
-const transport: AffiliateOperationTransport = async (body) => {
+async function resourceTransport<T>(endpoint: 'affiliate' | 'affiliate-receipts', body: Record<string, unknown>) {
   if (!affiliateEnabled) {
     return { data: null, error: { message: 'Affiliate access is not enabled.', code: 'AFFILIATE_DISABLED', status: 403 } }
   }
@@ -30,15 +31,29 @@ const transport: AffiliateOperationTransport = async (body) => {
   if (!token || !scope) {
     return { data: null, error: { message: '', code: 'UNAUTHENTICATED', status: 401 } }
   }
-  return invokeFunction<AffiliateCommandEnvelopeResponse<AffiliateOverview>>('affiliate', {
-    action: body.action,
-    requestId: body.requestId,
-    payload: body.payload,
-  }, { token, isCurrent: () => identity() === scope })
+  return invokeFunction<T>(endpoint, body, { token, isCurrent: () => identity() === scope })
+}
+
+const transport: AffiliateOperationTransport = body =>
+  resourceTransport<AffiliateCommandEnvelopeResponse<AffiliateOverview>>('affiliate', { ...body })
+
+async function encodeReceipt(file: File) {
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  const hash = await crypto.subtle.digest('SHA-256', bytes)
+  const digest = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('')
+  let binary = ''
+  for (let offset = 0; offset < bytes.length; offset += 8192) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 8192))
+  }
+  return { digest, content: btoa(binary) }
 }
 
 export const affiliateOperations = createAffiliateOperations({
   transport,
+  resourceTransport,
+  encodeReceipt,
+  buildCsv: buildAffiliateBatchCsv,
+  removeStoredRequest: key => window.sessionStorage.removeItem(key),
   identity,
   storageIdentity: () => actorId,
   storage: {
