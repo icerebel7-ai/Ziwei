@@ -20,8 +20,6 @@ export const saveRules = (data: { partner_id: string | null; first_bps: number; 
   call<unknown>({ action: 'save_rules', ...data })
 export const saveSettings = (feePolicy: Record<string, unknown>) =>
   call<unknown>({ action: 'save_settings', feePolicy })
-export const verifyNet = (data: { payment_id: string; currency: string; gross_minor: number; tax_minor: number; payment_fee_minor: number; fx_fee_minor: number; evidence: string }) =>
-  call<unknown>({ action: 'verify_net', ...data, simulation: true })
 export const createBatch = (data: { partner_id: string; currency: string; min_amount: number }) =>
   call<unknown>({ action: 'create_batch', ...data, simulation: true })
 export const updateBatchStatus = (data: { batch_id: string; status: BatchStatus; receipt_reference: string }) =>

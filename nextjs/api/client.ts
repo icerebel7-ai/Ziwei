@@ -31,16 +31,22 @@ export async function invokeFunction<T>(
         emitAuthError()
       }
       let message = error.message
+      let code: string | undefined
+      let requestId: string | undefined
       if (context) {
         try {
           const payload = await context.clone().json()
           if (typeof payload?.error === 'string') message = payload.error
-          else if (typeof payload?.error?.message === 'string') message = payload.error.message
+          else if (typeof payload?.error?.message === 'string') {
+            message = payload.error.message
+            if (typeof payload.error.code === 'string') code = payload.error.code
+            if (typeof payload.error.requestId === 'string') requestId = payload.error.requestId
+          }
         } catch {
           // Keep the SDK fallback when the function did not return JSON.
         }
       }
-      return { data: null, error: { message, status } }
+      return { data: null, error: { message, status, code, requestId } }
     }
 
     return { data: data as T, error: null }

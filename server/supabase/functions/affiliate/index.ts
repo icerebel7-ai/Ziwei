@@ -14,6 +14,7 @@ const financeActions = new Set([
   'create_batch', 'batch_status', 'save_settings',
   'review_event', 'sync_payments', 'release_hold',
 ])
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 serve(async (req) => {
   const cors = handleCORS(req)
@@ -25,7 +26,21 @@ serve(async (req) => {
     let body: Record<string, unknown>
     try { body = JSON.parse(raw) } catch { return jsonError('Invalid JSON', 400) }
     if (!body || typeof body !== 'object' || Array.isArray(body)) return jsonError('Invalid request', 400)
-    const { action, ...payload } = body
+    const { action, ...rest } = body
+    const commandRequest = action === 'verify_net'
+      && (Object.prototype.hasOwnProperty.call(body, 'requestId') || Object.prototype.hasOwnProperty.call(body, 'payload'))
+    let payload: Record<string, unknown> = rest
+    let commandRequestId = ''
+    if (commandRequest) {
+      if (typeof body.requestId !== 'string' || !UUID.test(body.requestId)) {
+        return jsonError('Invalid request ID', 400, 'INVALID_REQUEST_ID', typeof body.requestId === 'string' ? body.requestId : undefined)
+      }
+      if (!body.payload || typeof body.payload !== 'object' || Array.isArray(body.payload)) {
+        return jsonError('Invalid command payload', 400, 'INVALID_COMMAND', body.requestId)
+      }
+      commandRequestId = body.requestId
+      payload = body.payload as Record<string, unknown>
+    }
     if (typeof action !== 'string' || (!identityActions.has(action) && !financeActions.has(action) && !reportActions.has(action) && !pilotActions.has(action))) {
       return jsonError('Invalid action', 400)
     }
@@ -73,6 +88,37 @@ serve(async (req) => {
       const scenario = await supabase.rpc('affiliate_pilot_create_scenario', { p_actor_id: actorId, p_partner_id: payload.partner_id, p_request_id: payload.request_id })
       if (scenario.error) return jsonError('Simulation could not be created', scenario.error.code === '42501' ? 403 : 400)
       return jsonOk(scenario.data)
+    }
+    if (action === 'verify_net' && commandRequest) {
+      const command = await supabase.rpc('affiliate_verify_net_command', {
+        p_actor_id: actorId,
+        p_request_id: commandRequestId,
+        p_payload: payload,
+      })
+      if (command.error) {
+        console.error('affiliate command failed', { action, code: command.error.code })
+        if (command.error.code === '42501') return jsonError('Access denied', 403, 'FORBIDDEN', commandRequestId)
+        if (command.error.code === '53000') return jsonError('Too many requests. Please try again later.', 429, 'RATE_LIMITED', commandRequestId)
+        if (['22023', '22P02', '23514', '23505', '23503', 'P0001'].includes(command.error.code)) {
+          return jsonError('Request could not be applied. Check the values and current status.', 400, 'INVALID_COMMAND', commandRequestId)
+        }
+        return jsonError('Could not confirm the command outcome. Retry the same request.', 500, 'COMMAND_OUTCOME_UNCONFIRMED', commandRequestId)
+      }
+      const commandResult = command.data as {
+        requestId?: string
+        category?: string
+        code?: string
+      } | null
+      if (commandResult?.category === 'conflict') {
+        return jsonError('This request id was already used with different values.', 409, commandResult.code || 'REQUEST_CONFLICT', commandRequestId)
+      }
+      if (commandResult?.requestId === commandRequestId
+        && typeof commandResult.code === 'string'
+        && (commandResult.category === 'applied' || commandResult.category === 'replayed')) {
+        return jsonOk(commandResult)
+      }
+      console.error('affiliate command returned an unexpected envelope', { action })
+      return jsonError('Could not confirm the command outcome. Retry the same request.', 500, 'COMMAND_OUTCOME_UNCONFIRMED', commandRequestId)
     }
     const { data, error } = await supabase.rpc(
       identityActions.has(action) ? 'affiliate_identity' : reportActions.has(action) ? 'affiliate_reports' : 'affiliate_finance',

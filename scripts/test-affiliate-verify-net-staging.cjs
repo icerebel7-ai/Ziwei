@@ -1,0 +1,162 @@
+// Signed-in HTTP checks for the idempotent verify-net command on isolated Staging.
+// Creates fictional fixtures only; no provider API call, credits or payment.
+const fs = require('node:fs')
+const os = require('node:os')
+const crypto = require('node:crypto')
+const assert = require('node:assert/strict')
+const { createClient } = require('../nextjs/node_modules/@supabase/supabase-js')
+
+const cfg = JSON.parse(fs.readFileSync(os.homedir() + '/.config/ziwei/staging.json', 'utf8'))
+assert.equal(cfg.project_ref, 'nxugldclbeeuhkwoyewg')
+assert.equal(cfg.url, 'https://nxugldclbeeuhkwoyewg.supabase.co')
+const options = { auth: { persistSession: false, autoRefreshToken: false } }
+const db = createClient(cfg.url, cfg.service_role, options)
+const anon = createClient(cfg.url, cfg.anon, options)
+const tag = crypto.randomBytes(6).toString('hex')
+let checks = 0
+const pass = label => console.log(`ok ${++checks} - ${label}`)
+const ok = async query => { const result = await query; if (result.error) throw result.error; return result.data }
+
+async function account(kind, admin = false) {
+  const email = `verify-net-${kind}-${tag}@example.com`
+  const password = crypto.randomBytes(24).toString('base64url')
+  const created = await ok(db.auth.admin.createUser({ email, password, email_confirm: true }))
+  if (admin) await ok(db.from('profiles').update({ role: 'admin' }).eq('id', created.user.id))
+  const session = await ok(anon.auth.signInWithPassword({ email, password }))
+  return { id: created.user.id, email, token: session.session.access_token }
+}
+
+async function payment(customer, index) {
+  const id = crypto.randomUUID()
+  const code = `cm_http_${tag}_${index}`
+  await ok(db.from('payment_logs').insert({
+    id, user_id: customer, package_id: 'simulation', amount: 100, credits: 10,
+    status: 'completed', provider: 'dodo', environment: 'test_mode', currency: 'USD',
+    provider_payment_id: code, provider_amount: 100, provider_currency: 'USD',
+    fulfillment_status: 'fulfilled', credited_at: new Date(Date.now() - 40 * 86400000).toISOString(),
+  }))
+  const commission = await ok(db.from('affiliate_commissions').select('id').eq('payment_id', id).single())
+  return { id, commissionId: commission.id }
+}
+
+function requestBody(paymentId, requestId, extra = {}) {
+  return {
+    action: 'verify_net',
+    requestId,
+    payload: {
+      payment_id: paymentId,
+      currency: 'USD',
+      gross_minor: 10000,
+      tax_minor: 0,
+      payment_fee_minor: 1000,
+      fx_fee_minor: 0,
+      evidence: `HTTP SIMULATED: ${tag}`,
+      simulation: true,
+      ...extra,
+    },
+  }
+}
+
+async function call(token, body) {
+  const response = await fetch(cfg.url + '/functions/v1/affiliate', {
+    method: 'POST',
+    headers: { apikey: cfg.anon, authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  return { status: response.status, body: await response.json() }
+}
+
+const ledgerCount = commissionId => db.from('affiliate_ledger').select('id').eq('commission_id', commissionId)
+  .then(result => result.error ? Promise.reject(result.error) : result.data.length)
+const verifyAuditCount = actorId => db.from('affiliate_finance_audit').select('id').eq('actor_id', actorId).eq('action', 'verify_net')
+  .then(result => result.error ? Promise.reject(result.error) : result.data.length)
+const commission = id => ok(db.from('affiliate_commissions').select('net_minor,commission_minor').eq('id', id).single())
+
+async function main() {
+  const admin1 = await account('admin1', true)
+  const admin2 = await account('admin2', true)
+  const ordinary = await account('ordinary')
+  const owner = await account('owner')
+  const customer = await account('customer')
+  const partnerId = crypto.randomUUID()
+  await ok(db.from('affiliate_partners').insert({ id: partnerId, user_id: owner.id, code: `CMH_${tag.toUpperCase()}`, status: 'active' }))
+  await ok(db.from('affiliate_attributions').insert({ user_id: customer.id, partner_id: partnerId, code_snapshot: `CMH_${tag.toUpperCase()}`, source: 'link' }))
+  await ok(db.from('affiliate_rules').insert({ partner_id: partnerId, first_bps: 4000, repeat_bps: 4000, mode: 'lifetime', effective_at: new Date(Date.now() - 100 * 86400000).toISOString(), created_by: admin1.id }))
+  const payment1 = await payment(customer.id, 1)
+  const payment2 = await payment(customer.id, 2)
+  const payment3 = await payment(customer.id, 3)
+
+  let response = await call(admin1.token, requestBody(payment1.id, 'not-a-uuid'))
+  assert.equal(response.status, 400)
+  assert.equal(response.body.error.code, 'INVALID_REQUEST_ID')
+  pass('Edge rejects an invalid request id before any command')
+
+  response = await call(admin1.token, { action: 'verify_net', requestId: crypto.randomUUID(), payload: { payment_id: payment1.id } })
+  assert.equal(response.status, 400)
+  assert.equal(response.body.error.code, 'INVALID_COMMAND')
+  pass('Edge maps malformed domain input to a stable invalid command code')
+
+  const request1 = crypto.randomUUID()
+  response = await call(admin1.token, requestBody(payment1.id, request1))
+  assert.equal(response.status, 200)
+  assert.equal(response.body.requestId, request1)
+  assert.equal(response.body.category, 'applied')
+  assert.equal(response.body.code, 'NET_VERIFIED')
+  assert.deepEqual(await commission(payment1.commissionId), { net_minor: 9000, commission_minor: 3600 })
+  const ledgerAfterFirst = await ledgerCount(payment1.commissionId)
+  const auditAfterFirst = await verifyAuditCount(admin1.id)
+  assert.equal(ledgerAfterFirst, 1)
+  assert.equal(auditAfterFirst, 1)
+  pass('verify-net applies through the new command envelope and records one ledger and audit row')
+
+  response = await call(admin1.token, requestBody(payment1.id, request1))
+  assert.equal(response.status, 200)
+  assert.equal(response.body.category, 'replayed')
+  assert.equal(response.body.code, 'NET_VERIFIED')
+  assert.equal(await ledgerCount(payment1.commissionId), ledgerAfterFirst)
+  assert.equal(await verifyAuditCount(admin1.id), auditAfterFirst)
+  assert.deepEqual(await commission(payment1.commissionId), { net_minor: 9000, commission_minor: 3600 })
+  pass('same request id and parameters replay the original result without another write')
+
+  response = await call(admin1.token, requestBody(payment1.id, request1, { tax_minor: 100 }))
+  assert.equal(response.status, 409)
+  assert.equal(response.body.error.code, 'REQUEST_CONFLICT')
+  assert.equal(response.body.error.requestId, request1)
+  assert.equal(await ledgerCount(payment1.commissionId), ledgerAfterFirst)
+  assert.equal(await verifyAuditCount(admin1.id), auditAfterFirst)
+  assert.deepEqual(await commission(payment1.commissionId), { net_minor: 9000, commission_minor: 3600 })
+  pass('same request id with different parameters returns 409 and leaves finance unchanged')
+
+  const request2 = crypto.randomUUID()
+  const parallel = await Promise.all([
+    call(admin1.token, requestBody(payment2.id, request2)),
+    call(admin1.token, requestBody(payment2.id, request2)),
+  ])
+  assert.deepEqual(parallel.map(item => item.status), [200, 200])
+  assert.deepEqual(parallel.map(item => item.body.category).sort(), ['applied', 'replayed'])
+  assert.equal(parallel.filter(item => item.body.category === 'applied').length, 1)
+  assert.equal(await ledgerCount(payment2.commissionId), 1)
+  assert.deepEqual(await commission(payment2.commissionId), { net_minor: 9000, commission_minor: 3600 })
+  pass('two concurrent HTTP requests with one request id execute exactly once')
+
+  response = await call(admin2.token, requestBody(payment3.id, request1))
+  assert.equal(response.status, 200)
+  assert.equal(response.body.category, 'applied')
+  assert.equal(await ledgerCount(payment3.commissionId), 1)
+  pass('request id identity is scoped to the authenticated operator')
+
+  response = await call(ordinary.token, requestBody(payment3.id, crypto.randomUUID()))
+  assert.equal(response.status, 403)
+  assert.equal(response.body.error.code, 'FORBIDDEN')
+  pass('a signed-in non-admin cannot invoke the command')
+
+  await ok(db.from('profiles').update({ role: 'user' }).eq('id', admin1.id))
+  response = await call(admin1.token, requestBody(payment1.id, request1))
+  assert.equal(response.status, 403)
+  assert.equal(response.body.error.code, 'FORBIDDEN')
+  pass('a revoked operator cannot read a stored result through replay')
+
+  console.log(`Passed ${checks} verify-net Staging HTTP checks.`)
+}
+
+main().catch(error => { console.error(error); process.exit(1) })
