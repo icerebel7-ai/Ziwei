@@ -13,6 +13,7 @@ import { Field, FinanceLists, Panel, selectClass, SimulationNotice, statusLabel 
 import PaymentProcessingStatus from './PaymentProcessingStatus'
 import AffiliateUserSearch from './AffiliateUserSearch'
 import AffiliatePilotScenario from './AffiliatePilotScenario'
+import { formatExactMinor } from '@/lib/affiliate-batch-csv'
 import { affiliateOperationMessageKey, type AffiliateCommandResult } from '@/lib/affiliate-operations'
 import { affiliateOperations } from '@/api/affiliate-operations'
 import AffiliateVerifyNetPanel from './AffiliateVerifyNetPanel'
@@ -158,7 +159,7 @@ export default function AffiliatesTab() {
           <Panel title={zh ? '更新测试批次状态' : 'Update a test batch'}><form className="grid gap-4 md:grid-cols-2" onSubmit={event => submitCommand(event, () => {
               const reviewed = data.batches.find(batch => batch.id === batchId)
               return affiliateOperations.changeBatchStatus({ batchId, status: batchStatus, receiptReference: receipt, expectedStatus: reviewed?.status ?? '', expectedAmountMinor: reviewed?.amount_minor ?? -1 }, { refresh: () => load(true) })
-            })}><Field label={zh ? '测试批次' : 'Test batch'}><select required className={selectClass} value={batchId} onChange={event => setBatchId(event.target.value)}><option value="">{zh ? '请选择' : 'Select a batch'}</option>{data.batches.map(row => <option key={row.id} value={row.id}>{row.id} · {statusLabel(row.status, language)} · {row.currency} {(row.amount_minor / 100).toFixed(2)}</option>)}</select></Field><Field label={zh ? '新状态' : 'New status'}><select className={selectClass} value={batchStatus} onChange={event => setBatchStatus(event.target.value as BatchStatus)}>{batchStatuses.map(item => <option key={item} value={item}>{statusLabel(item, language)}</option>)}</select></Field><Field label={zh ? '回执 / 明确失败核对编号' : 'Receipt / confirmed failure evidence'}><Input required={batchStatus === 'paid_simulated' || batchStatus === 'failed'} minLength={3} maxLength={500} value={receipt} onChange={event => setReceipt(event.target.value)} /></Field><div className="flex items-end"><Button type="submit">{zh ? '保存测试状态' : 'Save test status'}</Button></div></form></Panel>
+            })}><Field label={zh ? '测试批次' : 'Test batch'}><select required className={selectClass} value={batchId} onChange={event => setBatchId(event.target.value)}><option value="">{zh ? '请选择' : 'Select a batch'}</option>{data.batches.map(row => <option key={row.id} value={row.id}>{row.id} · {statusLabel(row.status, language)} · {formatExactMinor(String(row.amount_minor), row.currency)}</option>)}</select></Field><Field label={zh ? '新状态' : 'New status'}><select className={selectClass} value={batchStatus} onChange={event => setBatchStatus(event.target.value as BatchStatus)}>{batchStatuses.map(item => <option key={item} value={item}>{statusLabel(item, language)}</option>)}</select></Field><Field label={zh ? '回执 / 明确失败核对编号' : 'Receipt / confirmed failure evidence'}><Input required={batchStatus === 'paid_simulated' || batchStatus === 'failed'} minLength={3} maxLength={500} value={receipt} onChange={event => setReceipt(event.target.value)} /></Field><div className="flex items-end"><Button type="submit">{zh ? '保存测试状态' : 'Save test status'}</Button></div></form></Panel>
         </TabsContent>
       </Tabs>
     </fieldset>}
