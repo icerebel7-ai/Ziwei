@@ -30,11 +30,16 @@ export interface Translations {
     pay_unknown: string
     reconcile: string
     refund: string
+    append_order: string
+    previous_run: string
+    offset: string
+    next_amount: string
     state_order: string
     state_mature: string
     state_draft: string
     state_approved: string
     state_unknown: string
+    state_zero: string
     state_paid: string
   }
 
