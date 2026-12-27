@@ -8,7 +8,7 @@ import type { TranslationKey } from '@/i18n'
 
 type Mode = 'solo' | 'dual'
 type Status = 'order' | 'mature' | 'draft' | 'approved' | 'unknown' | 'paid'
-type Action = 'create' | 'mature' | 'draft' | 'approve' | 'pay' | 'pay_unknown' | 'reconcile' | 'refund'
+type Action = 'create' | 'mature' | 'draft' | 'approve' | 'pay' | 'pay_unknown' | 'reconcile' | 'refund' | 'append_order'
 interface Run {
   id: string
   mode: Mode
@@ -19,6 +19,9 @@ interface Run {
   gross_minor: number
   net_minor: number
   commission_minor: number
+  previous_run_id?: string | null
+  offset_minor?: number
+  can_append?: boolean
   reversal_minor: number
   batch_minor: number | null
   maker_id: string | null
@@ -123,30 +126,41 @@ export default function AffiliateRehearsal({ userId }: { userId: string }) {
       </Button>
     </div>
     <div aria-busy={busy} className="grid gap-4">
-      {runs.map(run => <article key={run.id} className="space-y-3 rounded-lg border border-slate-700 p-4">
-        <div className="flex flex-wrap justify-between gap-2">
-          <h3 className="break-all font-mono text-sm">{run.id}</h3>
-          <p className="text-amber-200">{t(`rehearsal.${run.mode}`)} · {t(`rehearsal.state_${run.status}`)}</p>
-        </div>
-        <dl className="grid gap-2 text-sm sm:grid-cols-2">
-          <div><dt>{t('rehearsal.partner')}</dt><dd className="break-all font-mono text-slate-300">{run.partner_id}</dd></div>
-          <div><dt>{t('rehearsal.customer')}</dt><dd className="break-all font-mono text-slate-300">{run.customer_id}</dd></div>
-          <div><dt>{t('rehearsal.order')}</dt><dd className="break-all font-mono text-slate-300">{run.order_id}</dd></div>
-          <div><dt>{t('rehearsal.amounts')}</dt><dd className="font-mono text-slate-300">{money(run.gross_minor)} / {money(run.net_minor)} / {money(run.commission_minor)}</dd></div>
-          {run.batch_minor !== null && <div><dt>{t('rehearsal.batch')}</dt><dd>{money(run.batch_minor)}</dd></div>}
-          {run.reversal_minor > 0 && <div><dt>{t('rehearsal.reversal')}</dt><dd>−{money(run.reversal_minor)}</dd></div>}
-          {run.maker_id && <div><dt>{t('rehearsal.maker')}</dt><dd className="break-all font-mono text-slate-300">{run.maker_id}</dd></div>}
-          {run.reviewer_id && <div><dt>{t('rehearsal.reviewer')}</dt><dd className="break-all font-mono text-slate-300">{run.reviewer_id}</dd></div>}
-          {run.attempt_id && <div><dt>{t(run.receipt ? 'rehearsal.receipt' : 'rehearsal.reference')}</dt><dd className="break-all font-mono text-slate-300">{run.attempt_id}{run.receipt && ` · ${money(run.receipt.amount_minor)}`}</dd></div>}
-        </dl>
-        <div className="flex flex-wrap gap-2">
-          {actions[run.status].filter(action => action !== 'refund' || !run.reversal_minor).map(action =>
-            <Button key={action} variant="secondary" disabled={busy || (action === 'approve' && run.mode === 'dual' && run.maker_id === userId)}
-              onClick={() => void act(action, run)}>{t(`rehearsal.${action}`)}</Button>)}
-        </div>
-        {run.status === 'draft' && run.mode === 'dual' && run.maker_id === userId &&
-          <p className="text-sm text-slate-300">{t('rehearsal.independent')}</p>}
-      </article>)}
+      {runs.map(run => {
+        const offset = run.offset_minor ?? 0
+        const available = run.commission_minor - run.reversal_minor - offset
+        const settledByOffset = run.status === 'mature' && available === 0
+        const runActions = actions[run.status].filter(action =>
+          (action !== 'refund' || !run.reversal_minor) && (action !== 'draft' || available > 0))
+        if (run.can_append) runActions.push('append_order')
+        return <article key={run.id} className="space-y-3 rounded-lg border border-slate-700 p-4">
+          <div className="flex flex-wrap justify-between gap-2">
+            <h3 className="break-all font-mono text-sm">{run.id}</h3>
+            <p className="text-amber-200">{t(`rehearsal.${run.mode}`)} · {t(settledByOffset ? 'rehearsal.state_zero' : `rehearsal.state_${run.status}`)}</p>
+          </div>
+          <dl className="grid gap-2 text-sm sm:grid-cols-2">
+            <div><dt>{t('rehearsal.partner')}</dt><dd className="break-all font-mono text-slate-300">{run.partner_id}</dd></div>
+            <div><dt>{t('rehearsal.customer')}</dt><dd className="break-all font-mono text-slate-300">{run.customer_id}</dd></div>
+            <div><dt>{t('rehearsal.order')}</dt><dd className="break-all font-mono text-slate-300">{run.order_id}</dd></div>
+            <div><dt>{t('rehearsal.amounts')}</dt><dd className="font-mono text-slate-300">{money(run.gross_minor)} / {money(run.net_minor)} / {money(run.commission_minor)}</dd></div>
+            {run.previous_run_id && <div><dt>{t('rehearsal.previous_run')}</dt><dd className="break-all font-mono text-slate-300">{run.previous_run_id}</dd></div>}
+            {offset > 0 && <div><dt>{t('rehearsal.offset')}</dt><dd>−{money(offset)}</dd></div>}
+            {offset > 0 && run.batch_minor === null && <div><dt>{t('rehearsal.next_amount')}</dt><dd>{money(available)}</dd></div>}
+            {run.batch_minor !== null && <div><dt>{t('rehearsal.batch')}</dt><dd>{money(run.batch_minor)}</dd></div>}
+            {run.reversal_minor > 0 && <div><dt>{t('rehearsal.reversal')}</dt><dd>−{money(run.reversal_minor)}</dd></div>}
+            {run.maker_id && <div><dt>{t('rehearsal.maker')}</dt><dd className="break-all font-mono text-slate-300">{run.maker_id}</dd></div>}
+            {run.reviewer_id && <div><dt>{t('rehearsal.reviewer')}</dt><dd className="break-all font-mono text-slate-300">{run.reviewer_id}</dd></div>}
+            {run.attempt_id && <div><dt>{t(run.receipt ? 'rehearsal.receipt' : 'rehearsal.reference')}</dt><dd className="break-all font-mono text-slate-300">{run.attempt_id}{run.receipt && ` · ${money(run.receipt.amount_minor)}`}</dd></div>}
+          </dl>
+          <div className="flex flex-wrap gap-2">
+            {runActions.map(action =>
+              <Button key={action} variant="secondary" disabled={busy || (action === 'approve' && run.mode === 'dual' && run.maker_id === userId)}
+                onClick={() => void act(action, run)}>{t(`rehearsal.${action}`)}</Button>)}
+          </div>
+          {run.status === 'draft' && run.mode === 'dual' && run.maker_id === userId &&
+            <p className="text-sm text-slate-300">{t('rehearsal.independent')}</p>}
+        </article>
+      })}
     </div>
   </section>
 }
