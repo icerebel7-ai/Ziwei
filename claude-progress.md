@@ -4,6 +4,7 @@
 
 - 将旧 Web 与新命令、回执、签名入口分开。生产只增加新路由和 v2 签名 RPC，旧入口与既有专用回执可供 Web 回退。
 - 隔离生产基线通过原回执重放、旧版写入、新版命令及回退旧版写入；19 套分销 SQL、客户端回归及三个新 Edge 类型检查通过。发布顺序见 docs/affiliate-rehearsal-rollout.md。
+- 生产源码 `65c7a10` 已切换到 `dpl_FVSVmJ19bgd8DCodHgPW1zW3oZQS`，生产 Edge 新旧入口均 ACTIVE v1。原 Web 回退目标 `dpl_2Rpmy37X3Kj3xmWqMGydJiLavc21`。Staging 托管命令 22 项及私有回执上传重放和下载通过。生产浏览器同达人两期均已对账，原回执 `7a55` USD 36、后续按原号查款回执 `a76b` USD 18，数据库复核 `restricted=true`。
 
 ## 后续结算整合入 v1.0.0（2026-12-27）
 
