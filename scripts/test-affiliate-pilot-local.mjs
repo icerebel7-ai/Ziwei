@@ -79,11 +79,29 @@ SET search_path TO public,extensions;
 const migrations = readdirSync(resolve(root, 'migrations'))
   .filter(name => name.endsWith('.sql') && name !== '20260904150609_replace_examples_with_bilingual_daily_cases.sql')
   .sort((a, b) => a.split('_')[0].padEnd(14, '0').localeCompare(b.split('_')[0].padEnd(14, '0')))
+const productionBaseline = process.argv.includes('--production-baseline')
+const baseline = 'ef42ba1be15a115fc7baf86a7093bab47098dd56'
+const legacySource = path => execFileSync('git', ['show', `${baseline}:server/supabase/${path}`], { encoding: 'utf8' })
+const historyActor = randomUUID()
+const historyKey = randomUUID()
+let historical
 const scenarios = process.argv.includes('--all-sql')
   ? readdirSync(resolve(root, 'tests')).filter(name => /^affiliate_.*\.test\.sql$/.test(name)).sort()
   : ['affiliate_pilot_scenarios.test.sql']
 for (const name of ['schema.sql', ...migrations.map(name => 'migrations/' + name), ...scenarios.map(name => 'tests/' + name)]) {
   try {
+    if (productionBaseline && name.startsWith('migrations/20261225142538')) continue
+    if (productionBaseline && name.startsWith('migrations/20261225120000')) {
+      await p.exec(legacySource('migrations/20261225143852_affiliate_rehearsal_only.sql'))
+      await p.exec(`INSERT INTO auth.users(id,email) VALUES ('${historyActor}','${historyActor}@example.invalid');
+        UPDATE public.profiles SET role='admin' WHERE id='${historyActor}';
+        INSERT INTO private.affiliate_rehearsal_members VALUES ('${historyActor}',gen_random_uuid());`)
+      const { rows: [record] } = await p.query(
+        "SELECT public.affiliate_rehearsal_command($1,'create',$2,'{\"mode\":\"solo\"}') AS result",[historyActor,historyKey])
+      historical = record.result.data
+      await p.exec(legacySource('migrations/20261227110000_affiliate_rehearsal_follow_up.sql'))
+    }
+    if (productionBaseline && /^migrations\/(20261225120009|20261227110000)/.test(name)) continue
     const sql=readFileSync(root+'/'+name,'utf8')
     if (name.startsWith('migrations/202605')) {
       for(const [,policy,table] of sql.matchAll(/CREATE POLICY ("[^"]+"|\w+) ON ([a-z_.]+)/gi)) {
@@ -98,11 +116,18 @@ for (const name of ['schema.sql', ...migrations.map(name => 'migrations/' + name
   catch(error){ throw new Error(name + ': ' + error.message, { cause: error }) }
 }
 
+if (productionBaseline) {
+  const { rows: [record] } = await p.query(
+    "SELECT public.affiliate_rehearsal_command($1,'create',$2,'{\"mode\":\"solo\"}') AS result",[historyActor,historyKey])
+  assert.equal(record.result.category,'replayed')
+  assert.deepEqual(record.result.data,historical)
+  console.log('PASS production baseline preserved dedicated historical rehearsal replay')
+}
 
 let actor = randomUUID()
 const partner = randomUUID()
 let token = randomUUID()
-const stageIdentifier = 'https://nxugldclbeeuhkwoyewg.supabase.co'
+const stageIdentifier = productionBaseline ? 'https://mpcrbdljwxnpqlddhdbn.supabase.co' : 'https://nxugldclbeeuhkwoyewg.supabase.co'
 const secret = 'whsec_' + randomBytes(32).toString('base64')
 const env = {
   SUPABASE_URL: stageIdentifier,
@@ -111,7 +136,8 @@ const env = {
   AFFILIATE_PILOT_WEBHOOK_KEY: secret,
 }
 const rpcNames = new Set(['affiliate_remaining_command', 'affiliate_pilot_simulate',
-  'affiliate_verify_net_command', 'affiliate_batch_command'])
+  'affiliate_verify_net_command', 'affiliate_batch_command', 'affiliate_pilot_simulate_v2',
+  'affiliate_pilot_create_scenario', 'affiliate_identity', 'affiliate_pilot_mature', 'affiliate_finance'])
 const localClientOptions = {
   auth: { persistSession: false, autoRefreshToken: false },
   global: {
@@ -127,7 +153,7 @@ const client = localApi ? requireRepo('../nextjs/node_modules/@supabase/supabase
   auth: { getUser: async key => ({ data: { user: key === token ? { id: actor } : null } }) },
   async rpc(name, args) {
     assert(rpcNames.has(name), 'Unexpected RPC: ' + name)
-    const types = { p_actor_id: 'uuid', p_request_id: 'uuid', p_action: 'text', p_payload: 'jsonb' }
+    const types = { p_actor_id: 'uuid', p_partner_id: 'uuid', p_payment_id: 'uuid', p_request_id: 'uuid', p_action: 'text', p_payload: 'jsonb' }
     const entries = Object.entries(args)
     const params = entries.map(([key], i) => {
       assert(key in types)
@@ -146,9 +172,9 @@ const client = localApi ? requireRepo('../nextjs/node_modules/@supabase/supabase
 const handlers = new Map()
 const modules = new Map()
 let origin
-function loadEdge(filename, route) {
+function loadEdge(filename, route, source = readFileSync(filename, 'utf8')) {
   if (modules.has(filename)) return modules.get(filename)
-  const compiled = ts.transpileModule(readFileSync(filename, 'utf8'), {
+  const compiled = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   })
   const exports = {}
@@ -156,7 +182,7 @@ function loadEdge(filename, route) {
   const localFetch = (input, options) => {
     const url = new URL(input)
     assert.equal(url.origin, stageIdentifier)
-    assert.equal(url.pathname, '/functions/v1/affiliate-pilot-events')
+    assert.match(url.pathname, /^\/functions\/v1\/affiliate-pilot-events(?:-v2)?$/)
     assert.equal(url.search, '')
     return fetch(origin + url.pathname, { ...options, redirect: 'error', signal: AbortSignal.timeout(15000) })
   }
@@ -189,13 +215,18 @@ if (localApi) {
 } else {
   await p.query('INSERT INTO auth.users(id,email) VALUES($1,$2)', [actor, actor + '@example.invalid'])
 }
+env.AFFILIATE_PILOT_USER_IDS = actor
 await p.query("UPDATE public.profiles SET role='admin' WHERE id=$1", [actor])
 await p.query('INSERT INTO private.affiliate_pilot_members(user_id) VALUES($1)', [actor])
 await p.query("INSERT INTO public.affiliate_partners(id,user_id,code,status) VALUES($1,$2,'PILOT_LOCAL','active')", [partner, actor])
 await p.exec('UPDATE private.affiliate_pilot_settings SET restricted=true')
 
-for (const route of ['affiliate', 'affiliate-pilot-events']) {
+for (const route of ['affiliate-commands', 'affiliate-pilot-events-v2']) {
   loadEdge(resolve(root, 'functions', route, 'index.ts'), '/functions/v1/' + route)
+}
+if (productionBaseline) for (const route of ['affiliate', 'affiliate-pilot-events']) {
+  const path = `functions/${route}/index.ts`
+  loadEdge(resolve(root, path), '/functions/v1/' + route, legacySource(path))
 }
 const server = createServer(async (req, res) => {
   try {
@@ -217,7 +248,7 @@ await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
 origin = 'http://127.0.0.1:' + server.address().port
 
 async function command(action, payload, requestId = randomUUID(), expectedStatus = 200) {
-  const response = await fetch(origin + '/functions/v1/affiliate', {
+  const response = await fetch(origin + '/functions/v1/affiliate-commands', {
     method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
     body: JSON.stringify({ action, payload, requestId }), signal: AbortSignal.timeout(20000),
   })
@@ -233,13 +264,35 @@ async function assertNoCreditsGranted(payment) {
   assert.equal(paymentFact.customer_credits, 0)
 }
 
+async function legacy(action, payload) {
+  const response = await fetch(origin + '/functions/v1/affiliate', {
+    method:'POST', headers:{authorization:'Bearer '+token,'content-type':'application/json'},
+    body:JSON.stringify({action,...payload}), signal:AbortSignal.timeout(15000),
+  })
+  const result=await response.json()
+  assert.equal(response.status,200,JSON.stringify(result))
+  return result
+}
+
+async function checkLegacyWrite() {
+  const request = randomUUID()
+  const scenario = await legacy('pilot_scenario',{partner_id:partner,request_id:request})
+  assert.equal((await legacy('pilot_scenario',{partner_id:partner,request_id:request})).payment_id,scenario.payment_id)
+  const event = {request_id:randomUUID(),payment_id:scenario.payment_id,event_action:'succeeded',
+    amount_minor:10000,occurred_at:scenario.occurred_at}
+  assert.equal((await legacy('pilot_event',event)).credits_granted,false)
+  assert.equal((await legacy('pilot_event',event)).duplicate,true)
+  await assertNoCreditsGranted(scenario.payment_id)
+}
+
 try {
+  if (productionBaseline) await checkLegacyWrite()
   const scenarioId = randomUUID()
   const scenario = await command('pilot_scenario', { partner_id: partner }, scenarioId)
   const payment = scenario.data.payment_id
   assert.equal((await command('pilot_scenario', { partner_id: partner }, scenarioId)).data.payment_id, payment)
   const success = { event_action: 'succeeded', payment_id: payment, amount_minor: 10000, occurred_at: scenario.data.occurred_at }
-  const invalid = await fetch(origin + '/functions/v1/affiliate-pilot-events', {
+  const invalid = await fetch(origin + '/functions/v1/affiliate-pilot-events-v2', {
     method: 'POST', headers: { authorization: 'Bearer ' + token, 'webhook-id': 'pilot_sim_invalid',
       'webhook-timestamp': String(Math.floor(Date.now() / 1000)), 'webhook-signature': 'v1,invalid' },
     body: JSON.stringify(success), signal: AbortSignal.timeout(15000),
@@ -254,7 +307,7 @@ try {
     : success.occurred_at.replace(/\+00:00$/, 'Z')
   assert.equal((await command('pilot_event', { ...success, occurred_at: equivalentOccurrence,
     payment_id: payment.toUpperCase() }, eventId)).category, 'replayed')
-  assert.equal((await fetch(origin + '/functions/v1/affiliate-pilot-events', { method: 'OPTIONS' })).status, 200)
+  assert.equal((await fetch(origin + '/functions/v1/affiliate-pilot-events-v2', { method: 'OPTIONS' })).status, 200)
   assert.equal((await command('pilot_event', { ...success, amount_minor: 9999 }, eventId, 409)).error.code, 'REQUEST_CONFLICT')
   await command('verify_net', { payment_id: payment, currency: 'USD', gross_minor: 10000, tax_minor: 0,
     payment_fee_minor: 1000, fx_fee_minor: 0, simulation: true, evidence: 'Local fictional receipt' })
@@ -280,6 +333,10 @@ try {
     provider_event_id: 'pilot_sim_dispute_' + payment }
   assert.equal((await command('pilot_event', dispute)).category, 'applied')
   await assertNoCreditsGranted(payment)
+  if (productionBaseline) {
+    await checkLegacyWrite()
+    console.log('PASS original Web signed writes before and after command route and on Web rollback')
+  }
   console.log('PASS loopback signed HTTP scenario, conflict, replay, net, maturity, batch, refund, dispute and no credit grant')
 } finally {
   await new Promise(resolve => server.close(resolve))

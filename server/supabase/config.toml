@@ -62,3 +62,12 @@ verify_jwt = false
 
 [functions.affiliate-rehearsal]
 verify_jwt = false
+
+[functions.affiliate-commands]
+verify_jwt = false
+
+[functions.affiliate-receipts-v2]
+verify_jwt = false
+
+[functions.affiliate-pilot-events-v2]
+verify_jwt = false

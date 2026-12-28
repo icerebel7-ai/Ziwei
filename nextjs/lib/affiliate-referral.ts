@@ -40,7 +40,8 @@ async function request<T>(body: Record<string, unknown>, accessToken?: string): 
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
   try {
     // Public attribution failures must never trigger the site's global sign-out handler.
-    const response = await fetch(`${url}/functions/v1/affiliate`, {
+    const endpoint = body.action === 'bind_signup' ? 'affiliate-commands' : 'affiliate'
+    const response = await fetch(`${url}/functions/v1/${endpoint}`, {
       method: 'POST', signal: controller.signal,
       headers: { 'Content-Type': 'application/json', apikey: key, Authorization: `Bearer ${accessToken || key}` },
       body: JSON.stringify(body),

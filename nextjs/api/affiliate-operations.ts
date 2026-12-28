@@ -31,7 +31,8 @@ async function resourceTransport<T>(endpoint: 'affiliate' | 'affiliate-receipts'
   if (!token || !scope) {
     return { data: null, error: { message: '', code: 'UNAUTHENTICATED', status: 401 } }
   }
-  return invokeFunction<T>(endpoint, body, { token, isCurrent: () => identity() === scope })
+  const route = endpoint === 'affiliate' ? 'affiliate-commands' : 'affiliate-receipts-v2'
+  return invokeFunction<T>(route, body, { token, isCurrent: () => identity() === scope })
 }
 
 const transport: AffiliateOperationTransport = body =>
