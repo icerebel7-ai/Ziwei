@@ -526,3 +526,12 @@
 - 空库重放及 affiliate_maturity、affiliate_finance、affiliate_rehearsal SQL 通过，./init.sh 和 29 项客户端操作回归通过。未覆盖浏览器、托管部署或真实资金。原函数谓词变化会中止迁移，集成需复验。仅处理成熟扣减，不改变注册计佣窗口，不签 D01–D07。
 
 - #6 集成复验（204eacd + b5dacb8）：./init.sh、referral/admin access、PGlite 支付 A06/A17/A21 和事实 SQL 通过。另用私有 socket PostgreSQL 18.4 合成 Auth（JWT sub、profile、积分邀请触发器）及支付外壳，按文件名重放全部 affiliate 与 #9，解除测试库限制后 identity、attribution_deadline、partner_access、admin_settings_command 通过。未复跑浏览器。
+
+## #4 A04 已付冲回结转（2026-12-30）
+
+- 本地 integration/whatsfate-v3.2 204eacd 已含 #3，收尾 fast-forward 检查无新增。复用现有按达人加锁、净额校验及占用，不另记冲回。20261229040000 保持模拟 USD 制单边界，统一可付与应付的环境，并限定同币种同环境的未决阻断。确认模拟付款时记录 paid_at，旧日期未知留空，不回填创建时间。
+- 红灯依次为已付日期缺失、合成异环境分录使 USD 20 变 26、异范围冻结阻止制单。绿灯为已付 40 全退后加 10 结转 −30，事务内加 30 至零仍拒绝，回滚后加 50 得 20。两连接用 pg_blocking_pids 确认等待，首笔提交后另一笔拒绝，刷新仅一张新草稿且可付 0，原已付整条记录（含日期和凭证引用）不变，另一达人仍有 40。
+- 复验仅用一次性 PostgreSQL 18 私有 socket，合成 auth.users、自动建 profiles（默认 user）、payment_logs，按序加载 *affiliate* 与 20261229090000，隔离库 pilot restricted=false。安装 pg 8 后执行 NODE_PATH=<隔离依赖>/node_modules node scripts/test-affiliate-carry.cjs <绝对socket目录> <端口>，连接 postgres 库，双事务会提交合成数据。另在空库重放，A04、affiliate_finance、maturity、rehearsal、reports、simulated_receipt SQL、客户端操作 29 项及 ./init.sh 通过。
+- 未改注册起按渠道成功时间 [0,720h) 的 #9 规则。无 UI 改动，未验浏览器、托管环境或真实资金。迁移依赖既有函数谓词，变化时中止。D01–D07 待签。
+
+- #4 集成复验（31cf80c + 94af55f）：新建私有 PostgreSQL 18.4，合成 Auth、profiles、支付表及 service_role 权限，按序重放全部分销迁移（#2、#3、#4、#6 后加载 #9）。#6 四组 SQL 与 finance、maturity、rehearsal、reports、simulated_receipt 通过。A04 双连接验证 −30、零拒绝、仅一张 20 草稿、旧回单不变。./init.sh、操作 29 项、原支付脚本及临时扩展至全部分销迁移的 A06/A17/A21 和事实 SQL 均通过。仓库支付脚本仍选载迁移，#8 合入时需保留 A17。
