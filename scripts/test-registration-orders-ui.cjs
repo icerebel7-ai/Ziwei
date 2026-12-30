@@ -6,11 +6,11 @@ const {resolve}=require('node:path')
 const base=resolve('nextjs')
 const web=require('node:module').createRequire(resolve(base,'package.json'))
 
-module.exports=async (bill,id)=>{
+module.exports=async (bill,id,legacy,mixed)=>{
   const mocks={
     'next/navigation':'const router={}; export const useRouter=()=>router',
     'next/link':'export default "a"',
-    '@/contexts/AuthContext':'export const useAuth=()=>({user:{id:window.actor}})',
+    '@/contexts/AuthContext':'export const useAuth=()=>({user:{id:window.actor},isAdmin:window.admin})',
     '@/contexts/LanguageContext':'export const useLanguage=()=>({language:window.lang,t:key=>key})',
     '@/hooks/useAffiliateAccess':'export const useAffiliateAccess=()=>({enabled:true})',
     '@/api/affiliate-operations':'export const affiliateOperations={restoreAccess(){}}',
@@ -23,7 +23,9 @@ module.exports=async (bill,id)=>{
   const bundle=await build({absWorkingDir:base,stdin:{contents:`
     import {createRoot} from 'react-dom/client'
     import Page from './app/partner/page'
-    createRoot(document.body).render(<Page />)`,resolveDir:base,loader:'tsx'},
+    const root=createRoot(document.body)
+    window.render=()=>root.render(<Page />)
+    window.render()`,resolveDir:base,loader:'tsx'},
     bundle:true,write:false,jsx:'automatic',define:{'process.env.NEXT_PUBLIC_AFFILIATE_ENABLED':'"true"',
       'process.env.NEXT_PUBLIC_AFFILIATE_PILOT_ONLY':'"false"'},
     plugins:[{name:'synthetic',setup(build){
@@ -54,6 +56,19 @@ module.exports=async (bill,id)=>{
         assert.equal(await rows.filter({hasText:lang==='zh'?'首购':'First purchase'}).count(),1)
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=390))
       }
+      const switchActor=values=>page.evaluate(data=>{Object.assign(window,data);window.render()},values)
+      await switchActor({actor:legacy,bill:mixed,admin:true})
+      const receipt=page.getByText(/SIMULATED-A24/)
+      await receipt.waitFor()
+      const adminLink=page.getByRole('link',{name:lang==='zh'?'切换到管理后台':'Admin workspace'})
+      await adminLink.waitFor()
+      const oldRow=page.locator('tbody tr').filter({hasText:lang==='zh'?'首购':'First purchase'})
+      assert.ok((await oldRow.innerText()).includes(lang==='zh'?'历史规则':'Legacy terms'))
+      await switchActor({actor:id,bill,admin:false})
+      await page.getByText(bill.commissions[0].payment_id,{exact:false}).first().waitFor()
+      assert.equal(await receipt.count(),0)
+      assert.equal(await adminLink.count(),0)
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=390))
       await page.close()
     }
     console.log('A19 partner page zh/en 390px retry and refresh passed')
