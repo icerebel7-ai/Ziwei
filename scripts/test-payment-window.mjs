@@ -21,7 +21,7 @@ await db.exec(`
   ${read('migrations/20260901_credit_ledger.sql').split('CREATE OR REPLACE FUNCTION')[0]}
 `)
 for (const file of readdirSync(new URL('migrations/', root)).sort()) {
-  if (/^(20260901153148|20260902042017|202610.*affiliate|2026110[23]0[01]0000.*affiliate|20261229090000)/.test(file)) {
+  if (/^(20260901153148|20260902042017|202610.*affiliate|2026110[23]0[01]0000.*affiliate|2026122512000[013457]|202612290[2389]0000)/.test(file)) {
     try { await db.exec(read('migrations/' + file)) }
     catch (e) { throw Error(file + ': ' + e.message) }
   }
@@ -60,7 +60,8 @@ globalThis.localDb = {
 }
 registerHooks({resolve(url, context, next) {
   const source = url.startsWith('https://deno.land/') ? 'export const serve=h=>globalThis.handler=h'
-    : url.startsWith('https://esm.sh/') ? 'export const createClient=()=>globalThis.localDb; export class SupabaseClient {}' : null
+    : url.startsWith('https://esm.sh/') ? 'export const createClient=()=>globalThis.localDb; export class SupabaseClient {}; export class User {}'
+    : url.endsWith('/_shared/affiliate-pilot.ts') ? 'export const affiliatePilotAllowed=()=>true' : null
   return source ? {shortCircuit:true,url:'data:text/javascript,'+encodeURIComponent(source)} : next(url,context)
 }})
 await import(new URL('functions/payment-webhook/index.ts', root))
@@ -71,12 +72,12 @@ const server = createServer(async (req,res)=>{
   res.writeHead(response.status).end(await response.text())
 }).listen(0,'127.0.0.1')
 await once(server,'listening')
-async function order(timestamp) {
-  const id=randomUUID(), user=randomUUID()
+async function order(timestamp, existing, partner=owner) {
+  const id=randomUUID(), user=existing ?? randomUUID()
   await db.exec(`
-    insert into auth.users values ('${user}','2025-01-01','{}');
-    insert into profiles(id) values ('${user}');
-    insert into affiliate_attributions(user_id,partner_id,code_snapshot,source) values ('${user}','${owner}','TEST','link');
+    insert into auth.users values ('${user}','2025-01-01','{}') on conflict do nothing;
+    insert into profiles(id) values ('${user}') on conflict do nothing;
+    insert into affiliate_attributions(user_id,partner_id,code_snapshot,source) values ('${user}','${partner}','TEST','link') on conflict do nothing;
     insert into payment_logs(id,user_id,package_id,amount,credits,provider,environment,provider_product_id,provider_checkout_session_id,created_at)
     values ('${id}','${user}','basic',100,10,'dodo','test_mode','prod','cs_${id}','2025-01-01');
   `)
@@ -98,7 +99,7 @@ async function order(timestamp) {
       from profiles where id=$2`,[id,user])
     assert.deepEqual(row,{credits,commissions:count,grants:credits?1:0,paid:paid?new Date(paid):null})
   }
-  return {send,check}
+  return {send,check,id,user}
 }
 try {
   const outside=await order('2025-01-31T00:00:00Z')
@@ -130,6 +131,14 @@ try {
   assert.equal((await mismatch.send(undefined,{total_amount:1}))[0],409)
   await mismatch.check(0,0,null)
   console.log('Amount mismatch rejected before grant')
+  const partner=randomUUID()
+  await db.exec(`insert into profiles(id) values ('${partner}');
+    insert into affiliate_partners(id,user_id,code,status) values ('${partner}','${partner}','POLICY','active');
+    insert into affiliate_rules(partner_id,first_bps,repeat_bps,mode,effective_at,created_by)
+    values ('${partner}',2000,0,'first_only','2024-01-01','${partner}')`)
+  await (await import('./test-affiliate-policy.mjs')).testPolicy({
+    db, query, owner:partner, order:(time,user)=>order(time,user,partner)
+  })
   await db.exec(`grant all on payment_logs, profiles, credit_lots, credit_ledger to service_role; alter table auth.users add email text, add email_confirmed_at timestamptz;
     create function seed_profile() returns trigger language plpgsql as $$
     begin insert into profiles(id) values(new.id); return new; end $$;
@@ -137,6 +146,11 @@ try {
   try { await db.exec(read('tests/affiliate_payment_fact_inbox.test.sql')) }
   catch(e) { throw Error(e.message+' '+e.where) }
   console.log('Payment fact SQL passed')
+  for (const test of ['admin_settings_command','finance','limited_repeat','maturity']) {
+    try { await db.exec(read('tests/affiliate_'+test+'.test.sql')) }
+    catch(e) { throw Error(test+' '+e.message+' '+e.where) }
+    console.log(test+' SQL passed')
+  }
 } finally {
   server.close()
   await db.close()

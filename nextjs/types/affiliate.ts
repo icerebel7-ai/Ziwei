@@ -71,7 +71,27 @@ export interface AffiliatePaymentFactIssue {
   received_at: string
 }
 
+export interface AffiliatePolicy {
+  id: string
+  partner_id: string | null
+  proposer: string
+  reviewer: string | null
+  proposed_at: string
+  reviewed_at: string | null
+  effective_at: string
+  reason: string
+  rate_bps: number
+  window_hours: number
+  freeze_hours: number
+  cycle_days: number
+  minimum_minor: number
+  limit_minor: number
+  payout_enabled: boolean
+}
+
 export interface AffiliateOverview {
+  policies?: AffiliatePolicy[]
+  current_policy?: Pick<AffiliatePolicy, 'rate_bps' | 'window_hours' | 'freeze_hours'> | null
   settings: {
     payoutsEnabled: false
     feePolicy: Record<string, unknown>

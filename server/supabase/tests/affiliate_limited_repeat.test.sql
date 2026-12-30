@@ -24,7 +24,8 @@ BEGIN
  IF (SELECT commission_minor FROM public.affiliate_commissions WHERE payment_id=repeat1)<>1800 THEN RAISE EXCEPTION 'limited repeat net incorrect'; END IF;
  PERFORM public.affiliate_finance(a,'verify_net',jsonb_build_object('payment_id',repeat2,'currency','USD','gross_minor',10000,'tax_minor',0,'payment_fee_minor',1000,'fx_fee_minor',0,'evidence','SIMULATION expired evidence','simulation',true));
  IF (SELECT commission_minor FROM public.affiliate_commissions WHERE payment_id=repeat2)<>0 THEN RAISE EXCEPTION 'expired repeat produced cash'; END IF;
- PERFORM public.affiliate_finance(a,'save_rules',jsonb_build_object('partner_id',partner,'first_bps',5000,'repeat_bps',3000,'mode','limited','months',2));
+ -- Historical version predates independent review. New direct writes are denied.
+ INSERT INTO public.affiliate_rules(partner_id,first_bps,repeat_bps,mode,months,created_by) VALUES(partner,5000,3000,'limited',2,a);
  INSERT INTO public.payment_logs(id,user_id,package_id,amount,credits,status,provider,environment,currency,provider_payment_id,provider_amount,provider_currency,fulfillment_status,credited_at)
  VALUES(repeat3,c2,'simulation',100,10,'completed','dodo','test_mode','USD','lim_repeat3_'||n,100,'USD','fulfilled',now());
  SELECT rule_snapshot INTO r FROM public.affiliate_commissions WHERE payment_id=repeat3;

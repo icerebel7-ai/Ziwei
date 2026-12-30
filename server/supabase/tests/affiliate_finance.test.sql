@@ -107,7 +107,8 @@ BEGIN
  IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(r->'summary') v WHERE v->>'currency'='USD' AND v->'company_before_aggregate_minor'='null'::jsonb) THEN RAISE EXCEPTION 'refund retain incorrectly claimed known'; END IF;
  IF amount<>1800 OR (SELECT count(*) FROM public.affiliate_ledger l WHERE l.commission_id=v_commission_id AND l.kind='refund')<>1 THEN RAISE EXCEPTION 'partial refund reversal incorrect'; END IF;
  -- Future orders follow new rules; the old snapshot remains immutable.
- PERFORM public.affiliate_finance(admin_id,'save_rules',jsonb_build_object('partner_id',v_partner_id,'first_bps',1000,'repeat_bps',3000,'mode','lifetime'));
+ -- Historical version predates independent review. New direct writes are denied.
+ INSERT INTO public.affiliate_rules(partner_id,first_bps,repeat_bps,mode,months,created_by) VALUES(v_partner_id,1000,3000,'lifetime',NULL,admin_id);
  INSERT INTO public.payment_logs(id,user_id,package_id,amount,credits,status,provider,environment,currency,provider_payment_id,provider_amount,provider_currency,fulfillment_status,credited_at)
  VALUES(payment2,customer,'simulation',100,10,'completed','dodo','test_mode','USD','sim_pay2_'||token,100,'USD','fulfilled',now());
  IF (SELECT c.rule_snapshot->>'rate_bps' FROM public.affiliate_commissions c WHERE c.payment_id=payment2)<>'3000' THEN RAISE EXCEPTION 'future rule not applied'; END IF;

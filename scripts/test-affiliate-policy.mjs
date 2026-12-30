@@ -1,0 +1,116 @@
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+
+export async function testPolicy({db, query, owner, order}) {
+  const a=randomUUID(), b=randomUUID()
+  await db.exec(`insert into profiles(id,role) values ('${a}','admin'),('${b}','admin')`)
+  const command=async (actor,action,payload,key=randomUUID()) =>
+    (await query('select affiliate_admin_settings_command($1,$2,$3,$4) result',[actor,key,action,payload])).result
+  const overview=async (actor=a) => (await query('select affiliate_finance($1,$2) result',
+    [actor,actor===owner?'partner_overview':'admin_overview'])).result
+  const draft={partner_id:owner,rate_bps:4000,window_hours:720,freeze_hours:720,cycle_days:30,
+    minimum_minor:2000,limit_minor:5000,payout_enabled:false,reason:'Synthetic trial',
+    effective_at:new Date(Date.now()+60000).toISOString()}
+  const key=randomUUID()
+  assert.equal((await command(a,'propose_policy',draft,key)).category,'applied')
+  assert.equal((await command(a,'propose_policy',draft,key)).category,'replayed')
+  assert.equal((await command(a,'propose_policy',{...draft,rate_bps:0},key)).category,'conflict')
+  await assert.rejects(command(owner,'propose_policy',draft),{code:'42501'})
+  const [pending]=(await overview()).policies
+  assert.equal(pending.proposer,a)
+  const review={id:pending.id}
+  await assert.rejects(command(a,'approve_policy',review),{code:'42501'})
+  await assert.rejects(command(owner,'approve_policy',review),{code:'42501'})
+  const approval=randomUUID()
+  await command(b,'approve_policy',review,approval)
+  assert.equal((await command(b,'approve_policy',review,approval)).category,'replayed')
+  await assert.rejects(command(b,'approve_policy',review))
+  assert.equal((await overview()).policies[0].reviewer,b)
+  assert.equal((await overview(owner)).policies,undefined)
+  for (const invalid of [{minimum_minor:-1},{rate_bps:10001},{cycle_days:0},{window_hours:0},
+    {freeze_hours:0},{limit_minor:1999},{payout_enabled:'true'},{deduplicate:false},{reason:' '}]) {
+    await assert.rejects(command(a,'propose_policy',{...draft,...invalid}))
+  }
+  await assert.rejects(command(a,'save_rules',{mode:'lifetime',first_bps:1,repeat_bps:1}))
+  assert.equal((await overview(owner)).current_policy,null)
+  await assert.rejects(query("select affiliate_finance($1,'save_rules',$2)",[a,{mode:'lifetime',first_bps:1,repeat_bps:1}]))
+  await db.exec('set role authenticated')
+  try { await assert.rejects(command(a,'propose_policy',draft),{code:'42501'}) }
+  finally { await db.exec('reset role') }
+  // Advance only the synthetic schedule, retaining exact payment instants.
+  await db.exec(`update private.affiliate_policies set proposed_at='2024-12-01',reviewed_at='2024-12-02',effective_at='2025-01-02'`)
+  const old=await order('2025-01-01T12:00:00Z')
+  const repeat=await order('2025-01-02T00:00:00Z',old.user)
+  for(const payment of [old,repeat]) assert.equal((await payment.send())[0],200)
+  const rows=(await overview(owner)).commissions
+  const current=rows.find(c=>c.payment_id===repeat.id)
+  assert.equal(current.rule_snapshot.rule_id,pending.id)
+  assert.equal(current.rule_snapshot.rate_bps,4000)
+  assert.equal(current.rule_snapshot.first_order,false)
+  assert.equal(new Date(current.mature_at).toISOString(),'2025-02-01T00:00:00.000Z')
+  assert.notEqual(rows.find(c=>c.payment_id===old.id).rule_snapshot.rule_id,pending.id)
+  console.log('A24 policy review and repeat passed')
+  const verify=(payment,fee)=>query("select affiliate_finance($1,'verify_net',$2)",[a,{
+    payment_id:payment.id,currency:'USD',gross_minor:10000,tax_minor:0,payment_fee_minor:fee,
+    fx_fee_minor:0,evidence:'SIMULATION: synthetic costs',simulation:true}])
+  const batch=()=>query("select affiliate_batch_command($1,$2,'create_batch',$3)",[a,randomUUID(),
+    {partner_id:owner,currency:'USD',min_amount:0,simulation:true}])
+  await verify(repeat,5002)
+  assert.equal((await overview(owner)).summary[0].eligible_minor,1999)
+  await assert.rejects(batch(),/below threshold/)
+  const extra=await order('2025-01-03T00:00:00Z',old.user)
+  assert.equal((await extra.send())[0],200)
+  await verify(extra,9998)
+  // Move only the isolated fixture relative to transaction-stable now().
+  await db.exec('begin')
+  for (const seconds of [1,0]) {
+    await db.exec(`update affiliate_commissions set paid_at=now()-interval '720 hours'+make_interval(secs=>${seconds}),
+      mature_at=now()+make_interval(secs=>${seconds}) where payment_id='${extra.id}';
+      update affiliate_ledger set available_at=now()+make_interval(secs=>${seconds})
+      where commission_id=(select id from affiliate_commissions where payment_id='${extra.id}')`)
+    assert.equal((await overview(owner)).summary[0].eligible_minor,seconds?1999:2000)
+  }
+  await batch()
+  assert.equal((await overview(owner)).batches[0].amount_minor,2000)
+  await db.exec('rollback')
+  await batch()
+  const [created]=(await overview(owner)).batches
+  assert.equal(created.amount_minor,2000)
+  const transition=status=>query("select affiliate_finance($1,'batch_status',$2)",[b,{batch_id:created.id,status}])
+  await transition('approved')
+  await assert.rejects(transition('submitted'),/disabled/)
+  console.log('A15 1999 held, 2000 batched, payout disabled')
+  await command(a,'propose_policy',{...draft,window_hours:744,rate_bps:3500,freeze_hours:24,payout_enabled:true,limit_minor:3000,
+    effective_at:new Date(Date.now()+120000).toISOString()})
+  const next=(await overview()).policies[0]
+  await command(b,'approve_policy',{id:next.id})
+  await db.exec(`update private.affiliate_policies set proposed_at='2025-01-05',reviewed_at='2025-01-06',
+    effective_at='2025-01-07' where id='${next.id}'`)
+  const inside=await order('2025-01-31T00:00:00Z',old.user)
+  const outside=await order('2025-02-01T00:00:00Z',old.user)
+  for(const payment of [inside,outside]) assert.equal((await payment.send())[0],200)
+  const view=await overview(owner)
+  assert.equal(view.commissions.find(c=>c.payment_id===inside.id)?.rule_snapshot.rate_bps,3500)
+  assert.equal(view.commissions.find(c=>c.payment_id===outside.id),undefined)
+  assert.equal(view.commissions.find(c=>c.payment_id===repeat.id).rule_snapshot.rate_bps,4000)
+  assert.equal(view.current_policy.window_hours,744)
+  assert.equal(view.current_policy.freeze_hours,24)
+  assert.equal(view.current_policy.proposer,undefined)
+  assert.equal(new Date(view.commissions.find(c=>c.payment_id===inside.id).mature_at).toISOString(),'2025-02-01T00:00:00.000Z')
+  console.log('Scoped replacement 744h and immutable snapshot passed')
+  await transition('submitted')
+  await query("select affiliate_finance($1,'batch_status',$2)",[b,{
+    batch_id:created.id,status:'paid_simulated',receipt_reference:'SIMULATED-ONLY',
+  }])
+  await verify(inside,2000)
+  await assert.rejects(batch(),/cycle still open/)
+  await db.exec(`update affiliate_batches set created_at=now()-interval '31 days' where id='${created.id}'`)
+  const another=await order('2025-01-31T01:00:00Z',old.user)
+  assert.equal((await another.send())[0],200)
+  await verify(another,0)
+  await assert.rejects(batch(),/limit exceeded/)
+  console.log('Simulated switch, cycle and batch cap passed')
+  if (process.env.POLICY_UI) {
+    await (await import('./test-affiliate-policy-ui.cjs')).default({a,b,query})
+  }
+}

@@ -1,9 +1,14 @@
 -- Signed facts only. Preserve historical commissions and legacy pilot orders.
-CREATE FUNCTION private.payment_in_registration_window(customer uuid, paid timestamptz)
+DO $fallback$
+BEGIN
+ IF to_regprocedure('private.payment_in_registration_window(uuid,timestamptz)') IS NULL THEN
+ CREATE FUNCTION private.payment_in_registration_window(customer uuid, paid timestamptz)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
  SELECT paid >= created_at AND paid < created_at + interval '720 hours'
  FROM auth.users WHERE id=customer
 $$;
+ END IF;
+END $fallback$;
 REVOKE ALL ON FUNCTION private.payment_in_registration_window(uuid,timestamptz) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION private.payment_in_registration_window(uuid,timestamptz) TO service_role;
 
