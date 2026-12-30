@@ -412,6 +412,18 @@ export type Database = {
     }
     Views: Record<string, never>
     Functions: {
+      support_order_refund: {
+        Args: { p_payment_id: string | null; p_action: string; p_evidence: string; p_email: string }
+        Returns: string[] | {
+          payment_id: string; provider_id: string | null; paid_at: string | null
+          environment: string; amount: number | null; currency: string | null
+          credits: number; balance: number
+          events: { type: string; amount_minor: number | null; currency: string | null
+            occurred_at: string; resolved: boolean; conflict: boolean }[]
+          source: 'site' | 'email' | null; accepted_at: string | null; intake: string | null
+          status: 'pending' | 'rejected' | 'refunded' | null; decision: string | null; closed_at: string | null
+        }
+      }
       my_refund_orders: {
         Args: Record<string, never>
         Returns: {

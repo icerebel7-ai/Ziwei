@@ -15,7 +15,7 @@ await db.exec(`
   create role anon; create role authenticated; create role service_role bypassrls;
   create schema auth;
   create function auth.uid() returns uuid language sql as 'select null::uuid';
-  create table auth.users(id uuid primary key, created_at timestamptz, raw_user_meta_data jsonb);
+  create table auth.users(id uuid primary key, created_at timestamptz, raw_user_meta_data jsonb,email text);
   create table profiles(id uuid primary key, credits int default 0, updated_at timestamptz, role text default 'user', invite_code text, invited_by uuid, full_name text, language text, daily_fortune_claimed_at timestamptz, email text, created_at timestamptz);
   create table ai_configs(key text primary key, value text);
   ${read('schema.sql').match(/CREATE TABLE IF NOT EXISTS public.payment_logs [^;]+;/)[0].replace('uuid_generate_v4','gen_random_uuid')}
@@ -24,7 +24,7 @@ await db.exec(`
 async function migrate(upgrade) {
   for (const file of readdirSync(new URL('migrations/', root)).sort()) {
     if ((file>='20261229110000')!==upgrade) continue
-    if (/^(20260901153148|20260902042017|20261[012].*affiliate|20261229090000|20261229130000|20261229140000)/.test(file)) {
+    if (/^(20260901153148|20260902042017|20261[012].*affiliate|20261229090000|20261229130000|20261229140000|20261230030000)/.test(file)) {
       try { await db.exec(read('migrations/' + file)) }
       catch (e) { throw Error(file + ': ' + e.message) }
     }
@@ -169,11 +169,38 @@ try {
   }
   await db.exec(`create or replace function auth.uid() returns uuid language sql as $$select current_setting('test.uid')::uuid$$;`)
   if (pg) await pg.race(db,recent)
+  const staff=randomUUID(), mail=await recent()
+  const support=async(id,action='lookup',proof='',email='buyer@example.test')=>
+    (await query('select support_order_refund($1,$2,$3,$4) result',[id,action,proof,email])).result
+  await db.exec(`insert into profiles(id,role) values ('${staff}','admin');
+    update auth.users set email='buyer@example.test' where id='${mail.user}';
+    set test.uid='${staff}'; set role authenticated`)
+  assert.equal((await support(mail.id)).provider_id,'pay_'+mail.id)
+  await assert.rejects(support(mail.id,'email','ticket','wrong@example.test'),/Mismatch/)
+  await assert.rejects(support(mail.id,'email','  '),/Evidence/)
+  const opened=await support(mail.id,'email','mail-123')
+  assert.equal(opened.balance,0)
+  assert.equal(opened.source,'email')
+  assert.equal(opened.intake,'mail-123')
+  assert.ok(opened.accepted_at)
+  assert.deepEqual(await support(mail.id,'email','second ticket'),opened)
+  await db.exec(`set test.uid='${mail.user}'`)
+  await assert.rejects(support(mail.id),/Admin required/)
+  assert.equal((await query('select request_order_refund($1) s',[mail.id])).s,'pending')
+  await db.exec('reset role')
+  if(process.env.SUPPORT_UI) await createRequire(import.meta.url)('./test-support-refund-ui.cjs')(support,async()=>{
+    const ui=await recent()
+    await db.query("update auth.users set email='buyer@example.test' where id=$1",[ui.user])
+    await db.exec(`set role authenticated; set test.uid='${ui.user}'`)
+    return {id:ui.id, login:()=>db.exec(`set test.uid='${staff}'`), finish:()=>db.exec('reset role')}
+
+  })
   const sale=await recent()
   await db.exec(`set test.uid='${sale.user}'; set role authenticated`)
   const request=id=>query('select request_order_refund($1) result',[id])
   await db.exec('reset role; set role anon')
   await assert.rejects(request(sale.id),/permission denied/)
+  await assert.rejects(support(null,'pending'),/permission denied/)
   await assert.rejects(db.query('select * from my_refund_orders()'),/permission denied/)
   await db.exec(`reset role;
     create function reject_hold() returns trigger language plpgsql as $$
@@ -207,6 +234,17 @@ try {
   await db.exec('reset role')
   assert.equal((await query('select credits from profiles where id=$1',[sale.user])).credits,10)
   const refund={refund_id:randomUUID(),amount:10000}
+  const partial=await recent()
+  await db.exec(`set test.uid='${partial.user}'`)
+  await request(partial.id)
+  assert.equal((await partial.send(randomUUID(),{refund_id:randomUUID(),amount:2500},'refund.succeeded'))[0],200)
+  await db.exec(`set test.uid='${staff}'; set role authenticated`)
+  for (const action of ['refunded','rejected']) await assert.rejects(support(partial.id,action,'partial'),/Reconciliation required/)
+  const held=await support(partial.id)
+  assert.equal(held.status,'pending')
+  assert.equal(held.closed_by,null)
+  assert.equal(held.events[0].amount_minor,2500)
+  await db.exec('reset role')
   const noShare=await order(new Date().toISOString())
   assert.equal((await noShare.send())[0],200)
   await noShare.check(0)
@@ -255,8 +293,27 @@ try {
   const event=await query('select id from affiliate_provider_events where webhook_id=$1',[webhook])
   await review(event)
   await review(event)
+  await db.exec(`set test.uid='${staff}'; set role authenticated`)
+  assert.ok((await support(null,'pending')).includes(full.id))
+  assert.equal((await support(full.id)).source,'site')
+  assert.ok((await support(full.id)).events.some(e=>e.type==='refund.succeeded'))
+  for(let i=0;i<2;i++){
+    const done=await support(full.id,'refunded','synthetic review')
+    assert.equal(done.balance,0)
+    assert.equal(done.closed_by,staff)
+    assert.equal(done.status,'refunded')
+    assert.equal((await support(mail.id,'rejected','declined')).balance,10)
+  }
+  assert.ok(!(await support(null,'pending')).includes(full.id))
+  await assert.rejects(support(mail.id,'refunded','changed'),/Decision conflict/)
+  await db.exec(`set test.uid='${mail.user}'`)
+  assert.equal((await list())[0].refund_status,'rejected')
+  await db.exec(`set test.uid='${full.user}'`)
+  assert.equal((await list())[0].refund_status,'refunded')
+  await db.exec('reset role')
   await close(full.id,'refunded')
   await close(full.id,'refunded')
+  console.log('Support email, site, evidence, replay and balance passed')
   assert.equal((await query('select credits from profiles where id=$1',[full.user])).credits,0)
   const loss=randomUUID()
   assert.equal((await full.send(loss,{...dispute,dispute_id:randomUUID()},'dispute.lost'))[0],200)
@@ -421,7 +478,7 @@ try {
   await (await import('./test-affiliate-policy.mjs')).testPolicy({
     db, query, owner:partner, reverse, order:(time,user)=>order(time,null,user,partner)
   })
-  await db.exec(`grant all on payment_logs, profiles, credit_lots, credit_ledger to service_role; alter table auth.users add email text, add email_confirmed_at timestamptz;
+  await db.exec(`grant all on payment_logs, profiles, credit_lots, credit_ledger to service_role; alter table auth.users add email_confirmed_at timestamptz;
     create function seed_profile() returns trigger language plpgsql as $$
     begin insert into profiles(id) values(new.id); return new; end $$;
     create trigger seed_profile after insert on auth.users for each row execute function seed_profile()`)

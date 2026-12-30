@@ -14,6 +14,7 @@
   },
   "features": [
     {"id":"wf32-12","status":"passing","description":"保留旧单、原回单与注册时刻，跨期退款按原快照冲回","evidence":"827493e + 6488e40 空库及升级、PG 17.10 双锁序通过，集成后 ./init.sh、operations 30、A14 及本地 ORDER_UI=1 POLICY_UI=1 node scripts/test-payment-window.mjs 通过。A22 已付未付各冲回 3800 美分，A24 旧版 20% 冲回 1900，升级保留原单与批次，缺证待核、刷新和中英切换见 claude-progress.md #12。"},
+    {"id":"wf32-15","status":"passing","description":"管理员匹配邮件及站内退款、查原单和凭证并跟踪结案","evidence":"2d6ae78 + 3296ffe 集成复验含 A22、A24 及三套 UI 通过，827493e 上 ./init.sh、隔离 PGlite 与 PostgreSQL 17.10 支付窗口 A08/A09、SUPPORT_UI=1 中英 390px、用户订单与权限验证通过。详见 claude-progress.md，仅本地合成。"},
     {"id":"wf32-11","status":"passing","description":"注册起 720 小时内按渠道成功时间逐笔计佣并展示首购及复购","evidence":"本地 scripts/test-payment-window.mjs A19–A21，四笔一人 USD 152，乱序签名通知及截止先报两组各三单 30 积分、首复购共 7600 美分，A14 复验通过，ORDER_UI=1 中英 390px 错误重试和刷新通过，集成复验历史待核未自动回填，详见 claude-progress.md #11。"},
     {"id":"wf32-14","status":"passing","description":"A08／A09 普通整单退款、原批和佣金冻结、邮件申诉","evidence":"dd72d08 + 3eb4f39 集成复验通过，整点与跨期追加验证见 claude-progress.md。7f8bb35 上 ./init.sh、隔离 PGlite 和 PostgreSQL 17 双事务 test-payment-window.mjs、test-credit-trace.mjs、test-checkout-consent.mjs、test-checkout-ui.cjs 中 390 英 1360 通过。仅本地合成，复验及限制见 claude-progress.md #14。"},
     {"id":"wf32-13","status":"passing","description":"A14 套餐与条款确认、逐批扣分和本人消费追溯","evidence":"8af6641 上 ./init.sh、test-checkout-consent.mjs、test-checkout-ui.cjs、test-credit-trace.mjs 和 test-payment-window.mjs 通过。8af6641 + e85cf36 集成复验同组通过，含顺序迁移与签名支付。仅本地合成，详见 claude-progress.md #13。"},
