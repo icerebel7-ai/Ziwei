@@ -1,0 +1,143 @@
+// Node 24+, NODE_PATH pointing at an isolated install of @electric-sql/pglite@0.6.4.
+import assert from 'node:assert/strict'
+import { createHmac, randomUUID } from 'node:crypto'
+import { readFileSync, readdirSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { createRequire, registerHooks } from 'node:module'
+import { once } from 'node:events'
+
+const { PGlite } = createRequire(import.meta.url)('@electric-sql/pglite')
+const db = new PGlite()
+const root = new URL('../server/supabase/', import.meta.url)
+const read = path => readFileSync(new URL(path, root), 'utf8')
+await db.exec(`
+  create role anon; create role authenticated; create role service_role bypassrls;
+  create schema auth;
+  create function auth.uid() returns uuid language sql as 'select null::uuid';
+  create table auth.users(id uuid primary key, created_at timestamptz, raw_user_meta_data jsonb);
+  create table profiles(id uuid primary key, credits int default 0, updated_at timestamptz, role text default 'user', invite_code text, invited_by uuid, full_name text, language text, daily_fortune_claimed_at timestamptz, email text, created_at timestamptz);
+  create table ai_configs(key text primary key, value text);
+  ${read('schema.sql').match(/CREATE TABLE IF NOT EXISTS public.payment_logs [^;]+;/)[0].replace('uuid_generate_v4','gen_random_uuid')}
+  ${read('migrations/20260901_credit_ledger.sql').split('CREATE OR REPLACE FUNCTION')[0]}
+`)
+for (const file of readdirSync(new URL('migrations/', root)).sort()) {
+  if (/^(20260901153148|20260902042017|202610.*affiliate|2026110[23]0[01]0000.*affiliate|20261229090000)/.test(file)) {
+    try { await db.exec(read('migrations/' + file)) }
+    catch (e) { throw Error(file + ': ' + e.message) }
+  }
+}
+const query = async (sql, args=[]) => (await db.query(sql,args)).rows[0]
+const owner = randomUUID()
+await db.exec(`
+ update private.affiliate_pilot_settings set restricted=false;
+ insert into profiles(id) values ('${owner}');
+ insert into affiliate_partners(id,user_id,code,status) values ('${owner}','${owner}','TEST','active');
+ insert into affiliate_rules(partner_id,first_bps,repeat_bps,mode,effective_at,created_by)
+ values ('${owner}',4000,4000,'lifetime','2024-01-01','${owner}');
+`)
+// Replace only Deno's listener and Supabase transport. Execute the actual Edge handler and SQL.
+const secret = btoa(randomUUID())
+globalThis.Deno = {env:{get:key=>({DODO_PAYMENTS_WEBHOOK_KEY:secret,AFFILIATE_ENABLED:'true'})[key]}}
+globalThis.localDb = {
+  from(table) {
+    assert.equal(table,'payment_logs')
+    const filters={}
+    return {
+      update(values){ this.values=values; return this },
+      eq(key,value){ filters[key]=value; return this },
+      async in(key,states){
+        assert.equal(key,'status')
+        await db.query('update payment_logs set status=$1,provider_webhook_id=$2 where id=$3 and provider=$4 and environment=$5 and status=any($6)',
+          [this.values.status,this.values.provider_webhook_id,filters.id,filters.provider,filters.environment,states])
+        return {}
+      }
+    }
+  },
+  async rpc(name, params) {
+    assert.equal(name,'record_affiliate_payment_fact')
+    return query('select record_affiliate_payment_fact($1,$2,$3,$4) data', Object.values(params))
+  }
+}
+registerHooks({resolve(url, context, next) {
+  const source = url.startsWith('https://deno.land/') ? 'export const serve=h=>globalThis.handler=h'
+    : url.startsWith('https://esm.sh/') ? 'export const createClient=()=>globalThis.localDb; export class SupabaseClient {}' : null
+  return source ? {shortCircuit:true,url:'data:text/javascript,'+encodeURIComponent(source)} : next(url,context)
+}})
+await import(new URL('functions/payment-webhook/index.ts', root))
+const server = createServer(async (req,res)=>{
+  let body=''
+  for await (const chunk of req) body+=chunk
+  const response=await handler(new Request('http://localhost/',{method:'POST',headers:req.headers,body}))
+  res.writeHead(response.status).end(await response.text())
+}).listen(0,'127.0.0.1')
+await once(server,'listening')
+async function order(timestamp) {
+  const id=randomUUID(), user=randomUUID()
+  await db.exec(`
+    insert into auth.users values ('${user}','2025-01-01','{}');
+    insert into profiles(id) values ('${user}');
+    insert into affiliate_attributions(user_id,partner_id,code_snapshot,source) values ('${user}','${owner}','TEST','link');
+    insert into payment_logs(id,user_id,package_id,amount,credits,provider,environment,provider_product_id,provider_checkout_session_id,created_at)
+    values ('${id}','${user}','basic',100,10,'dodo','test_mode','prod','cs_${id}','2025-01-01');
+  `)
+  async function send(key=id, changes={},type='payment.succeeded') {
+    const body=JSON.stringify({type,timestamp,data:{payload_type:'Payment',status:'succeeded',payment_id:'pay_'+id,
+      total_amount:10000,currency:'USD',checkout_session_id:'cs_'+id,product_cart:[{product_id:'prod',quantity:1}],
+      metadata:{payment_id:id,user_id:user,package_id:'basic'},...changes}})
+    const time=String(Math.floor(Date.now()/1000))
+    const sig=createHmac('sha256',atob(secret)).update(key+'.'+time+'.'+body).digest('base64')
+    const res=await fetch('http://127.0.0.1:'+server.address().port,{method:'POST',body,headers:{
+      'webhook-id':key,'webhook-timestamp':time,'webhook-signature':'v1,'+sig}})
+    return [res.status,await res.text()]
+  }
+  async function check(count,credits=10,paid=timestamp) {
+    const row=await query(`select credits,
+      (select count(*)::int from affiliate_commissions where payment_id=$1) commissions,
+      (select count(*)::int from credit_ledger where reference_id=$1::uuid::text) grants,
+      (select provider_paid_at from payment_logs where id=$1) paid
+      from profiles where id=$2`,[id,user])
+    assert.deepEqual(row,{credits,commissions:count,grants:credits?1:0,paid:paid?new Date(paid):null})
+  }
+  return {send,check}
+}
+try {
+  const outside=await order('2025-01-31T00:00:00Z')
+  assert.deepEqual(await outside.send(),[200,'Payment recorded'])
+  await outside.check(0)
+  const missing=await order()
+  assert.deepEqual(await missing.send(),[200,'Payment recorded; commission requires evidence'])
+  await missing.check(0)
+  const inside=await order('2025-01-30T23:59:59.999Z')
+  const ok=[200,'Payment recorded']
+  assert.equal((await inside.send(randomUUID(),{},'payment.failed'))[0],200)
+  await db.exec(`create function interrupt() returns trigger language plpgsql as $$
+    begin raise exception 'grant interrupted'; end $$;
+    create trigger interrupt before insert on credit_ledger for each row execute function interrupt()`)
+  assert.equal((await inside.send())[0],500)
+  await inside.check(0,0)
+  await db.exec('drop trigger interrupt on credit_ledger')
+  assert.deepEqual(await Promise.all([inside.send(),inside.send()]),[ok,ok])
+  assert.equal((await inside.send(randomUUID(),{},'payment.cancelled'))[0],200)
+  assert.deepEqual(await inside.send(randomUUID()),ok)
+  await inside.check(1)
+  assert.equal((await inside.send(undefined,{total_amount:999}))[0],409)
+  await inside.check(1)
+  console.log('A06 recovery, replay, conflict and A21 window passed')
+  const start=await order('2025-01-01T00:00:00Z')
+  assert.deepEqual(await start.send(),ok)
+  await start.check(1)
+  const mismatch=await order('2025-01-02T00:00:00Z')
+  assert.equal((await mismatch.send(undefined,{total_amount:1}))[0],409)
+  await mismatch.check(0,0,null)
+  console.log('Amount mismatch rejected before grant')
+  await db.exec(`grant all on payment_logs, profiles, credit_lots, credit_ledger to service_role; alter table auth.users add email text, add email_confirmed_at timestamptz;
+    create function seed_profile() returns trigger language plpgsql as $$
+    begin insert into profiles(id) values(new.id); return new; end $$;
+    create trigger seed_profile after insert on auth.users for each row execute function seed_profile()`)
+  try { await db.exec(read('tests/affiliate_payment_fact_inbox.test.sql')) }
+  catch(e) { throw Error(e.message+' '+e.where) }
+  console.log('Payment fact SQL passed')
+} finally {
+  server.close()
+  await db.close()
+}
