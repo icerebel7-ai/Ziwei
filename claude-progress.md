@@ -545,3 +545,12 @@
 - 未改注册起按渠道成功时间 [0,720h) 的 #9 规则。无 UI 改动，未验浏览器、托管环境或真实资金。迁移依赖既有函数谓词，变化时中止。D01–D07 待签。
 
 - #4 集成复验（31cf80c + 94af55f）：新建私有 PostgreSQL 18.4，合成 Auth、profiles、支付表及 service_role 权限，按序重放全部分销迁移（#2、#3、#4、#6 后加载 #9）。#6 四组 SQL 与 finance、maturity、rehearsal、reports、simulated_receipt 通过。A04 双连接验证 −30、零拒绝、仅一张 20 草稿、旧回单不变。./init.sh、操作 29 项、原支付脚本及临时扩展至全部分销迁移的 A06/A17/A21 和事实 SQL 均通过。仓库支付脚本仍选载迁移，#8 合入时需保留 A17。
+
+## #5 A02 与 A10 的退款、送款互斥（2026-12-30）
+
+- 从 204eacd 快进至 integration/whatsfate-v3.2 fe2a6de。复用 #2 的批次行锁和撤批逻辑。红灯为先提交的回执缺 paymentReference。20261229050000 使 affiliate-commands 使用的 affiliate_batch_command 在锁内记录模拟批次 UUID，同参重放及已提交或未知冲突均返回原号。未修改历史回执。
+- PostgreSQL 18.4 禁 TCP、私有 socket 54505，预建 anon、authenticated、service_role BYPASSRLS。以 NODE_PATH=<隔离安装 pg@8 的 node_modules> node scripts/test-affiliate-batch-race.cjs <私有 socket 目录> 54505 复验。脚本创建并删除独立库，仅该库关闭 pilot 限制。注册后第 11 天渠道付款成功，40 天后通知，经 record_affiliate_payment_fact 履约、核净额、制单审批。每对事务用 pg_blocking_pids 确认等待。
+- 绿灯：退款先到则 USD 36 批次 failed，旧页 VERSION_CHANGED 无原号；提交先到则退款后 unknown，重放与重送冲突指向同号。双提交仅一个 applied，同请求并发另一个 replayed，重复退款刷新仍 unknown。./init.sh、29 项操作检查、test-payment-window.mjs 和 affiliate_finance、maturity、refund_fact_guard、dispute_event_order、pilot_isolation、rehearsal 六组 SQL 通过。合成基座补齐 auth.users.updated_at 和 service_role 读取 payment_logs、profiles 权限。
+- 范围限模拟 RPC。#19 双人复核与改户、#20 正式参考号与查款、托管环境及浏览器集成待验。未操作生产、真实资金或签认 D01–D07。
+
+- #5 集成复验（b9d9984 + 6fb47c4）：保留 #8 和 #5 两条功能记录。私有 PG 18.4 从空库按序应用 #4、#5、#6、#8、#9 等迁移。上述六组及设置、旧限期、报表、模拟回单共十组 SQL 通过。双连接退款先到拒旧额，送款先到维持原号，双提交及同请求重放、A04 通过。./init.sh、操作 29 项及 POLICY_UI=1 全序支付、审批及中英文回归通过。仍限隔离模拟，#19、#20 及正式签认待验。
