@@ -11,6 +11,7 @@ import { toast } from 'sonner'
 import { ArrowLeft, CreditCard, Sparkles, Check, Loader2, RefreshCw, TriangleAlert, Zap } from 'lucide-react'
 import { offerVersion } from '@/lib/checkoutTerms'
 import { RECHARGE_PACKAGES } from '@/lib/utils'
+import RefundOrders from './RefundOrders'
 import CreditUsage from './CreditUsage'
 import { paymentApi } from '@/api'
 import { usePaymentReconciliation } from '@/hooks/usePaymentReconciliation'
@@ -114,6 +115,7 @@ export default function RechargePage() {
             : 'Each full reading uses 10 credits. Credits never expire.'}
         </p>
 
+        <RefundOrders key={'refund-' + user.id} zh={language === 'zh'} refreshProfile={refreshProfile} />
         <CreditUsage key={user.id} userId={user.id} zh={language === 'zh'} />
 
         {reconciliation.state !== 'idle' && (

@@ -597,3 +597,12 @@
 - scripts/test-payment-window.mjs 永久回归分别将恰满 720h 订单放在最先和最后通知。两组均三单 30 积分，起点首购、截止前一秒复购各 3800，合计 7600 美分，截止单无佣金，换事件号无重复。./init.sh、operations 30、ORDER_UI=1 POLICY_UI=1 支付窗口 A19–21 及 SQL、A14 test-credit-trace.mjs、test-checkout-consent.mjs、test-checkout-ui.cjs 均通过。依赖同上，仅隔离合成；已含本地集成 7f8bb35，未改集成树。
 
 - #11 集成复验（7f8bb35 + 3c7e6b4）：基线 init 和隔离支付 smoke 通过。合并后 ./init.sh、operations 30、ORDER_UI=1 POLICY_UI=1 顺序重放相关迁移至 20261229130000、A19–21、费用/政策/成熟 SQL、A14 三组及上述中英 UI 均通过。2025-01-01 UTC 注册，先报 1 月 30 日 23:59:59 后报起点并换事件号重放，720h 单先报或后报均三单 30 积分，起点首购、前一秒复购各 3800 美分，截止单零佣。另在内存中暂缓 110001 重现旧待核，补跑该迁移后 payment_logs 行不变、总积分 20、起点零佣且核净仍 invalid。历史待核需人工处理，文本锚点仍受上游函数变化影响。限本地模拟，未签认。
+## #14 A08／A09 普通整单退款（2026-12-30）
+
+- 工作树与本地 integration/whatsfate-v3.2 同为 7f8bb35，结束前 git merge --ff-only 确认无新增提交。#2、#13 在 GitHub 仍开放，本地已含撤批与消费批次实现。先跑 ./init.sh、隔离支付 smoke，红灯为缺 request_order_refund、结案和查询 RPC，无佣金全退被拦，浏览器找不到订单与退款。
+- /recharge → 订单与退款，按本人查看、申请和邮件申诉。20261229140000_order_refund.sql 以渠道付款成功至锁后受理时刻 [0,336h) 检查原购买批次，原子冻结可用额及佣金，沿 #2 撤销未送批次、保留已占原号。未决不自动释放。每单一个普通申请，驳回后复议走申诉。注册起 [0,720h) 的计佣资格不改。
+- Node 26，NODE_PATH 指向隔离安装 @electric-sql/pglite@0.6.4、pg、esbuild、playwright-core 的 node_modules。本轮 ./init.sh、node scripts/test-payment-window.mjs、node scripts/test-credit-trace.mjs、node scripts/test-checkout-consent.mjs、node scripts/test-checkout-ui.cjs 均通过。Chrome 合成接口挂载实际充值页，中文 390px 和英文 1360px 检查申诉、错误重试、冻结 10、刷新恢复和页面宽度。
+- REFUND_PG_BIN=<本地 PostgreSQL 17 bin 目录> node scripts/test-payment-window.mjs 也通过。脚本临时 initdb，仅 Unix socket，固定 UTC，结束即销毁。pg_blocking_pids 确认第二事务等待，两种顺序各仅一笔 −10。验 336h 前一秒与截止后、匿名和跨用户拒绝、冻结中断回滚、跨期消费其他批、重复驳回、无佣金整退。签名本地 HTTP 先退后付、乱序争议、重复事件，模拟核费 100−5 后佣金 38，全退结案重放余额 0，后续拒付不重复冲回。
+- 仅本地合成。close_order_refund 限 service_role 凭证结案，不发起退款。有佣金先沿用现有财务复核，无佣金需单一匹配的全额成功事实。复杂冲突留待人工核对。渠道事实测试启用本地 AFFILIATE_ENABLED，托管环境、客服后续工单、真实资金和生产均未验证，D01–D07 未签。
+
+- #14 集成复验（dd72d08 + 3eb4f39）：基线 init 和隔离支付 smoke 通过。合并后 ./init.sh、operations 30、ORDER_UI=1 POLICY_UI=1 支付窗口（PGlite）、REFUND_PG_BIN 临时 PostgreSQL 17.10 支付窗口、credit-trace、checkout-consent、checkout-ui 全通过。相关迁移顺序至 140000，含 110001。#11 乱序两组 30 积分及 7600 美分。#14 两种锁序各一笔 −10，中断回滚、跨期另批消费、重复驳回、权限、签名先退后付和乱序争议通过。另经 stdin 临时扩展 PG 测试，用同一订单 provider_paid_at 加 336h 前一秒和整点直接调用 private.can_request_refund 得 true/false，full 案申请时间回拨 40 天后全退重放及后续拒付仅冲回 3800 美分、账本净零。仅模拟申请时间跨期，未实跑资金结算，签认与人工复核限制同上。

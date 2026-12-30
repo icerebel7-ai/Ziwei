@@ -412,6 +412,20 @@ export type Database = {
     }
     Views: Record<string, never>
     Functions: {
+      my_refund_orders: {
+        Args: Record<string, never>
+        Returns: {
+          payment_id: string
+          ordered_at: string
+          credits: number
+          eligible: boolean
+          refund_status: 'pending' | 'rejected' | 'refunded' | null
+        }[]
+      }
+      request_order_refund: {
+        Args: { p_payment_id: string }
+        Returns: 'pending' | 'rejected' | 'refunded'
+      }
       generate_invite_code: {
         Args: { p_user_id: string }
         Returns: string
