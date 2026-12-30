@@ -1,6 +1,6 @@
 {
   "project": "Ziwei",
-  "last_updated": "2026-12-25",
+  "last_updated": "2026-12-30",
   "rules": {
     "single_active_feature": true,
     "passing_requires_evidence": true,
@@ -13,6 +13,14 @@
     "passing": "要求的验证已经通过，并且证据已经记录。"
   },
   "features": [
+    {
+      "id": "affiliate-v32-003",
+      "priority": 1,
+      "area": "affiliate",
+      "title": "A03 负项随原订单成熟后抵扣一次",
+      "status": "passing",
+      "evidence": ["本地隔离 affiliate_maturity.test.sql 首批 USD 36，次批 USD 18，重放后余额 0。详见 claude-progress.md #3。"]
+    },
     {
       "id": "affiliate-staging-001",
       "priority": 1,

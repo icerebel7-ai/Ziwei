@@ -499,3 +499,9 @@
 - 在 Dodo Dashboard 归档临时商品 `pdt_0Nmb33Tux3u9tBMs4r6SC`。
 - 使用管理员账号对线上支付设置入口进行权限与视觉验收。
 - 通过人工法律审核确认支付、隐私和退款文案。
+
+## #3 A03 原单成熟后抵扣（2026-12-30）
+
+- 基线 integration/whatsfate-v3.2 d0058bd。隔离 PostgreSQL 私有 socket 53471，合成 Auth、profiles、payment_logs，按序加载 affiliate 迁移，测试库 restricted=false。仅在同等隔离环境运行 server/supabase/tests/affiliate_maturity.test.sql，事务回滚。
+- 红灯依次为可付 1800 而非 3600、3500 门槛制单失败、只修金额后提前占用退款导致到期净额 3600 而非 1800。迁移 20261229030000 同步检查余额、汇总与占用的 mature_at，保留历史。绿灯为首批 USD 36，第二单到期 USD 18，重放刷新仍两批且可付 0。
+- 空库重放及 affiliate_maturity、affiliate_finance、affiliate_rehearsal SQL 通过，./init.sh 和 29 项客户端操作回归通过。未覆盖浏览器、托管部署或真实资金。原函数谓词变化会中止迁移，集成需复验。仅处理成熟扣减，不改变注册计佣窗口，不签 D01–D07。
