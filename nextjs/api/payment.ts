@@ -18,11 +18,12 @@ export interface PaymentStatusResponse {
   updatedAt: string
 }
 
-export async function createCheckout(packageId: string, attemptId: string): Promise<ApiResponse<CheckoutResponse>> {
+export async function createCheckout(packageId: string, attemptId: string, version: string): Promise<ApiResponse<CheckoutResponse>> {
   return invokeFunction<CheckoutResponse>('payment-checkout', {
     action: 'createCheckout',
     packageId,
     attemptId,
+    consent: { accepted: true, version },
   })
 }
 

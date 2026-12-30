@@ -92,17 +92,23 @@ serve(async (req) => {
 
     const packageId = body.packageId as PackageId
     const pkg = PACKAGES[packageId]
-    if (!pkg) return jsonError('Invalid package', 400)
+    if (typeof packageId !== 'string' || !Object.hasOwn(PACKAGES, packageId)) return jsonError('Invalid package', 400)
     if (!user.email) return jsonError('Your account needs an email address before checkout', 400)
+
+    // Service terms / refund policy / exact offer. Match the published legal dates.
+    const version = `2026-09-01/2026-05-27/${packageId}/${pkg.currency}/${pkg.price}/${pkg.credits}`
+    const reconfirm = () => jsonError('Refresh and confirm the current package and terms.', 409, 'TERMS_CHANGED')
+    if (body.consent?.accepted !== true || body.consent.version !== version) return reconfirm()
 
     const dodo = await getDodoConfig(supabase)
     const environment = dodo.production ? 'live_mode' : 'test_mode'
     const productId = getProductId(pkg.productEnv, dodo.production)
     const { data: existing } = await supabase
       .from('payment_logs')
-      .select('id,provider_checkout_session_id,checkout_url,status')
+      .select('id,package_id,checkout_terms_version,provider_checkout_session_id,checkout_url,status')
       .eq('user_id', user.id).eq('checkout_attempt_id', body.attemptId).maybeSingle()
     if (existing) {
+      if (existing.package_id !== packageId || existing.checkout_terms_version !== version) return reconfirm()
       if (existing.checkout_url && existing.provider_checkout_session_id) {
         return jsonOk({ checkoutUrl: existing.checkout_url, checkoutSessionId: existing.provider_checkout_session_id, paymentId: existing.id })
       }
@@ -112,6 +118,7 @@ serve(async (req) => {
       .from('payment_logs')
       .insert({
         user_id: user.id, package_id: packageId, amount: pkg.price, credits: pkg.credits,
+        checkout_terms_version: version, checkout_terms_accepted_at: new Date().toISOString(),
         currency: pkg.currency, provider: 'dodo', provider_product_id: productId, status: 'pending',
         fulfillment_status: 'pending', checkout_attempt_id: body.attemptId, environment,
       })
@@ -120,8 +127,9 @@ serve(async (req) => {
     if (paymentError?.code === '23505') {
       const { data: racedPayment } = await supabase
         .from('payment_logs')
-        .select('id,provider_checkout_session_id,checkout_url')
+        .select('id,package_id,checkout_terms_version,provider_checkout_session_id,checkout_url')
         .eq('user_id', user.id).eq('checkout_attempt_id', body.attemptId).single()
+      if (racedPayment && (racedPayment.package_id !== packageId || racedPayment.checkout_terms_version !== version)) return reconfirm()
       if (racedPayment?.checkout_url && racedPayment.provider_checkout_session_id) {
         return jsonOk({
           checkoutUrl: racedPayment.checkout_url,

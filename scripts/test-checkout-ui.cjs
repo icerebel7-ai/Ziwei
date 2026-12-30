@@ -1,0 +1,81 @@
+// NODE_PATH with esbuild and playwright-core, local Chrome, nextjs dependencies installed.
+const assert=require('node:assert/strict')
+const {chromium}=require('playwright-core')
+const {build}=require('esbuild')
+const {createRequire}=require('node:module')
+const {resolve}=require('node:path')
+const {readFileSync}=require('node:fs')
+const base=resolve('nextjs')
+const web=createRequire(resolve(base,'package.json'))
+
+async function run(){
+  const mocks={
+    '@/contexts/AuthContext':"export const useAuth=()=>({user:{id:'synthetic'},refreshProfile(){}})",
+    '@/contexts/LanguageContext':'export const useLanguage=()=>({language:window.lang,t:key=>key})',
+    'next/navigation':'export const useRouter=()=>({})',
+    '@/hooks/usePaymentReconciliation':"export const usePaymentReconciliation=()=>({state:'idle',paymentId:null})",
+    '@/lib/analytics/events':'export function recordAnalyticsEvent(){}',
+    '@/lib/supabase/client':`export const createClient=()=>({
+      from:()=>({
+        select(){return this},eq(){return this},order(){return this},
+        range(){return {data:[
+          {id:'1',created_at:'2026-01-01',delta:-10,balance_after:4,metadata:{allocations:[{lot_id:'lot-1',credits:10}]}},
+          {id:'2',created_at:'2025-01-01',delta:-10,balance_after:14,metadata:{}}
+        ]}}
+      }),functions:{invoke:async(_,req)=>{
+      window.sent=req.body
+      return {error:{context:Response.json({error:{code:'TERMS_CHANGED',message:'stale'}},{status:409})}}
+    }}})`
+  }
+  const bundle=await build({absWorkingDir:base,stdin:{contents:`
+    import {createRoot} from 'react-dom/client'
+    import Page from './components/RechargePage'
+    createRoot(document.body).render(<Page />)`,resolveDir:base,loader:'tsx'},
+    bundle:true,write:false,jsx:'automatic',plugins:[{name:'synthetic',setup(build){
+      build.onResolve({filter:/^@\/api$/},()=>({path:'api',namespace:'synthetic'}))
+      build.onResolve({filter:/.*/},({path})=>mocks[path]?{path,namespace:'synthetic'}:undefined)
+      build.onLoad({filter:/.*/,namespace:'synthetic'},({path})=>path==='api'
+        ?{contents:"export * as paymentApi from './api/payment'",resolveDir:base}:{contents:mocks[path]})
+    }}]})
+  const from=resolve(base,'app/globals.css')
+  const {css}=await web('postcss')([web('@tailwindcss/postcss')({base})]).process(readFileSync(from,'utf8'),{from})
+  const browser=await chromium.launch({channel:'chrome'})
+  try {
+    for(const [lang,width] of [['zh',390],['en',1360]]){
+      const page=await browser.newPage({viewport:{width,height:850}})
+      page.setDefaultTimeout(3500)
+      page.on('pageerror',e=>console.error(e.message))
+      await page.route('**/*',r=>r.fulfill({contentType:'text/html',body:'<body></body>'}))
+      await page.goto('http://localhost/')
+      async function mount(){
+        await page.evaluate(l=>window.lang=l,lang)
+        await page.addStyleTag({content:css})
+        await page.addScriptTag({content:bundle.outputFiles[0].text})
+        await page.getByText('recharge.checkout').first().waitFor()
+      }
+      await mount()
+      await page.getByText(lang==='zh'?'积分消费记录':'Credit usage').click()
+      await page.getByText(/lot-1/).waitFor()
+      await page.getByText(lang==='zh'?/待核/:/Pending review/).waitFor()
+      const checks=page.getByRole('checkbox')
+      const pay=page.getByRole('button',{name:'recharge.checkout'})
+      assert.equal(await checks.count(),4)
+      assert.equal(await pay.first().isEnabled(),false)
+      await checks.first().check()
+      assert.ok(await pay.first().isEnabled())
+      await checks.nth(1).check()
+      assert.ok(!await checks.first().isChecked() && await pay.first().isDisabled())
+      await pay.nth(1).click()
+      await page.getByRole('alert').filter({hasText:lang==='zh'?'刷新':'refresh'}).waitFor()
+      assert.equal(await page.evaluate(()=>window.sent.consent.version),'2026-09-01/2026-05-27/standard/USD/9.99/30')
+      assert.ok(await pay.nth(1).isDisabled())
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+      await checks.first().check()
+      await page.reload()
+      await mount()
+      assert.ok(!await checks.first().isChecked() && await pay.first().isDisabled())
+      console.log('A14 recharge passed',lang,width)
+    }
+  } finally {await browser.close()}
+}
+run().catch(e=>{console.error(e);process.exitCode=1})
