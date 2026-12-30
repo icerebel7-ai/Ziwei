@@ -5,6 +5,7 @@ export interface AffiliatePartner {
   id: string
   user_id: string
   code: string
+  can_share?: boolean
   status: PartnerStatus
   created_at: string
   updated_at: string
