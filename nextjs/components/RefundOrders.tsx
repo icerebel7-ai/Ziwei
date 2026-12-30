@@ -47,6 +47,8 @@ export default function RefundOrders({ zh, refreshProfile }: { zh: boolean; refr
         <div key={order.payment_id} className="border-t border-white/10 py-3">
           <p>{new Date(order.ordered_at).toLocaleString(zh ? 'zh-CN' : 'en-US')} · {order.credits} {zh ? '积分' : 'credits'}</p>
           <p className="break-all text-gray-400">{order.payment_id}</p>
+          {order.refund_status === 'partial' && <p>{zh ? '部分退款，积分已调整' : 'Partial refund · credits adjusted'}</p>}
+          {order.refund_status === 'chargeback' && <p>{zh ? '拒付，积分已调整' : 'Chargeback · credits adjusted'}</p>}
           {order.refund_status === 'pending' && <p>{zh ? `处理中，冻结 ${order.credits} 积分` : `Pending · ${order.credits} credits frozen`}</p>}
           {order.refund_status === 'rejected' && <p>{zh ? '已驳回，积分已解冻' : 'Rejected · credits released'}</p>}
           {order.refund_status === 'refunded' && <p>{zh ? '已全额退款' : 'Fully refunded'}</p>}

@@ -184,7 +184,7 @@ async function setup(db) {
     'create function signup() returns trigger language plpgsql as $$begin insert into profiles(id,email) values(new.id,new.email); return new; end$$; create trigger signup after insert on auth.users for each row execute function signup()',
   )
   for (const file of fs.readdirSync(__dirname + '/../server/supabase/migrations').sort())
-    if (/^(20260901153148|20260902042017|2026.*affiliate|20261229090000)/.test(file)) {
+    if (/^(20260901153148|20260902042017|2026.*affiliate|20261229090000|20261229130000|20261229140000|20261230030000)/.test(file)) {
       try {
         await db.query(read('migrations/' + file))
       } catch (e) {

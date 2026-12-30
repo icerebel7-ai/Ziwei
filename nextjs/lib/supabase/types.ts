@@ -412,6 +412,10 @@ export type Database = {
     }
     Views: Record<string, never>
     Functions: {
+      reconcile_order_loss: {
+        Args: { p_id: string; p_total: number; p_net: number; p_policy: string; p_proof: string }
+        Returns: Exclude<Database['public']['Functions']['support_order_refund']['Returns'], string[]>
+      }
       support_order_refund: {
         Args: { p_payment_id: string | null; p_action: string; p_evidence: string; p_email: string }
         Returns: string[] | {
@@ -421,7 +425,7 @@ export type Database = {
           events: { type: string; amount_minor: number | null; currency: string | null
             occurred_at: string; resolved: boolean; conflict: boolean }[]
           source: 'site' | 'email' | null; accepted_at: string | null; intake: string | null
-          status: 'pending' | 'rejected' | 'refunded' | null; decision: string | null; closed_at: string | null
+          status: 'pending' | 'rejected' | 'refunded' | 'partial' | 'chargeback' | null; decision: string | null; closed_at: string | null
         }
       }
       my_refund_orders: {
@@ -431,7 +435,7 @@ export type Database = {
           ordered_at: string
           credits: number
           eligible: boolean
-          refund_status: 'pending' | 'rejected' | 'refunded' | null
+          refund_status: 'pending' | 'rejected' | 'refunded' | 'partial' | 'chargeback' | null
         }[]
       }
       request_order_refund: {
