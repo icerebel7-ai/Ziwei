@@ -76,7 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<AppProfile | null>(null)
   const [profileStatus, setProfileStatus] = useState<ProfileStatus>('idle')
   const [loading, setLoading] = useState(true)
-  const { t } = useLanguage()
+  const { t, language } = useLanguage()
   // Ref tracks current profile value inside async callbacks without stale closures
   const profileRef = useRef<AppProfile | null>(null)
   const profileRequestRef = useRef(0)
@@ -303,7 +303,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signUp = async (email: string, password: string, fullName?: string, affiliateCode?: string): Promise<{ needsVerification: boolean }> => {
     try {
-      const affiliateIntent = await prepareAffiliateSignup(affiliateCode)
+      const affiliateIntent = await prepareAffiliateSignup(affiliateCode, language)
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
@@ -406,7 +406,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signInWithOAuth = async (provider: string, redirectPath?: string, affiliateCode?: string) => {
     try {
       captureReferralFromUrl()
-      await prepareAffiliateSignup(affiliateCode)
+      await prepareAffiliateSignup(affiliateCode, language)
       redirectPath = safeAuthRedirect(redirectPath)
       const callbackUrl = redirectPath && redirectPath !== '/'
         ? `${window.location.origin}/auth/callback?redirect=${encodeURIComponent(redirectPath)}`

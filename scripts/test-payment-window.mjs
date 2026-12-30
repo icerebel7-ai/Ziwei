@@ -35,6 +35,8 @@ await db.exec(`
  insert into affiliate_rules(partner_id,first_bps,repeat_bps,mode,effective_at,created_by)
  values ('${owner}',4000,4000,'lifetime','2024-01-01','${owner}');
 `)
+await db.exec(read('tests/affiliate_signup_source.test.sql'))
+console.log('A05 signup source and A18 fixed registration passed')
 // Replace only Deno's listener and Supabase transport. Execute the actual Edge handler and SQL.
 const secret = btoa(randomUUID())
 globalThis.Deno = {env:{get:key=>({DODO_PAYMENTS_WEBHOOK_KEY:secret,AFFILIATE_ENABLED:'true'})[key]}}
