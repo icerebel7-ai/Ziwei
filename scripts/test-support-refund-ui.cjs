@@ -22,10 +22,14 @@ module.exports = async (support, fixture) => {
   const browser = await chromium.launch({channel:'chrome'})
   try {
     for (const zh of [true,false]) {
-      const {id, login, finish} = await fixture()
+      const {id, login, finish, loss, reconcile} = await fixture()
       const page = await browser.newPage({viewport:{width:390,height:844}})
       page.setDefaultTimeout(4000)
       await page.exposeFunction('rpc', async (name,args)=>{
+        if(name==='reconcile_order_loss') {
+          try { return {data:await reconcile(args.p_id,args.p_total,args.p_net,args.p_policy,args.p_proof)} }
+          catch(e){ return {error:{message:e.message}} }
+        }
         assert.equal(name,'support_order_refund')
         try {return {data:await support(args.p_payment_id,args.p_action,args.p_evidence,args.p_email)}}
         catch(e){return {error:{message:e.message}}}
@@ -63,6 +67,26 @@ module.exports = async (support, fixture) => {
       await proof.fill('review-1')
       await page.getByText(zh?'驳回并解冻':'Reject and release').click()
       await page.getByText(zh?'已驳回':'Rejected',{exact:true}).waitFor()
+      await loss()
+      await page.getByText(zh?'查询原单':'Find order').click()
+      await page.getByLabel(zh?'累计损失':'Cumulative loss').fill('5000')
+      const remaining=page.getByLabel(zh?'剩余净额':'Remaining net')
+      await remaining.fill('4500')
+      await page.getByRole('combobox').selectOption('proportional')
+      await proof.fill('verified')
+      const apply=page.getByText(zh?'复算损失':'Apply loss')
+      await apply.click()
+      await page.getByRole('alert').waitFor()
+      await remaining.fill('4750')
+      await apply.click()
+      const status=page.getByText(zh?'部分退款':'Partial refund',{exact:true})
+      await status.waitFor()
+      await page.reload()
+      await mount()
+      await page.getByLabel(zh?'订单号':'Order ID').fill(id)
+      await page.getByText(zh?'查询原单':'Find order').click()
+      await status.waitFor()
+      assert.ok(await page.evaluate(()=>document.body.scrollWidth<=390))
       await page.close()
       await finish()
     }

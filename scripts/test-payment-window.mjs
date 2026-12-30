@@ -188,11 +188,18 @@ try {
   await assert.rejects(support(mail.id),/Admin required/)
   assert.equal((await query('select request_order_refund($1) s',[mail.id])).s,'pending')
   await db.exec('reset role')
+  const reconcile=async(id,total,net,policy='proportional',proof='ticket-16')=>
+    (await query('select reconcile_order_loss($1,$2,$3,$4,$5) result',[id,total,net,policy,proof])).result
   if(process.env.SUPPORT_UI) await createRequire(import.meta.url)('./test-support-refund-ui.cjs')(support,async()=>{
     const ui=await recent()
     await db.query("update auth.users set email='buyer@example.test' where id=$1",[ui.user])
     await db.exec(`set role authenticated; set test.uid='${ui.user}'`)
-    return {id:ui.id, login:()=>db.exec(`set test.uid='${staff}'`), finish:()=>db.exec('reset role')}
+    return {id:ui.id, reconcile, loss:async()=>{
+      await db.exec('reset role')
+      assert.equal(await verify(ui),'applied')
+      assert.equal((await ui.send(randomUUID(),{refund_id:randomUUID(),amount:5000},'refund.succeeded'))[0],200)
+      await db.exec('set role authenticated')
+    }, login:()=>db.exec(`set test.uid='${staff}'`), finish:()=>db.exec('reset role')}
 
   })
   const sale=await recent()
@@ -244,6 +251,15 @@ try {
   assert.equal(held.status,'pending')
   assert.equal(held.closed_by,null)
   assert.equal(held.events[0].amount_minor,2500)
+  await db.exec('reset role')
+  assert.equal(await verify(partial),'applied')
+  await db.exec('set role authenticated')
+  await assert.rejects(reconcile(partial.id,2500,7000),/Mismatch/)
+  const resolved=await reconcile(partial.id,2500,7125)
+  assert.equal(resolved.balance,7)
+  assert.equal(resolved.status,'partial')
+  assert.equal(resolved.reversed_minor,950)
+  assert.deepEqual(await reconcile(partial.id,2500,7125),resolved)
   await db.exec('reset role')
   const noShare=await order(new Date().toISOString())
   assert.equal((await noShare.send())[0],200)
@@ -442,6 +458,29 @@ try {
   await cutoffAfterRefund.check(0,20)
   assert.equal((await statement(creator)).summary[0].eligible_minor,-3800)
   console.log('A22 signed refunds, unpaid reversal and paid carry with original receipt passed')
+  for(const [payment,policy,net,reversal] of [[purchases[2],'proportional',4750,1900],[purchases[1],'retained',4500,2000]]) {
+    const when='2025-03-01T00:00:00Z'
+    const half={refund_id:randomUUID(),amount:5000}
+    for(let i=0;i<2;i++) assert.equal((await payment.send(randomUUID(),half,'refund.succeeded',when))[0],200)
+    await db.exec(`set test.uid='${payment.user}'; set role authenticated`)
+    await assert.rejects(reconcile(payment.id,5000,net,policy),/Admin required/)
+    await db.exec(`set test.uid='${staff}'`)
+    const part=await reconcile(payment.id,5000,net,policy)
+    assert.equal(part.reversed_minor,reversal)
+    await db.exec('reset role')
+    const ticket={dispute_id:randomUUID(),amount:5000}
+    for(const type of ['dispute.lost','dispute.opened']) assert.equal((await payment.send(randomUUID(),ticket,type,when))[0],200)
+    await db.exec('set role authenticated')
+    const combined=await reconcile(payment.id,5000,net,policy,'same loss')
+    assert.equal(combined.status,'chargeback')
+    assert.equal(combined.balance,part.balance)
+    assert.equal(combined.reversed_minor,reversal)
+    await db.exec('reset role')
+    const updated=await statement(creator)
+    assert.deepEqual(updated.batches,paidBill.batches)
+    assert.equal(updated.commissions.find(c=>c.payment_id===payment.id).reversed_minor,reversal)
+  }
+  console.log('D04 separate fee candidates and overlapping disputes passed')
   for(const cutoffFirst of [false,true]) {
     const cutoff=await order('2025-01-31T00:00:00Z',null,null,creator)
     const last=await order('2025-01-30T23:59:59Z',null,cutoff.user,creator)
