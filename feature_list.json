@@ -13,6 +13,7 @@
     "passing": "要求的验证已经通过，并且证据已经记录。"
   },
   "features": [
+    {"id":"wf32-5","status":"passing","description":"A02 与 A10 退款和模拟送款互斥、原号重放","evidence":"scripts/test-affiliate-batch-race.cjs 隔离双事务通过，含两种先后顺序、重复通知、重复提交与并发重放，详见 claude-progress.md #5"},
     {"id":"wf32-6","status":"passing","description":"已有账号达人资格预览、暂停、终止及长期链接隔离","evidence":"affiliate_partner_access.test.sql、scripts/test-payment-window.mjs A17 和 390px 中英组件检查，本地范围见 claude-progress.md #6"},
     {"id":"wf32-4","status":"passing","description":"A04 已付冲回按达人、币种和环境结转","evidence":"scripts/test-affiliate-carry.cjs 隔离双事务通过，−30 与零不制单，下一期仅一批 20，原日期与回单不变，详见 claude-progress.md #4"},
     {"id":"wf32-9","status":"passing","description":"分销签名支付一次履约与注册 720 小时窗口","evidence":"scripts/test-payment-window.mjs，A06/A21 和原支付 SQL 本地通过，详见 claude-progress.md #9"},
