@@ -5,8 +5,8 @@ DECLARE
   customer uuid:=gen_random_uuid(); registered timestamptz;
   click text; preview jsonb; result jsonb;
 BEGIN
-  INSERT INTO auth.users(id,created_at,raw_user_meta_data) VALUES(a,now(),'{}'),(b,now(),'{}');
-  INSERT INTO profiles(id) VALUES(a),(b) ON CONFLICT DO NOTHING;
+  INSERT INTO auth.users(id,email,created_at,raw_user_meta_data) VALUES(a,a||'@example.invalid',now(),'{}'),(b,b||'@example.invalid',now(),'{}');
+  INSERT INTO profiles(id,email) VALUES(a,a||'@example.invalid'),(b,b||'@example.invalid') ON CONFLICT DO NOTHING;
   INSERT INTO affiliate_partners(user_id,code,status) VALUES(a,'LINK77','active'),(b,'HAND77','active');
   click:=affiliate_identity(NULL,'validate_candidate','{"code":"LINK77"}')->>'token';
   preview:=affiliate_identity(NULL,'prepare_signup',jsonb_build_object('candidate_token',click,'manual_code','hand77'));
@@ -19,8 +19,8 @@ BEGIN
   IF result->>'reason' IS DISTINCT FROM 'partner_unavailable' THEN RAISE EXCEPTION 'self attribution'; END IF;
   UPDATE affiliate_partners SET status='suspended' WHERE user_id=b;
   registered:=clock_timestamp();
-  INSERT INTO auth.users(id,created_at,raw_user_meta_data) VALUES(customer,registered,'{}');
-  INSERT INTO profiles(id) VALUES(customer) ON CONFLICT DO NOTHING;
+  INSERT INTO auth.users(id,email,created_at,raw_user_meta_data) VALUES(customer,customer||'@example.invalid',registered,'{}');
+  INSERT INTO profiles(id,email) VALUES(customer,customer||'@example.invalid') ON CONFLICT DO NOTHING;
   result:=affiliate_bind_signup_command(customer,gen_random_uuid(),jsonb_build_object('intent_token',preview->>'intent_token'))->'data';
   IF result->>'reason' IS DISTINCT FROM 'partner_unavailable' THEN RAISE EXCEPTION 'paused after preview'; END IF;
   preview:=affiliate_identity(NULL,'prepare_signup',jsonb_build_object('candidate_token',click,'manual_code','HAND77'));
@@ -30,9 +30,9 @@ BEGIN
 
   customer:=gen_random_uuid();
   registered:=clock_timestamp();
-  INSERT INTO auth.users(id,created_at,raw_user_meta_data)
-    VALUES(customer,registered,jsonb_build_object('affiliate_intent',preview->>'intent_token'));
-  INSERT INTO profiles(id) VALUES(customer) ON CONFLICT DO NOTHING;
+  INSERT INTO auth.users(id,email,created_at,raw_user_meta_data)
+    VALUES(customer,customer||'@example.invalid',registered,jsonb_build_object('affiliate_intent',preview->>'intent_token'));
+  INSERT INTO profiles(id,email) VALUES(customer,customer||'@example.invalid') ON CONFLICT DO NOTHING;
   UPDATE affiliate_partners SET status='active' WHERE user_id=b;
   preview:=affiliate_identity(NULL,'prepare_signup','{"manual_code":"HAND77"}');
   result:=affiliate_bind_signup_command(customer,gen_random_uuid(),jsonb_build_object('intent_token',preview->>'intent_token'))->'data';
@@ -46,8 +46,8 @@ BEGIN
   customer:=gen_random_uuid();
   preview:=affiliate_identity(NULL,'prepare_signup',jsonb_build_object('candidate_token',click,'manual_code','INVALID77'));
   IF NOT preview @> '{"code":"LINK77","source":"link"}' THEN RAISE EXCEPTION 'invalid manual displaced link'; END IF;
-  INSERT INTO auth.users(id,created_at,raw_user_meta_data) VALUES(customer,clock_timestamp(),'{}');
-  INSERT INTO profiles(id) VALUES(customer) ON CONFLICT DO NOTHING;
+  INSERT INTO auth.users(id,email,created_at,raw_user_meta_data) VALUES(customer,customer||'@example.invalid',clock_timestamp(),'{}');
+  INSERT INTO profiles(id,email) VALUES(customer,customer||'@example.invalid') ON CONFLICT DO NOTHING;
   result:=affiliate_bind_signup_command(customer,gen_random_uuid(),jsonb_build_object('intent_token',preview->>'intent_token'))->'data';
   IF result->>'reason' IS DISTINCT FROM 'bound' THEN RAISE EXCEPTION 'OAuth callback did not bind'; END IF;
   UPDATE private.affiliate_pilot_settings SET restricted=true;

@@ -160,12 +160,16 @@ const client = localApi ? requireRepo('../nextjs/node_modules/@supabase/supabase
       assert(key in types)
       return key + ' => $' + (i + 1) + '::' + types[key]
     })
+    const asService = name === 'affiliate_batch_command' || name === 'affiliate_finance'
+    if (asService) await p.exec('SET ROLE service_role')
     try {
       const { rows } = await p.query('SELECT public.' + name + '(' + params.join(',') + ') AS result',
         entries.map(([, value]) => value))
       return { data: rows[0].result, error: null }
     } catch (error) {
       return { data: null, error: { code: error.code, message: error.message } }
+    } finally {
+      if (asService) await p.exec('RESET ROLE')
     }
   },
 }
@@ -333,6 +337,7 @@ try {
   const approval = { ...transition, expected_status: 'draft', status: 'approved' }
   await command('batch_status', approval, randomUUID(), 403)
   await command('batch_status', {...approval, status:'failed', receipt_reference:'  '}, randomUUID(), 400, reviewerToken)
+  await command('batch_status', {...approval, status:'failed', receipt_reference:true}, randomUUID(), 400, reviewerToken)
   await command('batch_status', {...approval, expected_digest:undefined}, randomUUID(), 409, reviewerToken)
   await command('batch_status', approval, randomUUID(), 200, reviewerToken)
   await command('batch_status', {...submit,expected_digest:'stale'}, randomUUID(),409)

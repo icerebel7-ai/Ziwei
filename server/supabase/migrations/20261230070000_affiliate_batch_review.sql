@@ -1,4 +1,7 @@
 BEGIN;
+-- The invoker-side unresolved-event check now consults #16 overlap facts.
+GRANT SELECT (payment_id,refunds,disputes) ON private.order_losses TO service_role;
+
 -- Synthetic accounts only. No banking details or live transfers.
 ALTER TABLE public.affiliate_partners ADD COLUMN simulation_account_version integer NOT NULL DEFAULT 1;
 ALTER TABLE private.affiliate_batch_basis
@@ -43,7 +46,7 @@ DECLARE
   cmd text:=pg_get_functiondef('public.affiliate_batch_command(uuid,uuid,text,jsonb)'::regprocedure);
   transition text:='IF next_status=''failed'' AND b.status IN';
   items text:='SELECT b.id,l.id FROM public.affiliate_ledger l WHERE l.batch_id=b.id;';
-  payload_anchor text:='''receipt_reference'',btrim(p_payload->>''receipt_reference'')';
+  payload_anchor text:='''expected_amount_minor'',(p_payload->>''expected_amount_minor'')::bigint);';
 BEGIN
   IF strpos(finance,transition)=0 OR strpos(finance,items)=0 OR strpos(cmd,payload_anchor)=0
     OR strpos(finance,'to_jsonb(basis)')=0 THEN RAISE EXCEPTION 'Missing batch guard'; END IF;
@@ -58,14 +61,16 @@ BEGIN
       IF next_status IN ('approved','failed') AND b.created_by=p_actor_id
       THEN RAISE EXCEPTION 'Independent reviewer required' USING ERRCODE='42501'; END IF;
       IF next_status='failed' THEN
-        IF length(btrim(coalesce(p_payload->>'receipt_reference',''))) NOT BETWEEN 3 AND 500
+        IF jsonb_typeof(p_payload->'receipt_reference') IS DISTINCT FROM 'string'
+          OR length(btrim(coalesce(p_payload->>'receipt_reference',''))) NOT BETWEEN 3 AND 500
           OR p_payload->>'receipt_reference' ~ '[[:cntrl:]]'
         THEN RAISE EXCEPTION 'Return reason required' USING ERRCODE='22023'; END IF;
       END IF;
       -- Old batches without a snapshot may only be returned for re-creation.
       IF NOT EXISTS(SELECT FROM private.affiliate_batch_basis s WHERE s.batch_id=b.id
         AND s.review_digest=p_payload->>'expected_digest'
-        AND s.review=private.batch_review_snapshot(b.id)
+        AND (next_status='failed' OR (s.review=private.batch_review_snapshot(b.id)
+          AND s.review_digest=encode(sha256(convert_to(s.review::text,'UTF8')),'hex')))
         AND (next_status<>'submitted' OR (s.approved_by<>b.created_by AND s.approved_at IS NOT NULL)))
         AND NOT (next_status='failed' AND NOT EXISTS(SELECT FROM private.affiliate_batch_basis
           WHERE batch_id=b.id AND review IS NOT NULL))
@@ -85,7 +90,18 @@ BEGIN
   -- Keep return reasons out of partner-visible receipts.
   finance:=replace(finance,'IF next_status=''failed'' THEN v_evidence:=',
     'IF next_status=''failed'' AND b.status IN (''submitted'',''unknown'') THEN v_evidence:=');
-  cmd:=replace(cmd,payload_anchor,payload_anchor||$extra$,'expected_digest',p_payload->>'expected_digest','change_account',p_payload->'change_account'$extra$);
+  -- Preserve old request fingerprints when neither new field was supplied.
+  cmd:=replace(cmd,payload_anchor,payload_anchor||$extra$
+      IF jsonb_typeof(p_payload->'receipt_reference') NOT IN ('null','string')
+        OR jsonb_typeof(p_payload->'change_account')<>'boolean'
+      THEN RAISE EXCEPTION 'Invalid review inputs' USING ERRCODE='22023'; END IF;
+      IF p_payload ? 'expected_digest' THEN
+        payload:=payload||jsonb_build_object('expected_digest',p_payload->'expected_digest');
+      END IF;
+      IF p_payload ? 'change_account' THEN
+        payload:=payload||jsonb_build_object('change_account',p_payload->'change_account');
+      END IF;
+  $extra$);
   EXECUTE finance;
   EXECUTE cmd;
 END $migration$;

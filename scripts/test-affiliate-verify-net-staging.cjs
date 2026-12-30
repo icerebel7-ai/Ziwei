@@ -58,7 +58,7 @@ function requestBody(paymentId, requestId, extra = {}) {
 }
 
 async function call(token, body) {
-  const response = await fetch(cfg.url + '/functions/v1/affiliate', {
+  const response = await fetch(cfg.url + '/functions/v1/affiliate-commands', {
     method: 'POST',
     headers: { apikey: cfg.anon, authorization: 'Bearer ' + token, 'content-type': 'application/json' },
     body: JSON.stringify(body),
