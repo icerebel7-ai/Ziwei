@@ -14,6 +14,7 @@
   },
   "features": [
     {"id":"wf32-19","status":"passing","description":"A10 独立复核模拟批次、留退回原因、改户撤批与提交前重核","evidence":"d7e1bc9 合入 1efda2a 后复验 ./init.sh、隔离 23 份 SQL、service_role 双身份环回 HTTP、PG 17.10 双事务、PGlite、operations 30 项和中英 Chrome 通过。自审 403、旧摘要 409、改户重制 v2、双提交唯一原号。仅合成，见 claude-progress.md #19。"},
+    {"id":"wf32-17","status":"passing","description":"临界订单跨期退款保留原窗口、冻结和已付事实","evidence":"基于 1efda2a，./init.sh、PGlite、PG 18.4 双锁序、签名 HTTP、公开 RPC、390px 中英及 batch-race 通过。A09/A22 退损去重、整点无佣金及乱序票据见 claude-progress.md #17，仅本地合成。"},
     {"id":"wf32-16","status":"passing","description":"部分退款和拒付按累计核实损失复算原批积分及佣金","evidence":"87e8418 + 6bff0ab，./init.sh、SUPPORT_UI=1 本地支付窗口与隔离 PG 18.4 双事务 A09、A22、D04 19 和 18 独立候选、重叠及已付负余额通过，集成 70cba89 后顺序迁移及 #18 竞态和结转复验通过，详见 claude-progress.md #16。"},
     {"id":"wf32-18","status":"passing","description":"财务按截止时刻、到账凭证、达人、币种和有效门槛制单，按请求返回原批","evidence":"57344da 合入 2d6ae78 和 c0fa4d5 后复验 A01、A03、A15，隔离 PG 17.10 并发与结转、PGlite、HTTP 403/409 和同参重放、中 390 英 1360 未决退款排除及刷新通过。398a088 独立复验另测旧制单缺字段 HTTP 400。仅模拟，详见 claude-progress.md #18。"},
     {"id":"wf32-12","status":"passing","description":"保留旧单、原回单与注册时刻，跨期退款按原快照冲回","evidence":"827493e + 6488e40 空库及升级、PG 17.10 双锁序通过，集成后 ./init.sh、operations 30、A14 及本地 ORDER_UI=1 POLICY_UI=1 node scripts/test-payment-window.mjs 通过。A22 已付未付各冲回 3800 美分，A24 旧版 20% 冲回 1900，升级保留原单与批次，缺证待核、刷新和中英切换见 claude-progress.md #12。"},

@@ -1,4 +1,10 @@
 # 项目进度
+## #17 临界订单跨期退损（2026-12-30）
+
+- 当前树与本地 integration/whatsfate-v3.2 1efda2a 对齐。红测发现满 720h 无佣金的订单，已核拒付后迟到的开案仍未决，客服无复算按钮。20261230050000 在签名事件入口对无佣金订单使用渠道成功时刻检查下界，保留同票终态、金额、币种和时间验证。仅处理新投递，历史未决未回填。达人页原只显示日期，现中英刷新可见成熟秒。
+- ./init.sh 和 NODE_PATH 指向隔离 pglite 0.6.4、pg、playwright-core、esbuild 的 node scripts/test-payment-window.mjs 通过。再设 REFUND_PG_BIN 为本地 PG 18.4 bin，ORDER_UI=1 SUPPORT_UI=1 同脚本通过。Chrome 390px 中英错误重试、切换权限、刷新、回单及 23:59:59 UTC，期间一次刷新超时，原设置重跑通过。临时 Unix socket 集群创建 anon/authenticated/service_role BYPASSRLS 三角色（仅 service_role 有 BYPASSRLS），node scripts/test-affiliate-batch-race.cjs <socket目录> <端口> 通过。
+- A09 双事务消费和受理各先一次，退款先则旧批 failed，提交先则 unknown 保留原号。签名环回 HTTP 先退后付、拒付先终态后开案、付款重送，10 积分归零且仅冲 3800 美分。A22 注册 2025-01-01 UTC，渠道 01-30 23:59:59 成功，跨期退损未付和已付各扣 10 积分、冲 3800，已付 15200 回单不变、结转 −3800，规则快照与成熟时刻不变。01-31 整点不计佣，早于付款的票据仍需核实。限本地合成，未连远程库、生产或真实资金，D01–D07 未签。
+
 ## #16 部分退款及拒付（2026-12-30）
 
 - 87e8418 合入集成 6bff0ab。客服查询原单后凭渠道资料填写去重累计损失、剩余净额、费用候选和凭证，仅管理员、test_mode USD。迁移 20261230040000，原批积分按累计比例四舍五入，原批不足拒绝，未归因订单净额填 0。重叠范围需人工核实，服务器校验上下界，费用候选不可中途切换。均为隔离假设，D01–D07 未签，未连接托管服务或真实资金。
@@ -654,3 +660,5 @@
 - 限制：改户是模拟批次退回时递增版本，不存真实账户。未访问远程库、生产或资金，未跑 Staging 脚本，仅适配调用和语法检查。D01–D07 未签，#5/#18 在 GitHub 仍 open，集成分支已含相关实现。
 
 - #19 集成复验（1efda2a + 2da635c）。init、operations 30、pilot-local --all-sql 顺序至 070000 共 23 SQL 与签名回环、自审 403 和独立批准、双引擎 payment-window、中文 390 英文 1360 改户退回刷新、batch-race 两锁序与原号重放通过。临时 PG 追加断言将已批准 basis 的 review、review_digest、approved_by、approved_at 置空，提交 conflict，退回重制有摘要。order_losses 的 service_role SELECT 恰三列，anon/authenticated 实读均 42501。仅合成。
+
+- #17 集成复验（dcbd21c + ad311ae）。init、operations 30、pilot-local --all-sql 顺序 030000 至 070000、双引擎 payment-window、临时 PG batch-race 均通过。A09 双锁序、A22 已付与未付跨期、720h 无佣金迟到开案已决、中英 390 刷新成熟秒、A10 两种锁序及无摘要旧批通过。限合成，新投递生效，旧未决未回填。
