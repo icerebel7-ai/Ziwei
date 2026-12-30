@@ -98,8 +98,8 @@ async function order(timestamp, linkSignup, existing, partner=owner) {
     insert into payment_logs(id,user_id,package_id,amount,credits,provider,environment,provider_product_id,provider_checkout_session_id,created_at)
     values ('${id}','${user}','basic',100,10,'dodo','test_mode','prod','cs_${id}','${registered}');
   `)
-  async function send(key=id, changes={},type='payment.succeeded') {
-    const body=JSON.stringify({type,timestamp,data:{payload_type:'Payment',status:'succeeded',payment_id:'pay_'+id,
+  async function send(key=id, changes={},type='payment.succeeded',occurred=timestamp) {
+    const body=JSON.stringify({type,timestamp:occurred,data:{payload_type:'Payment',status:'succeeded',payment_id:'pay_'+id,
       total_amount:10000,currency:'USD',checkout_session_id:'cs_'+id,product_cart:[{product_id:'prod',quantity:1}],
       metadata:{payment_id:id,user_id:user,package_id:'basic'},...changes}})
     const time=String(Math.floor(Date.now()/1000))
@@ -132,6 +132,12 @@ try {
   const missing=await order()
   assert.deepEqual(await missing.send(),[200,'Payment recorded; commission requires evidence'])
   await missing.check(0)
+  for(const registration of [null,'infinity']) {
+    const unknown=await order('2025-01-04T00:00:00Z')
+    await db.query('update auth.users set created_at=$2 where id=$1',[unknown.user,registration])
+    assert.deepEqual(await unknown.send(),[200,'Payment recorded; commission requires evidence'])
+    await unknown.check(0)
+  }
   const inside=await order('2025-01-30T23:59:59.999Z')
   const ok=[200,'Payment recorded']
   assert.equal((await inside.send(randomUUID(),{},'payment.failed'))[0],200)
@@ -162,6 +168,15 @@ try {
     values ('${creator}','${creator}','WINDOW','active','2024-01-01');
     update affiliate_rules set effective_at='2024-01-01' where partner_id is null and created_by is null`)
   const statement=async actor=>(await query("select affiliate_finance($1,'partner_overview') data",[actor])).data
+  const financeView=async action=>(await query('select affiliate_finance($1,$2) data',[reviewer,action])).data
+  const missingRegistration=(await financeView('admin_overview')).payment_fact_issues.filter(i=>i.reason_code==='registration_time_required')
+  assert.equal(missingRegistration.length,2)
+  assert.deepEqual((await statement(creator)).payment_fact_issues,[])
+  const restored=missingRegistration[0].payment_id
+  await db.query("update auth.users set created_at='2025-01-01' where id=(select user_id from payment_logs where id=$1)",[restored])
+  await financeView('sync_payments')
+  assert.ok((await statement(owner)).commissions.some(c=>c.payment_id===restored))
+  assert.ok(!(await financeView('admin_overview')).payment_fact_issues.some(i=>i.payment_id===restored))
   const purchases=[]
   for(const time of ['01T00:00:00','08T00:00:00','15T00:00:00','30T23:59:59','31T00:00:00','31T00:00:01']) {
     const payment=await order('2025-01-'+time+'Z',null,purchases[0]?.user,creator)
