@@ -645,3 +645,9 @@
 - 临时 Node registerHooks 将 policy-ui 的 send 通过 127.0.0.1 随机端口转发给真实 Edge handler 和合成鉴权，单缺或双缺 cutoff_at、arrival_evidence 均 400，非管理员 403，改参 409，同参重放原批 2000 分。旧制单调用方须升级。仅模拟，凭证未核银行，D05/D06 待签认。
 
 - #16 独立集成复验（6bff0ab + 70cba89）。合并前后 ./init.sh、PGlite payment-window 通过。pilot-local 从 schema 顺序重放至 20261230060000（含 040000），签名回环通过。隔离 PostgreSQL 18.4 同开 SUPPORT_UI、ORDER_UI、POLICY_UI，A09 双锁序、A22 未付与已付、D04 两单分别冲回 USD 19/20、剩 USD 19/18、同损拒付去重、已付批次回单不变、#18 截止重放与退款隔离、中英 390px 客服差异纠正与刷新通过。batch-race 首跑 42P01，测试基表漏载退款依赖，仅同步 payment-window 的三项迁移后 batch-race 和 carry 通过。限本地合成，重叠仍需人工核实，费用方案未签认。
+
+### 2026-12-30 #22 达人中心
+- 基线和收尾 integration/whatsfate-v3.2 1efda2a，已含 #11、#16（GitHub 仍 open）。页头 → /partner → affiliate 的 me 与 partner_overview。迁移 20261230100000 在本人账单查询中附带分享资格，暂停保留历史、返回空码。页面校验两次身份一致，按账号重建。暂停在刷新或重新加载后反映，无实时推送。
+- Node 26，隔离 NODE_PATH 安装 @electric-sql/pglite@0.6.4、playwright-core、esbuild。本树先 ./init.sh 和 node scripts/test-payment-window.mjs。红测捕获 HTTP/RPC 缺 membership、320px 溢出、长链接输入缺失和负数币种不明确。收尾 ./init.sh、node scripts/test-affiliate-operations.cjs 30 项、ORDER_UI=1 node scripts/test-payment-window.mjs 通过。合成 Auth 和 pilot，回环 HTTP 真实 Edge 与 SQL，401/403、伪造 partner_id 不越权、签名支付与退款重放通过。
+- A12/A13 浏览器加载真实页面与样式，合成会话和账单响应。中英各 320/390/820/1360，64 字符推广码剪贴板失败可全选，重试、刷新、暂停无分享、空记录、切号旧回执及管理入口消失。1 月 30 日 23:59:59 UTC 的单据 3 月 1 日同秒最早可审核，FAQ 说明不代表到账，冲回及余额各 -USD 38.00。
+- A19 注册 2、已核 1 人、首购及三次复购共 USD 152；注册起 720 小时按渠道付款成功时间，截止及之后不计佣，期外首购发 10 积分。A20–22/A24、D04 回归通过。限本地合成，未验证托管、生产或真实资金，未签 D01–D07。迁移依赖已有函数文本锚点，变化时中止。应先升级 SQL 再更新页面，否则缺身份快照时页面拒绝显示。

@@ -46,6 +46,7 @@ console.log('A05 signup source and A18 fixed registration passed')
 const secret = btoa(randomUUID())
 globalThis.Deno = {env:{get:key=>({DODO_PAYMENTS_WEBHOOK_KEY:secret,AFFILIATE_ENABLED:'true'})[key]}}
 globalThis.localDb = {
+  auth:{getUser:async id=>({data:{user:{id}}})},
   from(table) {
     assert.equal(table,'payment_logs')
     const filters={}
@@ -61,6 +62,10 @@ globalThis.localDb = {
     }
   },
   async rpc(name, params) {
+    if(name==='affiliate_finance') {
+      try { return await query('select affiliate_finance($1,$2,$3) data',Object.values(params)) }
+      catch(error) { return {error} }
+    }
     if(name==='record_affiliate_provider_event_v2') return query('select record_affiliate_provider_event_v2($1,$2,$3,$4,$5,$6,$7,$8) data',Object.values(params))
     assert.equal(name,'record_affiliate_payment_fact')
     return query('select record_affiliate_payment_fact($1,$2,$3,$4) data', Object.values(params))
@@ -73,10 +78,14 @@ registerHooks({resolve(url, context, next) {
   return source ? {shortCircuit:true,url:'data:text/javascript,'+encodeURIComponent(source)} : next(url,context)
 }})
 await import(new URL('functions/payment-webhook/index.ts', root))
+const webhook=handler
+await import(new URL('functions/affiliate/index.ts',root))
+const affiliate=handler
+globalThis.handler=webhook
 const server = createServer(async (req,res)=>{
   let body=''
   for await (const chunk of req) body+=chunk
-  const response=await handler(new Request('http://localhost/',{method:'POST',headers:req.headers,body}))
+  const response=await (req.url==='/affiliate'?affiliate:webhook)(new Request('http://localhost/',{method:'POST',headers:req.headers,body}))
   res.writeHead(response.status).end(await response.text())
 }).listen(0,'127.0.0.1')
 await once(server,'listening')
@@ -388,11 +397,12 @@ try {
   const creator=randomUUID()
   await db.exec(`insert into profiles(id) values ('${creator}');
     insert into affiliate_partners(id,user_id,code,status,created_at)
-    values ('${creator}','${creator}','WINDOW','active','2024-01-01')`)
+    values ('${creator}','${creator}','${'W'.repeat(64)}','active','2024-01-01')`)
   const financeView=async action=>(await query('select affiliate_finance($1,$2) data',[reviewer,action])).data
   const missingRegistration=(await financeView('admin_overview')).payment_fact_issues.filter(i=>i.reason_code==='registration_time_required')
   assert.equal(missingRegistration.length,2)
-  assert.deepEqual((await statement(creator)).payment_fact_issues,[])
+  const empty=await statement(creator)
+  assert.deepEqual(empty.payment_fact_issues,[])
   const restored=missingRegistration[0].payment_id
   await db.query("update auth.users set created_at='2025-01-01' where id=(select user_id from payment_logs where id=$1)",[restored])
   await financeView('sync_payments')
@@ -416,6 +426,16 @@ try {
   assert.deepEqual(await late.send(),ok)
   await late.check(0)
   const bill=await statement(creator)
+  const overview=actor=>fetch('http://127.0.0.1:'+server.address().port+'/affiliate',{
+    method:'POST', headers:actor?{Authorization:'Bearer '+actor}:{},
+    body:JSON.stringify({action:'partner_overview',partner_id:owner})
+  })
+  assert.equal((await overview()).status,401)
+  assert.equal((await overview(late.user)).status,403)
+  const online=await (await overview(creator)).json()
+  assert.deepEqual(online,bill)
+  assert.equal(online.membership?.code,'W'.repeat(64))
+  assert.equal(online.membership.can_share,true)
   assert.equal(bill.registration_count,2)
   assert.equal(bill.verified_buyers,1)
   assert.deepEqual(bill.current_policy,{rate_bps:4000,window_hours:720,freeze_hours:720})
@@ -431,7 +451,6 @@ try {
   }
   assert.equal(JSON.stringify(bill).includes('private-cost'),false)
   assert.ok((await statement(owner)).commissions.every(c=>c.partner_id===owner))
-  if (process.env.ORDER_UI) await createRequire(import.meta.url)('./test-registration-orders-ui.cjs')(bill,creator,legacy,mixed)
   console.log('A19 four purchases, one customer and A20 inclusive start, exclusive cutoff passed')
   async function reverse(payment,partner,amount) {
     const row=async()=>(await statement(partner)).commissions.find(c=>c.payment_id===payment.id)
@@ -455,6 +474,12 @@ try {
   const afterPaid=await statement(creator)
   assert.deepEqual(afterPaid.batches,paidBill.batches)
   assert.equal(afterPaid.summary[0].eligible_minor,-3800)
+  await db.query("update affiliate_partners set status='suspended' where id=$1",[creator])
+  const paused=await (await overview(creator)).json()
+  assert.deepEqual(paused.membership,{id:creator,status:'suspended',can_share:false,code:null})
+  assert.equal(paused.summary[0].eligible_minor,-3800)
+  await db.query("update affiliate_partners set status='active' where id=$1",[creator])
+  if (process.env.ORDER_UI) await createRequire(import.meta.url)('./test-registration-orders-ui.cjs')(online,creator,legacy,mixed,paused,empty)
   const unpaid=await order('2025-01-30T23:59:59Z',null,null,creator)
   assert.deepEqual(await unpaid.send(),ok)
   assert.equal(await verify(unpaid),'applied')
