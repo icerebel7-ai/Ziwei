@@ -21,7 +21,7 @@ await db.exec(`
   ${read('migrations/20260901_credit_ledger.sql').split('CREATE OR REPLACE FUNCTION')[0]}
 `)
 for (const file of readdirSync(new URL('migrations/', root)).sort()) {
-  if (/^(20260901153148|20260902042017|202610.*affiliate|2026110[23]0[01]0000.*affiliate|2026122512000[013457]|202612290[2389]0000)/.test(file)) {
+  if (/^(20260901153148|20260902042017|202610.*affiliate|2026110[23]0[01]0000.*affiliate|2026122512000[013457]|202612290[23689]0000)/.test(file)) {
     try { await db.exec(read('migrations/' + file)) }
     catch (e) { throw Error(file + ': ' + e.message) }
   }
@@ -72,14 +72,29 @@ const server = createServer(async (req,res)=>{
   res.writeHead(response.status).end(await response.text())
 }).listen(0,'127.0.0.1')
 await once(server,'listening')
-async function order(timestamp, existing, partner=owner) {
+async function order(timestamp, linkSignup, existing, partner=owner) {
   const id=randomUUID(), user=existing ?? randomUUID()
+  const registered = linkSignup ?? '2025-01-01'
+  if (linkSignup) {
+    const {bound} = await query(`
+      with visit as (select affiliate_identity(null,'validate_candidate','{"code":"TEST"}') as click),
+      signup as (select affiliate_identity(null,'prepare_signup',jsonb_build_object('candidate_token',click->>'token')) as intent from visit)
+      select intent->>'intent_token' as bound from signup`)
+    assert.ok(bound)
+    await db.exec(`insert into auth.users values ('${user}',clock_timestamp(),'{}'); insert into profiles(id) values ('${user}')`)
+    const result = await query(`select affiliate_identity($1,'bind_signup',jsonb_build_object('intent_token',$2::text)) as signup`,[user,bound])
+    assert.equal(result.signup.bound,true)
+    // Move the synthetic Auth clock only after the real intent has been consumed.
+    await db.query('update auth.users set created_at=$1 where id=$2',[registered,user])
+  } else if (!existing) {
+    await db.exec(`
+      insert into auth.users values ('${user}','2025-01-01','{}');
+      insert into profiles(id) values ('${user}');
+      insert into affiliate_attributions(user_id,partner_id,code_snapshot,source) values ('${user}','${partner}','TEST','link');`)
+  }
   await db.exec(`
-    insert into auth.users values ('${user}','2025-01-01','{}') on conflict do nothing;
-    insert into profiles(id) values ('${user}') on conflict do nothing;
-    insert into affiliate_attributions(user_id,partner_id,code_snapshot,source) values ('${user}','${partner}','TEST','link') on conflict do nothing;
     insert into payment_logs(id,user_id,package_id,amount,credits,provider,environment,provider_product_id,provider_checkout_session_id,created_at)
-    values ('${id}','${user}','basic',100,10,'dodo','test_mode','prod','cs_${id}','2025-01-01');
+    values ('${id}','${user}','basic',100,10,'dodo','test_mode','prod','cs_${id}','${registered}');
   `)
   async function send(key=id, changes={},type='payment.succeeded') {
     const body=JSON.stringify({type,timestamp,data:{payload_type:'Payment',status:'succeeded',payment_id:'pay_'+id,
@@ -102,6 +117,13 @@ async function order(timestamp, existing, partner=owner) {
   return {send,check,id,user}
 }
 try {
+  await db.query("update affiliate_partners set created_at='2024-10-01' where id=$1",[owner])
+  for (const [registered,count] of [['2025-01-01',0],['2025-02-02',1]]) {
+    const linked=await order('2025-02-03T00:00:00Z',registered)
+    assert.deepEqual(await linked.send(),[200,'Payment recorded'])
+    await linked.check(count)
+  }
+  console.log('A17 same link, separate registration windows passed')
   const outside=await order('2025-01-31T00:00:00Z')
   assert.deepEqual(await outside.send(),[200,'Payment recorded'])
   await outside.check(0)
@@ -137,7 +159,7 @@ try {
     insert into affiliate_rules(partner_id,first_bps,repeat_bps,mode,effective_at,created_by)
     values ('${partner}',2000,0,'first_only','2024-01-01','${partner}')`)
   await (await import('./test-affiliate-policy.mjs')).testPolicy({
-    db, query, owner:partner, order:(time,user)=>order(time,user,partner)
+    db, query, owner:partner, order:(time,user)=>order(time,null,user,partner)
   })
   await db.exec(`grant all on payment_logs, profiles, credit_lots, credit_ledger to service_role; alter table auth.users add email text, add email_confirmed_at timestamptz;
     create function seed_profile() returns trigger language plpgsql as $$

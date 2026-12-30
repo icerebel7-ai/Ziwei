@@ -1,5 +1,12 @@
 # 项目进度
 
+## #6 达人资格与长期链接（2026-12-30）
+
+- 已快进到集成 204eacd。沿用管理员账号搜索、保存命令及身份审计，新增目录资格预览，达人页和后台均需服务端 can_share 明确授权。迁移 20261229060000 保留受限环境的身份及历史试点成员为演练资格，解除灰度不会自动转正。正式转正需另行授权，未改候选期限、优先级或 D01–D07。
+- 红测：解除限制后演练码能换取 token，390px 合成接口下演练身份仍显示一个链接输入框。修复后本地 PGlite 0.6.4 合成 Auth/Profile、支付外壳加载分销迁移和 #9，依次运行 server/supabase/tests/affiliate_{identity,attribution_deadline,partner_access,admin_settings_command}.test.sql 均通过。A05 覆盖非管理员、灰度拒绝、手填与链接、老客回跳、暂停及终止，两个注册保留同一财务身份。
+- 按下方 #9 命令运行 scripts/test-payment-window.mjs，A17 以 2024-10-01 的同码两次访问、真实绑定后模拟 2025-01-01 和 02-02 两个 Auth 注册时刻，02-03 同一渠道成功时间各发 10 分，佣金分别 0 和 1 笔；A06/A21 与原支付事实 SQL 通过。
+- ./init.sh、referral 19、admin access 6 通过。本地 Chrome 390px 实际组件和样式、合成会话及 API，中英 18 项状态与错误展示、6 项刷新及重试通过。未连接托管服务，完整四端及签认后灰度范围待集成复验。
+
 ## #9 签名支付通知（2026-12-30）
 
 - 基线 d0058bd，./init.sh 通过。Node 26 复验 `d=$(mktemp -d) && npm install --prefix "$d" @electric-sql/pglite@0.6.4 && NODE_PATH="$d/node_modules" node scripts/test-payment-window.mjs`。仅随机回环 HTTP，合成 Auth/Profile 和 Supabase 传输适配，真实 Edge 处理、支付与分销 SQL，内存库串行执行。
@@ -517,3 +524,5 @@
 - 基线 integration/whatsfate-v3.2 d0058bd。隔离 PostgreSQL 私有 socket 53471，合成 Auth、profiles、payment_logs，按序加载 affiliate 迁移，测试库 restricted=false。仅在同等隔离环境运行 server/supabase/tests/affiliate_maturity.test.sql，事务回滚。
 - 红灯依次为可付 1800 而非 3600、3500 门槛制单失败、只修金额后提前占用退款导致到期净额 3600 而非 1800。迁移 20261229030000 同步检查余额、汇总与占用的 mature_at，保留历史。绿灯为首批 USD 36，第二单到期 USD 18，重放刷新仍两批且可付 0。
 - 空库重放及 affiliate_maturity、affiliate_finance、affiliate_rehearsal SQL 通过，./init.sh 和 29 项客户端操作回归通过。未覆盖浏览器、托管部署或真实资金。原函数谓词变化会中止迁移，集成需复验。仅处理成熟扣减，不改变注册计佣窗口，不签 D01–D07。
+
+- #6 集成复验（204eacd + b5dacb8）：./init.sh、referral/admin access、PGlite 支付 A06/A17/A21 和事实 SQL 通过。另用私有 socket PostgreSQL 18.4 合成 Auth（JWT sub、profile、积分邀请触发器）及支付外壳，按文件名重放全部 affiliate 与 #9，解除测试库限制后 identity、attribution_deadline、partner_access、admin_settings_command 通过。未复跑浏览器。
