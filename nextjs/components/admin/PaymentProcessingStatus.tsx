@@ -23,6 +23,7 @@ function stateLabel(state: string, zh: boolean) {
 function reasonLabel(reason: string | null, zh: boolean) {
   if (!reason) return ''
   if (/chronology|ordering|earlier|first_order/.test(reason)) return zh ? '付款先后顺序需要人工核对。' : 'The payment sequence needs review.'
+  if (reason === 'registration_time_required') return zh ? '原注册时间待核，暂不计佣。' : 'Original registration time needs review. Commission is pending.'
   if (/time|occurred/.test(reason)) return zh ? '实际付款时间缺失或尚未核实。' : 'Actual payment time is missing or unverified.'
   if (/conflict/.test(reason)) return zh ? '付款依据不一致，保持冻结。' : 'Payment facts disagree; the order remains held.'
   if (/session|checkout/.test(reason)) return zh ? '结账会话依据需要核对；补齐后可重试。' : 'Check the Checkout session evidence, then retry.'

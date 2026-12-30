@@ -56,6 +56,11 @@ export function FinanceLists({ data, admin = false, partnerLabels = {} }: { data
           : `Registrations ${data.registration_count} · Verified test buyers ${data.verified_buyers}`}</p>
       )}
       {!data.commissions.length ? <p className="text-sm text-gray-400">{empty}</p> : <div className="overflow-x-auto"><table className="w-full min-w-[650px] text-left text-sm"><thead className="text-gray-400"><tr>{[zh ? '订单' : 'Order', zh ? '状态' : 'Status', zh ? '净额' : 'Net', zh ? '原佣金' : 'Commission', zh ? '累计冲回' : 'Reversed', zh ? '成熟时间' : 'Matures'].map(text => <th className="border-b border-white/10 px-3 py-3 font-medium" key={text}>{text}</th>)}</tr></thead><tbody>{data.commissions.map(row => <tr key={row.id} className="border-b border-white/5 text-gray-300"><td className="max-w-52 break-all px-3 py-3 font-mono text-xs"><div className="mb-1 font-sans text-purple-200">
+        {typeof row.rule_snapshot?.mode === 'string' && (
+          <span className="block">{row.rule_snapshot.mode === 'registration'
+            ? (zh ? '注册窗口' : 'Registration window')
+            : (zh ? '历史规则' : 'Legacy terms')}</span>
+        )}
         {typeof row.rule_snapshot?.first_order === 'boolean' && (row.rule_snapshot.first_order
           ? (zh ? '首购' : 'First purchase') : (zh ? '复购' : 'Repeat purchase'))}
         {typeof row.rule_snapshot?.rate_bps === 'number' && ` · ${row.rule_snapshot.rate_bps / 100}%`}

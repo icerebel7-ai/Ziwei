@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 
-export async function testPolicy({db, query, owner, order}) {
+export async function testPolicy({db, query, owner, order, reverse}) {
   const a=randomUUID(), b=randomUUID()
   await db.exec(`insert into profiles(id,role) values ('${a}','admin'),('${b}','admin')`)
   const command=async (actor,action,payload,key=randomUUID()) =>
@@ -122,6 +122,11 @@ export async function testPolicy({db, query, owner, order}) {
   await verify(another,0)
   await assert.rejects(batch(),/limit exceeded/)
   console.log('Simulated switch, cycle and batch cap passed')
+  // The 20% order predates both the 40% and 35% reviewed versions.
+  await verify(old,500)
+  await reverse(old,owner,1900)
+  assert.equal((await overview(owner)).commissions.find(c=>c.payment_id===repeat.id).commission_minor,1999)
+  console.log('A24 legacy refund at 20% after two policy changes passed')
   if (process.env.POLICY_UI) {
     await (await import('./test-affiliate-policy-ui.cjs')).default({a,b,query,db,owner,request,draftBatch,created,held:another.id})
   }

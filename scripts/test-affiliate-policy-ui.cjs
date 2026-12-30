@@ -76,6 +76,8 @@ module.exports=async function testUI({a,b,query,db,owner,request,draftBatch,crea
         await page.evaluate(values=>Object.assign(window,values) && null,{lang,actor})
         await page.addStyleTag({content:css})
         await page.addScriptTag({content:bundle.outputFiles[0].text})
+        await page.getByRole('tab',{name:lang==='zh'?'订单与测试结算':'Orders and test settlements'}).click()
+        await page.getByText(lang==='zh'?'原注册时间待核':'Original registration time needs review').first().waitFor()
         await page.getByRole('tab',{name:lang==='zh'?'佣金规则':'Rules'}).click()
       }
       await load()
