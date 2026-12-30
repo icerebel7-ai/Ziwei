@@ -21,12 +21,16 @@ await db.exec(`
   ${read('schema.sql').match(/CREATE TABLE IF NOT EXISTS public.payment_logs [^;]+;/)[0].replace('uuid_generate_v4','gen_random_uuid')}
   ${read('migrations/20260901_credit_ledger.sql').split('CREATE OR REPLACE FUNCTION')[0]}
 `)
-for (const file of readdirSync(new URL('migrations/', root)).sort()) {
-  if (/^(20260901153148|20260902042017|20261[012].*affiliate|20261229090000|20261229130000|20261229140000)/.test(file)) {
-    try { await db.exec(read('migrations/' + file)) }
-    catch (e) { throw Error(file + ': ' + e.message) }
+async function migrate(upgrade) {
+  for (const file of readdirSync(new URL('migrations/', root)).sort()) {
+    if ((file>='20261229110000')!==upgrade) continue
+    if (/^(20260901153148|20260902042017|20261[012].*affiliate|20261229090000|20261229130000|20261229140000)/.test(file)) {
+      try { await db.exec(read('migrations/' + file)) }
+      catch (e) { throw Error(file + ': ' + e.message) }
+    }
   }
 }
+await migrate(false)
 const query = async (sql, args=[]) => (await db.query(sql,args)).rows[0]
 const owner = randomUUID()
 await db.exec(`
@@ -122,6 +126,41 @@ async function order(timestamp, linkSignup, existing, partner=owner) {
 }
 try {
   await db.query("update affiliate_partners set created_at='2024-10-01' where id=$1",[owner])
+  // Settle through the old client before installing registration defaults.
+  const legacy=randomUUID(), admin=randomUUID(), reviewer=randomUUID()
+  await db.exec(`insert into profiles(id,role) values ('${legacy}','user'),('${admin}','admin'),('${reviewer}','admin');
+    insert into affiliate_partners(id,user_id,code,status,created_at)
+    values ('${legacy}','${legacy}','LEGACY','active','2024-01-01');
+    update affiliate_rules set effective_at='2024-01-01' where partner_id is null and created_by is null`)
+  const statement=async actor=>(await query("select affiliate_finance($1,'partner_overview') data",[actor])).data
+  async function settle(partner,reference) {
+    await query("select affiliate_finance($1,'create_batch',$2)",[admin,{
+      partner_id:partner,currency:'USD',min_amount:0,simulation:true}])
+    const batchId=(await statement(partner)).batches[0].id
+    for(const status of ['approved','submitted','paid_simulated'])
+      await query("select affiliate_finance($1,'batch_status',$2)",[reviewer,{
+        batch_id:batchId,status,receipt_reference:reference}])
+    return statement(partner)
+  }
+  const original=await order('2025-01-01T00:00:00Z',null,null,legacy)
+  assert.deepEqual(await original.send(),[200,'Payment recorded'])
+  await query("select affiliate_finance($1,'verify_net',$2)",[admin,{
+    payment_id:original.id,currency:'USD',gross_minor:10000,tax_minor:0,payment_fee_minor:500,
+    fx_fee_minor:0,evidence:'SIMULATION: fees',simulation:true}])
+  const historical=await settle(legacy,'SIMULATED-A24')
+  assert.equal(historical.commissions[0].rule_snapshot.mode,'first_only')
+  assert.equal(historical.batches[0].receipt_reference,'SIMULATED-A24')
+  await migrate(true)
+  const upgraded=await statement(legacy)
+  assert.deepEqual(upgraded.batches,historical.batches)
+  assert.deepEqual(upgraded.commissions,historical.commissions)
+  const repeat=await order('2025-01-30T23:59:59Z',null,original.user,legacy)
+  assert.deepEqual(await repeat.send(),[200,'Payment recorded'])
+  const mixed=await statement(legacy)
+  const current=mixed.commissions.find(c=>c.payment_id===repeat.id)
+  assert.equal(current.rule_snapshot.first_order,false)
+  assert.equal(current.rule_snapshot.mode,'registration')
+  assert.equal(current.rule_snapshot.rate_bps,4000)
   const recent = async () => {
     const sale=await order(new Date(Date.now()-60000).toISOString(),new Date(Date.now()-120000).toISOString())
     assert.equal((await sale.send())[0],200)
@@ -202,8 +241,7 @@ try {
     await db.exec('reset role')
   }
   const full=await recent()
-  const admin=randomUUID()
-  await db.exec(`insert into profiles(id,role) values ('${admin}','admin'); set test.uid='${full.user}'`)
+  await db.exec(`set test.uid='${full.user}'`)
   await query("select affiliate_finance($1,'verify_net',$2)",[admin,JSON.stringify({
     payment_id:full.id,currency:'USD',gross_minor:10000,tax_minor:0,payment_fee_minor:500,fx_fee_minor:0,evidence:'SIMULATION: fees',simulation:true
   })])
@@ -267,12 +305,10 @@ try {
   await mismatch.check(0,0,null)
   console.log('Amount mismatch rejected before grant')
   // Replay the installed global default before any scoped policy takes effect.
-  const creator=randomUUID(), reviewer=randomUUID()
-  await db.exec(`insert into profiles(id,role) values ('${creator}','user'),('${reviewer}','admin');
+  const creator=randomUUID()
+  await db.exec(`insert into profiles(id) values ('${creator}');
     insert into affiliate_partners(id,user_id,code,status,created_at)
-    values ('${creator}','${creator}','WINDOW','active','2024-01-01');
-    update affiliate_rules set effective_at='2024-01-01' where partner_id is null and created_by is null`)
-  const statement=async actor=>(await query("select affiliate_finance($1,'partner_overview') data",[actor])).data
+    values ('${creator}','${creator}','WINDOW','active','2024-01-01')`)
   const financeView=async action=>(await query('select affiliate_finance($1,$2) data',[reviewer,action])).data
   const missingRegistration=(await financeView('admin_overview')).payment_fact_issues.filter(i=>i.reason_code==='registration_time_required')
   assert.equal(missingRegistration.length,2)
@@ -315,8 +351,40 @@ try {
   }
   assert.equal(JSON.stringify(bill).includes('private-cost'),false)
   assert.ok((await statement(owner)).commissions.every(c=>c.partner_id===owner))
-  if (process.env.ORDER_UI) await createRequire(import.meta.url)('./test-registration-orders-ui.cjs')(bill,creator)
+  if (process.env.ORDER_UI) await createRequire(import.meta.url)('./test-registration-orders-ui.cjs')(bill,creator,legacy,mixed)
   console.log('A19 four purchases, one customer and A20 inclusive start, exclusive cutoff passed')
+  async function reverse(payment,partner,amount) {
+    const row=async()=>(await statement(partner)).commissions.find(c=>c.payment_id===payment.id)
+    const before=await row()
+    const key=randomUUID(), data={...refund,refund_id:randomUUID()}
+    for(let i=0;i<2;i++) assert.deepEqual(await payment.send(key,data,'refund.succeeded','2025-02-02T00:00:00Z'),[200,'Recorded for reconciliation'])
+    const event=(await financeView('admin_overview')).events.find(e=>e.webhook_id===key)
+    await review(event)
+    await review(event)
+    const after=await row()
+    assert.equal(after.reversed_minor,amount)
+    assert.equal(after.mature_at,before.mature_at)
+    assert.deepEqual(after.rule_snapshot,before.rule_snapshot)
+  }
+  await reverse(original,legacy,3800)
+  assert.deepEqual((await statement(legacy)).batches,historical.batches)
+  console.log('A24 pre-upgrade paid batch, legacy refund and registration repeat passed')
+  const paidBill=await settle(creator,'SIMULATED-A22')
+  assert.equal(paidBill.batches[0].amount_minor,15200)
+  await reverse(purchases[3],creator,3800)
+  const afterPaid=await statement(creator)
+  assert.deepEqual(afterPaid.batches,paidBill.batches)
+  assert.equal(afterPaid.summary[0].eligible_minor,-3800)
+  const unpaid=await order('2025-01-30T23:59:59Z',null,null,creator)
+  assert.deepEqual(await unpaid.send(),ok)
+  assert.equal(await verify(unpaid),'applied')
+  assert.equal((await statement(creator)).summary[0].eligible_minor,0)
+  await reverse(unpaid,creator,3800)
+  const cutoffAfterRefund=await order('2025-01-31T00:00:00Z',null,unpaid.user,creator)
+  assert.deepEqual(await cutoffAfterRefund.send(),ok)
+  await cutoffAfterRefund.check(0,20)
+  assert.equal((await statement(creator)).summary[0].eligible_minor,-3800)
+  console.log('A22 signed refunds, unpaid reversal and paid carry with original receipt passed')
   for(const cutoffFirst of [false,true]) {
     const cutoff=await order('2025-01-31T00:00:00Z',null,null,creator)
     const last=await order('2025-01-30T23:59:59Z',null,cutoff.user,creator)
@@ -351,7 +419,7 @@ try {
     insert into affiliate_rules(partner_id,first_bps,repeat_bps,mode,effective_at,created_by)
     values ('${partner}',2000,0,'first_only','2024-01-01','${partner}')`)
   await (await import('./test-affiliate-policy.mjs')).testPolicy({
-    db, query, owner:partner, order:(time,user)=>order(time,null,user,partner)
+    db, query, owner:partner, reverse, order:(time,user)=>order(time,null,user,partner)
   })
   await db.exec(`grant all on payment_logs, profiles, credit_lots, credit_ledger to service_role; alter table auth.users add email text, add email_confirmed_at timestamptz;
     create function seed_profile() returns trigger language plpgsql as $$
