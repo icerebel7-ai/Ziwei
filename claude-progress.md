@@ -517,3 +517,10 @@
 - 基线 integration/whatsfate-v3.2 d0058bd。隔离 PostgreSQL 私有 socket 53471，合成 Auth、profiles、payment_logs，按序加载 affiliate 迁移，测试库 restricted=false。仅在同等隔离环境运行 server/supabase/tests/affiliate_maturity.test.sql，事务回滚。
 - 红灯依次为可付 1800 而非 3600、3500 门槛制单失败、只修金额后提前占用退款导致到期净额 3600 而非 1800。迁移 20261229030000 同步检查余额、汇总与占用的 mature_at，保留历史。绿灯为首批 USD 36，第二单到期 USD 18，重放刷新仍两批且可付 0。
 - 空库重放及 affiliate_maturity、affiliate_finance、affiliate_rehearsal SQL 通过，./init.sh 和 29 项客户端操作回归通过。未覆盖浏览器、托管部署或真实资金。原函数谓词变化会中止迁移，集成需复验。仅处理成熟扣减，不改变注册计佣窗口，不签 D01–D07。
+
+## #4 A04 已付冲回结转（2026-12-30）
+
+- 本地 integration/whatsfate-v3.2 204eacd 已含 #3，收尾 fast-forward 检查无新增。复用现有按达人加锁、净额校验及占用，不另记冲回。20261229040000 保持模拟 USD 制单边界，统一可付与应付的环境，并限定同币种同环境的未决阻断。确认模拟付款时记录 paid_at，旧日期未知留空，不回填创建时间。
+- 红灯依次为已付日期缺失、合成异环境分录使 USD 20 变 26、异范围冻结阻止制单。绿灯为已付 40 全退后加 10 结转 −30，事务内加 30 至零仍拒绝，回滚后加 50 得 20。两连接用 pg_blocking_pids 确认等待，首笔提交后另一笔拒绝，刷新仅一张新草稿且可付 0，原已付整条记录（含日期和凭证引用）不变，另一达人仍有 40。
+- 复验仅用一次性 PostgreSQL 18 私有 socket，合成 auth.users、自动建 profiles（默认 user）、payment_logs，按序加载 *affiliate* 与 20261229090000，隔离库 pilot restricted=false。安装 pg 8 后执行 NODE_PATH=<隔离依赖>/node_modules node scripts/test-affiliate-carry.cjs <绝对socket目录> <端口>，连接 postgres 库，双事务会提交合成数据。另在空库重放，A04、affiliate_finance、maturity、rehearsal、reports、simulated_receipt SQL、客户端操作 29 项及 ./init.sh 通过。
+- 未改注册起按渠道成功时间 [0,720h) 的 #9 规则。无 UI 改动，未验浏览器、托管环境或真实资金。迁移依赖既有函数谓词，变化时中止。D01–D07 待签。
