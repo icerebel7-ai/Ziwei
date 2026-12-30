@@ -606,3 +606,12 @@
 - 仅本地合成。close_order_refund 限 service_role 凭证结案，不发起退款。有佣金先沿用现有财务复核，无佣金需单一匹配的全额成功事实。复杂冲突留待人工核对。渠道事实测试启用本地 AFFILIATE_ENABLED，托管环境、客服后续工单、真实资金和生产均未验证，D01–D07 未签。
 
 - #14 集成复验（dd72d08 + 3eb4f39）：基线 init 和隔离支付 smoke 通过。合并后 ./init.sh、operations 30、ORDER_UI=1 POLICY_UI=1 支付窗口（PGlite）、REFUND_PG_BIN 临时 PostgreSQL 17.10 支付窗口、credit-trace、checkout-consent、checkout-ui 全通过。相关迁移顺序至 140000，含 110001。#11 乱序两组 30 积分及 7600 美分。#14 两种锁序各一笔 −10，中断回滚、跨期另批消费、重复驳回、权限、签名先退后付和乱序争议通过。另经 stdin 临时扩展 PG 测试，用同一订单 provider_paid_at 加 336h 前一秒和整点直接调用 private.can_request_refund 得 true/false，full 案申请时间回拨 40 天后全退重放及后续拒付仅冲回 3800 美分、账本净零。仅模拟申请时间跨期，未实跑资金结算，签认与人工复核限制同上。
+
+## #12 历史订单、原注册证据与跨期退款（2026-12-30）
+
+- 起点 dd72d08，./init.sh 和隔离支付 smoke 通过。5b5996a 增量迁移 20261229120000，5a9d2e4 合入本地 integration/whatsfate-v3.2 827493e，b7a0897 增加逐单规则显示及升级回归。#11 在本地已集成，GitHub 依赖仍 OPEN。
+- 红灯为非有限注册时刻被当成窗口外、恢复原证据并同步后仍有待核、管理页缺注册原因、达人旧单缺规则标签。现由签名 HTTP 入账，原 Auth 时刻空或非有限则履约 10 积分、零佣待核；管理员可查原因，达人不可见付款问题。合成恢复原证据后旧 sync_payments RPC 生成佣金并移除该待核，不补造时间。
+- A24 在 110000 之前用旧 finance 写核费、制单、批准、提交和模拟回执 SIMULATED-A24，再顺序升级至 140000。旧单和批次读回一致，原注册起第 720 小时前一秒复购按 40%，旧单全退回单不变。另测 20% 旧单在 40% 和 35% 两次复核生效后按 USD 95 × 20% 冲回 1900 美分。
+- A22 合成 UTC 1 月 1 日注册，1 月 30 日 23:59:59 渠道付款，2 月 2 日签名全退和复核各重放。已付批次 15200 美分原样保留，余额 −3800；未付另单 +3800 后退回 −3800 总余额，两笔原成熟时刻与快照不变，截止点另购仍只履约。
+- 合入后 Node 26，NODE_PATH 指向隔离安装 @electric-sql/pglite@0.6.4、playwright-core 和 esbuild。./init.sh、node scripts/test-affiliate-operations.cjs 30 项、node scripts/test-credit-trace.mjs、node scripts/test-checkout-consent.mjs、node scripts/test-checkout-ui.cjs 通过。ORDER_UI=1 POLICY_UI=1 node scripts/test-payment-window.mjs 使用本地 Chrome 和合成会话，达人中英 390px 重试、刷新、切换后旧回执和管理员入口消失，后台中文 390px 英文 1360px 复验待核原因、错误和刷新。
+- 只验证本地合成数据。未跑托管、真实出款或生产迁移，未签 D01–D07，尤其未设 D03 真实切换日期。仍依赖现有 job 函数文本锚点，改变时迁移中止；不回写旧结清或已完成任务。真实历史缺证需人工核对。
