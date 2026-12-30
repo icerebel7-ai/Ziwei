@@ -1,5 +1,11 @@
 # 项目进度
 
+## #9 签名支付通知（2026-12-30）
+
+- 基线 d0058bd，./init.sh 通过。Node 26 复验 `d=$(mktemp -d) && npm install --prefix "$d" @electric-sql/pglite@0.6.4 && NODE_PATH="$d/node_modules" node scripts/test-payment-window.mjs`。仅随机回环 HTTP，合成 Auth/Profile 和 Supabase 传输适配，真实 Edge 处理、支付与分销 SQL，内存库串行执行。
+- A21 红→绿，注册起第 720 小时佣金 1→0，仍到账 10 分，起点和结束前 1ms 迟报均 1 条，缺时刻待核。A06 失败后成功、账本故障 500 后重传、迟到取消、异参 409，单笔仅一次发分及佣金。首报 USD 100 报成 0.01 从 200 改为 409，零发分。原 payment fact SQL 全过，调整合成注册与复购日期以保持期内。
+- 范围为 AFFILIATE_ENABLED=true 的 test_mode，未改旧关闭分销路径、生产限制、演练旧规则或签认 D01–D07。托管及双连接并发待集成验收。
+
 ## 分销整合版双版本发布（2026-12-28）
 
 - 将旧 Web 与新命令、回执、签名入口分开。生产只增加新路由和 v2 签名 RPC，旧入口与既有专用回执可供 Web 回退。

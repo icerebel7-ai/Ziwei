@@ -13,6 +13,7 @@
     "passing": "要求的验证已经通过，并且证据已经记录。"
   },
   "features": [
+    {"id":"wf32-9","status":"passing","description":"分销签名支付一次履约与注册 720 小时窗口","evidence":"scripts/test-payment-window.mjs，A06/A21 和原支付 SQL 本地通过，详见 claude-progress.md #9"},
     {
       "id": "affiliate-staging-001",
       "priority": 1,
