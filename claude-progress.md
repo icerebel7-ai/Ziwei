@@ -645,3 +645,12 @@
 - 临时 Node registerHooks 将 policy-ui 的 send 通过 127.0.0.1 随机端口转发给真实 Edge handler 和合成鉴权，单缺或双缺 cutoff_at、arrival_evidence 均 400，非管理员 403，改参 409，同参重放原批 2000 分。旧制单调用方须升级。仅模拟，凭证未核银行，D05/D06 待签认。
 
 - #16 独立集成复验（6bff0ab + 70cba89）。合并前后 ./init.sh、PGlite payment-window 通过。pilot-local 从 schema 顺序重放至 20261230060000（含 040000），签名回环通过。隔离 PostgreSQL 18.4 同开 SUPPORT_UI、ORDER_UI、POLICY_UI，A09 双锁序、A22 未付与已付、D04 两单分别冲回 USD 19/20、剩 USD 19/18、同损拒付去重、已付批次回单不变、#18 截止重放与退款隔离、中英 390px 客服差异纠正与刷新通过。batch-race 首跑 42P01，测试基表漏载退款依赖，仅同步 payment-window 的三项迁移后 batch-race 和 carry 通过。限本地合成，重叠仍需人工核实，费用方案未签认。
+
+### 2026-12-30 #19 独立复核和付款前核查
+- 起点 6bff0ab，./init.sh、隔离 payment-window 通过。d7e1bc9 后合入集成 tip 1efda2a（#16），迁移 20261230070000。/admin → 达人分销 → 订单与测试结算 → 独立复核与模拟付款。沿用合成 admin 双身份，列出收款版本、逐项正负金额、付款 ID、费用及到账依据。退回留原因，可同时更换模拟账户版本。旧无快照未送批只能退回重制，已送仍用原号。
+- TDD 红测先见自审成功、HTTP 缺摘要、改户重制仍为 v1、缺界面及布尔退回原因误收。合并后 --all-sql 另发现 #16 复核读权限不足及完整 schema 注册夹具缺邮箱。仅授 service_role 读取 order_losses 的 payment_id/refunds/disputes，夹具补合成邮箱。
+- Node 26，隔离 npm 前缀装 @electric-sql/pglite@0.6.4、@electric-sql/pglite-pgvector、pg、playwright-core、esbuild，NODE_PATH 指向该 node_modules。收尾 ./init.sh、node scripts/test-affiliate-operations.cjs 30 项、ZIWEI_PILOT_TEST_DIR=<前缀> node scripts/test-affiliate-pilot-local.mjs --all-sql 的 23 份 SQL 和环回 HTTP 通过。制单旧请求 400，A 自审 403，B 缺摘要 409、空白或布尔原因 400、有效批准 200，旧摘要送款 409。批次与概览用 service_role，鉴权为合成适配器。
+- node scripts/test-payment-window.mjs 在 PGlite 及 REFUND_PG_BIN=<PG 17.10 bin> POLICY_UI=1 ORDER_UI=1 SUPPORT_UI=1 下通过。批准后修改费用凭证阻止送款。Chrome 中 390 英 1360 自审禁用、切身份批准、改户退回、错误和刷新通过。A19–22 仍按注册起 720 小时和渠道成功时刻。用 test-refund-race.mjs 的 isolatedPostgres 创建只监听临时 socket 的实例，在支付脚本关闭前用该 host、port 执行 test-affiliate-carry.cjs，A04 通过。另建带三角色的临时实例运行 node scripts/test-affiliate-batch-race.cjs <socket> <port>，A10 改户先行旧页冲突、重制版本 2、退款两种锁序、争议撤批、双提交唯一原号和同请求重放通过。
+- 限制：改户是模拟批次退回时递增版本，不存真实账户。未访问远程库、生产或资金，未跑 Staging 脚本，仅适配调用和语法检查。D01–D07 未签，#5/#18 在 GitHub 仍 open，集成分支已含相关实现。
+
+- #19 集成复验（1efda2a + 2da635c）。init、operations 30、pilot-local --all-sql 顺序至 070000 共 23 SQL 与签名回环、自审 403 和独立批准、双引擎 payment-window、中文 390 英文 1360 改户退回刷新、batch-race 两锁序与原号重放通过。临时 PG 追加断言将已批准 basis 的 review、review_digest、approved_by、approved_at 置空，提交 conflict，退回重制有摘要。order_losses 的 service_role SELECT 恰三列，anon/authenticated 实读均 42501。仅合成。

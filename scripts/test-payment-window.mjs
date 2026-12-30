@@ -137,9 +137,11 @@ try {
     await query("select affiliate_finance($1,'create_batch',$2)",[admin,{
       partner_id:partner,currency:'USD',min_amount:0,simulation:true,...basis}])
     const batchId=(await statement(partner)).batches[0].id
+    const view=(await query("select affiliate_finance($1,'admin_overview') data",[reviewer])).data
+    const expected_digest=view.batches.find(row=>row.id===batchId).review_digest
     for(const status of ['approved','submitted','paid_simulated'])
       await query("select affiliate_finance($1,'batch_status',$2)",[reviewer,{
-        batch_id:batchId,status,receipt_reference:reference}])
+        batch_id:batchId,status,expected_digest,receipt_reference:reference}])
     return statement(partner)
   }
   const original=await order('2025-01-01T00:00:00Z',null,null,legacy)

@@ -45,6 +45,14 @@ export interface AffiliateCommission {
 
 export type BatchStatus = 'draft' | 'approved' | 'submitted' | 'unknown' | 'failed' | 'paid_simulated'
 export interface AffiliateBatch {
+  review_digest?: string
+  review?: {
+    creator: string
+    account_version: number
+    items: { ledger: string; payment: string; delta: number; evidence: string | null }[]
+  }
+  approved_by?: string
+  return_reason?: string
   cutoff_at?: string
   arrival_evidence?: string
   minimum_minor?: number

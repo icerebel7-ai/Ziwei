@@ -72,7 +72,8 @@ BEGIN
  PERFORM pg_temp.report_must_deny(NULL,'batch_detail',jsonb_build_object('batch_id',batch_a));
  PERFORM pg_temp.report_must_deny(owner_a,'batch_detail',jsonb_build_object('batch_id',gen_random_uuid()));
  -- A failed batch releases reservations, but its statement must stay unchanged.
- PERFORM public.affiliate_finance(admin_id,'batch_status',jsonb_build_object('batch_id',batch_a,'status','failed'));
+ UPDATE public.profiles SET role='admin' WHERE id=search_other;
+ PERFORM public.affiliate_finance(search_other,'batch_status',jsonb_build_object('batch_id',batch_a,'status','failed','receipt_reference','Synthetic return'));
  IF EXISTS(SELECT 1 FROM public.affiliate_ledger WHERE batch_id=batch_a) THEN RAISE EXCEPTION 'Fixture failure did not release reservations'; END IF;
  r:=public.affiliate_reports(owner_a,'batch_detail',jsonb_build_object('batch_id',batch_a));
  IF r->'items' IS DISTINCT FROM original_items OR r->'composition_complete'<>'true'::jsonb OR r#>>'{batch,status}'<>'failed' THEN RAISE EXCEPTION 'Released batch history was reconstructed from mutable assignments'; END IF;

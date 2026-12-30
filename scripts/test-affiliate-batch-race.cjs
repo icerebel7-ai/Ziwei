@@ -13,10 +13,11 @@ const one = async (db, sql, args) => (await db.query(sql, args)).rows[0].result
 
 async function fixture(db) {
   const [admin, owner, customer, partner, payment] = Array.from({ length: 5 }, () => randomUUID())
+  const reviewer = randomUUID()
   const tag = payment.slice(0, 8)
   await db.query(`
-    insert into auth.users(id,created_at) values ('${admin}',now()),('${owner}',now()),('${customer}',now()-interval '51 days');
-    update profiles set role='admin' where id='${admin}';
+    insert into auth.users(id,created_at) values ('${reviewer}',now()),('${admin}',now()),('${owner}',now()),('${customer}',now()-interval '51 days');
+    update profiles set role='admin' where id in ('${admin}','${reviewer}');
     insert into affiliate_partners(id,user_id,code,status) values ('${partner}','${owner}','R_${tag.toUpperCase()}','active');
     insert into affiliate_attributions(user_id,partner_id,code_snapshot,source) values ('${customer}','${partner}','R_${tag.toUpperCase()}','link');
     insert into affiliate_rules(partner_id,first_bps,repeat_bps,mode,months,effective_at,created_by)
@@ -50,7 +51,7 @@ async function fixture(db) {
     one(db, 'select affiliate_finance($1,$2,$3) result', [admin, action, payload])
   const command = (conn, action, payload, id = randomUUID()) =>
     one(conn, 'select affiliate_batch_command($1,$2,$3,$4) result', [
-      admin,
+      action==='batch_status' ? reviewer : admin,
       id,
       action,
       { ...payload, simulation: true },
@@ -71,8 +72,8 @@ async function fixture(db) {
   )
   const refresh = async () =>
     (await finance('admin_overview', {})).batches.find((b) => b.partner_id === partner)
-  const batch = (await refresh()).id
-  const payload = { batch_id: batch, expected_amount_minor: 3600 }
+  const {id:batch,review_digest:expected_digest} = await refresh()
+  const payload = { expected_digest, batch_id: batch, expected_amount_minor: 3600 }
   assert.equal(
     (await command(db, 'batch_status', { ...payload, status: 'approved', expected_status: 'draft' })).category,
     'applied',
@@ -85,7 +86,16 @@ async function fixture(db) {
       "select record_affiliate_provider_event('test_mode',$1,'refund.succeeded',$2,$3,5000,'USD') result",
       ['evt_' + tag, fact.provider_payment_id, 'refund_' + tag],
     )
-  return { batch, refresh, submit, refund }
+  const change = conn => command(conn,'batch_status',{...payload,status:'failed',expected_status:'approved',
+    change_account:true,receipt_reference:'Synthetic replacement'})
+  const rebuild = async () => {
+    const result=await command(db,'create_batch',{cutoff_at:new Date().toISOString(),arrival_evidence:'New proof',partner_id:partner,currency:'USD',min_amount:0})
+    return (await finance('admin_overview',{})).batches.find(row=>row.id===result.data.batchId)
+  }
+  const dispute = conn => one(conn,
+    "select record_affiliate_provider_event('test_mode',$1,'dispute.opened',$2,$3,5000,'USD') result",
+    ['evt_dispute_'+tag,fact.provider_payment_id,'dispute_'+tag])
+  return { batch, refresh, submit, refund, change, rebuild, dispute }
 }
 
 async function race(a, b, first, second) {
@@ -128,6 +138,17 @@ async function run(a, b) {
   assert.equal((await early.refresh()).status, 'failed')
   assert.equal((await early.submit(a)).category, 'conflict')
 
+  const disputed = await fixture(a)
+  await disputed.dispute(a)
+  assert.equal((await disputed.refresh()).status,'failed')
+  assert.equal((await disputed.submit(b)).code,'VERSION_CHANGED')
+
+  const changed = await fixture(a)
+  const [returned, obsolete] = await race(a,b,changed.change,changed.submit)
+  assert.equal(returned.category,'applied')
+  assert.equal(obsolete.code,'VERSION_CHANGED')
+  assert.equal((await changed.refresh()).return_reason,'Synthetic replacement')
+  assert.equal((await changed.rebuild()).review.account_version,2)
   const dual = await fixture(a)
   const [winner, loser] = await race(a, b, dual.submit, dual.submit)
   assert.equal(winner.category, 'applied')

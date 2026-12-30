@@ -59,7 +59,7 @@ module.exports=async function testUI({a,b,query,db,owner,request,draftBatch,crea
   const {css}=await web('postcss')([web('@tailwindcss/postcss')({base})]).process(readFileSync(from,'utf8'),{from})
   const browser=await chromium.launch({channel:'chrome'})
   try {
-    for(const [lang,width,actor] of [['zh',390,a],['en',1360,b]]) {
+    for(let [lang,width,actor] of [['zh',390,a],['en',1360,b]]) {
       const page=await browser.newPage({viewport:{width,height:850}})
       page.setDefaultTimeout(3500)
       page.on('pageerror',e=>console.error(e.message))
@@ -124,7 +124,33 @@ module.exports=async function testUI({a,b,query,db,owner,request,draftBatch,crea
         await finance()
         await page.getByText('Bank proof '+lang,{exact:true}).waitFor()
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
-        console.log(lang,width,'batch with held sibling, error and reload passed')
+        const id=(await page.getByText('Bank proof '+lang,{exact:true}).locator('xpath=ancestor::*[@data-testid][1]').getAttribute('data-testid')).slice('affiliate-batch-'.length)
+        const review=page.locator('form').filter({has:page.locator('[name=batch_id]')})
+        const select=()=>review.locator('[name=batch_id]').selectOption(id)
+        await select()
+        await review.getByText(lang==='zh'?'模拟账户版本 1':'Simulated account version 1').waitFor()
+        assert.equal(await review.locator('button').isDisabled(),true)
+        actor=actor===a?b:a
+        await load()
+        await finance()
+        await select()
+        assert.match(await review.innerText(),/Bank proof/)
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
+        await review.locator('button').click()
+        await page.getByRole('status').filter({hasText:'batchStatusSaved'}).waitFor()
+        await load()
+        await finance()
+        await select()
+        await review.locator('[name=status]').selectOption('failed')
+        await review.locator('[name=change_account]').check()
+        await review.locator('input[type=text]').fill('Synthetic account change')
+        await review.locator('button').click()
+        await page.getByRole('status').filter({hasText:'batchStatusSaved'}).waitFor()
+        await load()
+        await finance()
+        await select()
+        await review.getByText('Synthetic account change',{exact:true}).waitFor()
+        console.log(lang,width,'batch with held sibling, independent review, account change and reload passed')
       } finally { await db.exec('rollback') }
       await page.close()
     }

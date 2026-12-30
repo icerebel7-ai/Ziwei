@@ -58,7 +58,7 @@ function requestBody(paymentId, requestId, extra = {}) {
 }
 
 async function call(token, body) {
-  const response = await fetch(cfg.url + '/functions/v1/affiliate', {
+  const response = await fetch(cfg.url + '/functions/v1/affiliate-commands', {
     method: 'POST',
     headers: { apikey: cfg.anon, authorization: 'Bearer ' + token, 'content-type': 'application/json' },
     body: JSON.stringify(body),
@@ -275,14 +275,16 @@ async function main() {
   const creates = await Promise.all([call(admin2.token, createBatch), call(admin2.token, createBatch)])
   assert.deepEqual(creates.map(item => item.body.category).sort(), ['applied', 'replayed'])
   const batch = await ok(db.from('affiliate_batches').select('id,amount_minor').eq('partner_id', partnerId).single())
+  const reviewer = await account('reviewer', true)
+  const { review_digest: expected_digest } = (await call(reviewer.token, {action:'admin_overview'})).body.batches.find(row => row.id === batch.id)
   const failBatch = { action: 'batch_status', requestId: crypto.randomUUID(), payload: {
-    batch_id: batch.id, expected_status: 'draft', expected_amount_minor: batch.amount_minor, status: 'failed', simulation: true,
+    batch_id: batch.id, expected_digest, receipt_reference: 'Synthetic return', expected_status: 'draft', expected_amount_minor: batch.amount_minor, status: 'failed', simulation: true,
   } }
   const staleAmount = await call(admin2.token, { ...failBatch, requestId: crypto.randomUUID(),
     payload: { ...failBatch.payload, expected_amount_minor: batch.amount_minor - 1 } })
   assert.equal(staleAmount.status, 409)
   assert.deepEqual(staleAmount.body.error.current, { status: 'draft', amountMinor: String(batch.amount_minor) })
-  const failures = await Promise.all([call(admin2.token, failBatch), call(admin2.token, failBatch)])
+  const failures = await Promise.all([call(reviewer.token, failBatch), call(reviewer.token, failBatch)])
   assert.deepEqual(failures.map(item => item.body.category).sort(), ['applied', 'replayed'])
   const attached = await ok(db.from('affiliate_ledger').select('id').eq('batch_id', batch.id))
   assert.deepEqual(attached, [])

@@ -11,8 +11,8 @@ assert.equal(cfg.url, 'https://nxugldclbeeuhkwoyewg.supabase.co')
 const service = createClient(cfg.url, cfg.service_role, { auth: { persistSession: false } })
 let count = 0
 function pass(name) { console.log(`ok ${++count} - ${name}`) }
-async function rpc(action, payload) {
-  const { data, error } = await service.rpc('affiliate_finance', { p_actor_id: cfg.fixtures.owner.id, p_action: action, p_payload: payload })
+async function rpc(action, payload, actor = cfg.fixtures.owner.id) {
+  const { data, error } = await service.rpc('affiliate_finance', { p_actor_id: actor, p_action: action, p_payload: payload })
   if (error) throw error
   return data
 }
@@ -88,8 +88,11 @@ async function run() {
   assert.equal(batches.filter(b => b.status === 'fulfilled').length, 1)
   const { data: batch } = await service.from('affiliate_batches').select('*').eq('partner_id', cfg.fixtures.partnerB).eq('status', 'draft').single()
   assert.equal(batch.amount_minor, 3600)
-  await rpc('batch_status', { batch_id: batch.id, status: 'approved' })
-  await rpc('batch_status', { batch_id: batch.id, status: 'submitted' })
+  const reviewer = await makeUser('reviewer')
+  await service.from('profiles').update({role:'admin'}).eq('id',reviewer.id).throwOnError()
+  const { review_digest: expected_digest } = (await rpc('admin_overview', {}, reviewer.id)).batches.find(row => row.id === batch.id)
+  await rpc('batch_status', { batch_id: batch.id, expected_digest, status: 'approved' }, reviewer.id)
+  await rpc('batch_status', { batch_id: batch.id, expected_digest, status: 'submitted' })
   await rpc('batch_status', { batch_id: batch.id, status: 'unknown' })
   await assert.rejects(rpc('create_batch', { cutoff_at: new Date().toISOString(), arrival_evidence: 'Synthetic deposit', min_amount: 0, partner_id: cfg.fixtures.partnerB, currency: 'USD', simulation: true }))
   await assert.rejects(rpc('batch_status', { batch_id: batch.id, status: 'failed' }))
