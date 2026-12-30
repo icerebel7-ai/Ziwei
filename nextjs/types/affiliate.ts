@@ -102,6 +102,7 @@ export interface AffiliatePolicy {
 }
 
 export interface AffiliateOverview {
+  membership?: { id: string; status: PartnerStatus; can_share: boolean; code: string | null }
   registration_count?: number
   verified_buyers?: number
   policies?: AffiliatePolicy[]
