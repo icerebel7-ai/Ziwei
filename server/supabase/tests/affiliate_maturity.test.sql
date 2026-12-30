@@ -40,7 +40,8 @@ BEGIN
  SELECT x->>'review_digest' INTO STRICT digest FROM jsonb_array_elements(public.affiliate_finance(reviewer,'admin_overview')->'batches') x WHERE x->>'id'=v_batch_id::text;
  PERFORM public.affiliate_finance(reviewer,'batch_status',jsonb_build_object('expected_digest',digest,'batch_id',v_batch_id,'status','approved'));
  PERFORM public.affiliate_finance(admin_id,'batch_status',jsonb_build_object('expected_digest',digest,'batch_id',v_batch_id,'status','submitted'));
- PERFORM public.affiliate_finance(admin_id,'batch_status',jsonb_build_object('batch_id',v_batch_id,'status','paid_simulated','receipt_reference','SIMULATED-RECEIPT'));
+ PERFORM public.affiliate_finance(admin_id,'batch_status',jsonb_build_object('batch_id',v_batch_id,'status','paid_simulated','receipt_reference','SIMULATED-RECEIPT',
+   'lookup',jsonb_build_object('reference',v_batch_id,'version',0,'result','success','currency','USD','amount_minor',3600)));
 
  -- Advance only the synthetic order clock as in affiliate pilot maturity.
  UPDATE public.affiliate_commissions SET mature_at=now() WHERE payment_id=payment2;

@@ -93,8 +93,9 @@ BEGIN
  PERFORM public.affiliate_finance(admin_id,'batch_status',jsonb_build_object('batch_id',v_batch_id,'status','unknown'));
  BEGIN
    PERFORM public.affiliate_finance(admin_id,'batch_status',jsonb_build_object('batch_id',v_batch_id,'status','paid_simulated')); RAISE EXCEPTION 'receiptless confirmation allowed';
- EXCEPTION WHEN raise_exception THEN IF SQLERRM='receiptless confirmation allowed' THEN RAISE; END IF; END;
- PERFORM public.affiliate_finance(admin_id,'batch_status',jsonb_build_object('batch_id',v_batch_id,'status','paid_simulated','receipt_reference','SIMULATED-RECEIPT'));
+ EXCEPTION WHEN invalid_parameter_value THEN IF SQLERRM<>'Invalid payout lookup or evidence' THEN RAISE; END IF; END;
+ PERFORM public.affiliate_finance(admin_id,'batch_status',jsonb_build_object('batch_id',v_batch_id,'status','paid_simulated','receipt_reference','SIMULATED-RECEIPT',
+   'lookup',jsonb_build_object('reference',v_batch_id,'version',1,'result','success','currency','USD','amount_minor',3600)));
  -- A paid commission refund becomes a negative balance, never an automatic debit.
  PERFORM public.record_affiliate_provider_event('test_mode','evt_'||token,'refund.succeeded','sim_pay_'||token,'refund_'||token,5000,'USD');
  PERFORM public.record_affiliate_provider_event('test_mode','evt_'||token,'refund.succeeded','sim_pay_'||token,'refund_'||token,5000,'USD');

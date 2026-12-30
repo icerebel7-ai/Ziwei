@@ -78,6 +78,9 @@ export function FinanceLists({ data, admin = false, partnerLabels = {} }: { data
     </Panel>
     <Panel title={zh ? '测试结算记录' : 'Test settlement history'}>
       {!data.batches.length ? <p className="text-sm text-gray-400">{empty}</p> : <div className="space-y-3">{data.batches.map(row => <div key={row.id} data-testid={"affiliate-batch-" + row.id} className="min-w-0 rounded-lg border border-white/10 p-4"><div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"><div className="min-w-0"><p className="break-all font-mono text-xs text-gray-400">{row.id}</p>{admin && <p className="mt-1 break-all text-sm text-purple-200">{zh ? "达人" : "Partner"}: {partnerLabels[row.partner_id] || row.partner_id}</p>}<p className="mt-1 text-sm text-gray-300">{statusLabel(row.status, language)} · {utc(row.created_at)}</p>
+        {admin && (row.status === 'unknown' || row.status === 'submitted') && <p className="break-all text-sm text-amber-200">
+          {zh ? '原付款参考号，禁止重付' : 'Original payment reference. Do not resend'} · {row.id}
+        </p>}
         {admin && row.cutoff_at && row.minimum_minor != null && <div className="mt-1 break-all text-xs text-gray-300">
           {zh ? '截止' : 'Cutoff'} {new Date(row.cutoff_at).toISOString()} · {zh ? '门槛' : 'Minimum'} {formatExactMinor(String(row.minimum_minor), row.currency)}
           <p>{zh ? '公司到账凭证' : 'Company deposit reference'} <span>{row.arrival_evidence}</span></p>

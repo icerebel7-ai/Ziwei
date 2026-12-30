@@ -342,7 +342,39 @@ try {
   await command('batch_status', approval, randomUUID(), 200, reviewerToken)
   await command('batch_status', {...submit,expected_digest:'stale'}, randomUUID(),409)
   assert.deepEqual(await command('batch_status', submit, rejected, 409), conflict)
-  assert.equal((await command('batch_status', submit)).category, 'applied')
+  const instruction = await command('batch_status', submit)
+  assert.equal(instruction.category, 'applied')
+  assert.equal(instruction.data.paymentReference,batch.id)
+  const lookup = { ...transition, expected_status:'submitted', status:'failed', receipt_reference:'unverified' }
+  await command('batch_status',lookup,randomUUID(),400)
+  const check = { reference:batch.id, version:0, result:'processing' }
+  const pending = { ...lookup, status:'unknown', lookup:check }
+  const key = randomUUID()
+  await command('batch_status',pending,key)
+  assert.equal((await command('batch_status',pending,key)).category,'replayed')
+  await command('batch_status',{...pending,lookup:{...check,result:'mismatch'}},key,409)
+  const refresh = async () => (await command('admin_overview',{})).batches.find(row=>row.id===batch.id)
+  assert.equal((await refresh()).lookup_result,'processing')
+  await command('batch_status',submit,randomUUID(),409)
+  const mismatch = { ...pending, expected_status:'unknown', lookup:{...check,version:1,result:'mismatch'} }
+  await command('batch_status',mismatch)
+  assert.equal((await refresh()).lookup_result,'mismatch')
+  await command('batch_status',mismatch,randomUUID(),409)
+  const proof = {...check,version:2,result:'not_debited',currency:'USD',amount_minor:Number(batch.amount_minor)}
+  const close = {...lookup,expected_status:'unknown',receipt_reference:'Synthetic bank non-debit 20',lookup:proof}
+  for (const change of [{reference:randomUUID()},{amount_minor:1},{currency:'EUR'},{result:'processing'}])
+    await command('batch_status',{...close,lookup:{...proof,...change}},randomUUID(),400)
+  await command('batch_status',{...close,receipt_reference:''},randomUUID(),400)
+  assert.equal((await refresh()).status,'unknown')
+  await command('batch_status',close)
+  assert.equal((await refresh()).status,'failed')
+  console.log('A11 original reference, replay, processing, mismatch, stale lookup and confirmed non-debit passed')
+  await command('create_batch', { ...draft, cutoff_at:new Date().toISOString(), arrival_evidence:'Synthetic reissue deposit' })
+  const replacement = (await command('admin_overview',{})).batches.find(row=>row.partner_id===partner && row.status==='draft')
+  assert.notEqual(replacement.id,batch.id)
+  const reissue = { batch_id:replacement.id, expected_digest:replacement.review_digest }
+  await command('batch_status',{...approval,...reissue},randomUUID(),200,reviewerToken)
+  assert.equal((await command('batch_status',{...submit,...reissue})).data.paymentReference,replacement.id)
   const refundId = randomUUID()
   const refund = { ...success, event_action: 'refund', amount_minor: 5000,
     event_type: 'refund.succeeded', provider_event_id: 'pilot_sim_refund_' + payment }

@@ -42,6 +42,7 @@ async function run() {
   for (const status of ['approved','submitted','paid_simulated']) {
     await query("select affiliate_batch_command($1,gen_random_uuid(),'batch_status',$2)",[reviewer,{
       expected_digest,batch_id:first.id,status,expected_status:first.status,expected_amount_minor:4000,simulation:true,
+      lookup:status==='paid_simulated'?{reference:first.id,version:0,result:'success',currency:'USD',amount_minor:4000}:undefined,
       receipt_reference:status==='paid_simulated'?'SIMULATED-A04':null}])
     first.status=status
   }

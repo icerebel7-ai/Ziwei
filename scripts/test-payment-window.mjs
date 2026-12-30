@@ -148,9 +148,14 @@ try {
     const batchId=(await statement(partner)).batches[0].id
     const view=(await query("select affiliate_finance($1,'admin_overview') data",[reviewer])).data
     const expected_digest=view.batches.find(row=>row.id===batchId).review_digest
-    for(const status of ['approved','submitted','paid_simulated'])
+    for(const status of ['approved','submitted','paid_simulated']) {
+      if(expected_digest && status==='paid_simulated')
+        await assert.rejects(query("select affiliate_finance($1,'batch_status',$2)",[reviewer,{
+          batch_id:batchId,status,receipt_reference:reference}]),/lookup/i)
       await query("select affiliate_finance($1,'batch_status',$2)",[reviewer,{
-        batch_id:batchId,status,expected_digest,receipt_reference:reference}])
+        batch_id:batchId,status,expected_digest,receipt_reference:reference,
+        lookup:expected_digest && status==='paid_simulated' ? {reference:batchId,version:0,result:'success',currency:'USD',amount_minor:15200} : undefined}])
+    }
     return statement(partner)
   }
   const original=await order('2025-01-01T00:00:00Z',null,null,legacy)
