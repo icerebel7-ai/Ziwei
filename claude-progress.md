@@ -582,3 +582,11 @@
 - 8af6641 上最终 ./init.sh、上述三组 A14 及 node scripts/test-payment-window.mjs 均通过，含 A05/A18、A06/A21、A17、政策与费用 SQL。
 
 - #13 集成复验（8af6641 + e85cf36）：接续暂存合并，记录前索引与来源提交一致。./init.sh 及上列四组脚本通过。test-payment-window 按文件名顺序重放相关迁移至 20261229130000，签名支付重放、冲突、金额拒绝、政策和费用 SQL 均通过。旧版或换包 409，确认版本与时刻落库，中 390 / 英 1360 通过。3+3+4 扣 10，14→4，冻结不足回滚、跨用户不可见、越权扣分拒绝和历史待核通过。条款 2026-09-01、退款 2026-05-27 两端一致，需手动同步。已发外链无法本地撤销。仅隔离合成验证。
+
+## #14 A08／A09 普通整单退款（2026-12-30）
+
+- 工作树与本地 integration/whatsfate-v3.2 同为 7f8bb35，结束前 git merge --ff-only 确认无新增提交。#2、#13 在 GitHub 仍开放，本地已含撤批与消费批次实现。先跑 ./init.sh、隔离支付 smoke，红灯为缺 request_order_refund、结案和查询 RPC，无佣金全退被拦，浏览器找不到订单与退款。
+- /recharge → 订单与退款，按本人查看、申请和邮件申诉。20261229140000_order_refund.sql 以渠道付款成功至锁后受理时刻 [0,336h) 检查原购买批次，原子冻结可用额及佣金，沿 #2 撤销未送批次、保留已占原号。未决不自动释放。每单一个普通申请，驳回后复议走申诉。注册起 [0,720h) 的计佣资格不改。
+- Node 26，NODE_PATH 指向隔离安装 @electric-sql/pglite@0.6.4、pg、esbuild、playwright-core 的 node_modules。本轮 ./init.sh、node scripts/test-payment-window.mjs、node scripts/test-credit-trace.mjs、node scripts/test-checkout-consent.mjs、node scripts/test-checkout-ui.cjs 均通过。Chrome 合成接口挂载实际充值页，中文 390px 和英文 1360px 检查申诉、错误重试、冻结 10、刷新恢复和页面宽度。
+- REFUND_PG_BIN=<本地 PostgreSQL 17 bin 目录> node scripts/test-payment-window.mjs 也通过。脚本临时 initdb，仅 Unix socket，固定 UTC，结束即销毁。pg_blocking_pids 确认第二事务等待，两种顺序各仅一笔 −10。验 336h 前一秒与截止后、匿名和跨用户拒绝、冻结中断回滚、跨期消费其他批、重复驳回、无佣金整退。签名本地 HTTP 先退后付、乱序争议、重复事件，模拟核费 100−5 后佣金 38，全退结案重放余额 0，后续拒付不重复冲回。
+- 仅本地合成。close_order_refund 限 service_role 凭证结案，不发起退款。有佣金先沿用现有财务复核，无佣金需单一匹配的全额成功事实。复杂冲突留待人工核对。渠道事实测试启用本地 AFFILIATE_ENABLED，托管环境、客服后续工单、真实资金和生产均未验证，D01–D07 未签。

@@ -7,7 +7,8 @@ import { createRequire, registerHooks } from 'node:module'
 import { once } from 'node:events'
 
 const { PGlite } = createRequire(import.meta.url)('@electric-sql/pglite')
-const db = new PGlite()
+const pg = process.env.REFUND_PG_BIN && await import('./test-refund-race.mjs')
+const db = pg ? await pg.isolatedPostgres(process.env.REFUND_PG_BIN) : new PGlite()
 const root = new URL('../server/supabase/', import.meta.url)
 const read = path => readFileSync(new URL(path, root), 'utf8')
 await db.exec(`
@@ -21,7 +22,7 @@ await db.exec(`
   ${read('migrations/20260901_credit_ledger.sql').split('CREATE OR REPLACE FUNCTION')[0]}
 `)
 for (const file of readdirSync(new URL('migrations/', root)).sort()) {
-  if (/^(20260901153148|20260902042017|20261[012].*affiliate|20261229090000|20261229130000)/.test(file)) {
+  if (/^(20260901153148|20260902042017|20261[012].*affiliate|20261229090000|20261229130000|20261229140000)/.test(file)) {
     try { await db.exec(read('migrations/' + file)) }
     catch (e) { throw Error(file + ': ' + e.message) }
   }
@@ -56,6 +57,7 @@ globalThis.localDb = {
     }
   },
   async rpc(name, params) {
+    if(name==='record_affiliate_provider_event_v2') return query('select record_affiliate_provider_event_v2($1,$2,$3,$4,$5,$6,$7,$8) data',Object.values(params))
     assert.equal(name,'record_affiliate_payment_fact')
     return query('select record_affiliate_payment_fact($1,$2,$3,$4) data', Object.values(params))
   }
@@ -120,6 +122,109 @@ async function order(timestamp, linkSignup, existing, partner=owner) {
 }
 try {
   await db.query("update affiliate_partners set created_at='2024-10-01' where id=$1",[owner])
+  const recent = async () => {
+    const sale=await order(new Date(Date.now()-60000).toISOString(),new Date(Date.now()-120000).toISOString())
+    assert.equal((await sale.send())[0],200)
+    await sale.check(1)
+    return sale
+  }
+  await db.exec(`create or replace function auth.uid() returns uuid language sql as $$select current_setting('test.uid')::uuid$$;`)
+  if (pg) await pg.race(db,recent)
+  const sale=await recent()
+  await db.exec(`set test.uid='${sale.user}'; set role authenticated`)
+  const request=id=>query('select request_order_refund($1) result',[id])
+  await db.exec('reset role; set role anon')
+  await assert.rejects(request(sale.id),/permission denied/)
+  await assert.rejects(db.query('select * from my_refund_orders()'),/permission denied/)
+  await db.exec(`reset role;
+    create function reject_hold() returns trigger language plpgsql as $$
+      begin raise exception 'hold interrupted'; end $$;
+    create trigger reject_hold before update on affiliate_commissions for each row execute function reject_hold();
+    set role authenticated`)
+  await assert.rejects(request(sale.id),/hold interrupted/)
+  await db.exec('reset role; drop trigger reject_hold on affiliate_commissions')
+  await sale.check(1)
+  assert.equal((await query('select status from credit_lots where payment_id=$1',[sale.id])).status,'active')
+  await db.exec('set role authenticated')
+  assert.deepEqual(await request(sale.id),{result:'pending'})
+  assert.deepEqual(await request(sale.id),{result:'pending'})
+  await db.exec('reset role')
+  assert.deepEqual(await query('select p.credits,c.state,l.status from profiles p join credit_lots l on l.user_id=p.id join affiliate_commissions c on c.payment_id=l.payment_id where l.payment_id=$1',[sale.id]),{credits:0,state:'held',status:'refund_pending'})
+  const close=(id,status)=>query("select close_order_refund($1,$2,'synthetic review') result",[id,status])
+  await db.exec(`set role authenticated; set test.uid='${owner}'`)
+  await assert.rejects(request(sale.id),/Order unavailable/)
+  await assert.rejects(close(sale.id,'rejected'),/permission denied/)
+  await db.exec('reset role')
+  await assert.rejects(query("select consume_credits($1,1,'blocked')",[sale.user]),/Insufficient credits/)
+  const other=await order(new Date().toISOString(),null,sale.user)
+  assert.equal((await other.send())[0],200)
+  await db.exec("update private.order_refunds set accepted_at=now()-interval '40 days'")
+  assert.equal((await query("select consume_credits($1,10,'other') balance",[sale.user])).balance,0)
+  await db.exec(`set test.uid='${sale.user}'`)
+  await assert.rejects(request(other.id),/Order ineligible/)
+  await db.exec("set role service_role")
+  await close(sale.id,'rejected')
+  await close(sale.id,'rejected')
+  await db.exec('reset role')
+  assert.equal((await query('select credits from profiles where id=$1',[sale.user])).credits,10)
+  const refund={refund_id:randomUUID(),amount:10000}
+  const noShare=await order(new Date().toISOString())
+  assert.equal((await noShare.send())[0],200)
+  await noShare.check(0)
+  await db.exec(`set test.uid='${noShare.user}'`)
+  await request(noShare.id)
+  await assert.rejects(close(noShare.id,'refunded'),/Reconciliation required/)
+  assert.deepEqual(await noShare.send(randomUUID(),refund,'refund.succeeded'),[200,'Recorded for reconciliation'])
+  await close(noShare.id,'refunded')
+  await close(noShare.id,'refunded')
+  assert.equal((await query('select credits from profiles where id=$1',[noShare.user])).credits,0)
+  const early=await order(new Date(Date.now()-10000).toISOString(),new Date(Date.now()-20000).toISOString())
+  const key=randomUUID(), fact={...refund,refund_id:randomUUID()}
+  for(let i=0;i<2;i++) assert.equal((await early.send(key,fact,'refund.succeeded'))[0],200)
+  assert.equal((await early.send())[0],200)
+  await db.exec(`set test.uid='${early.user}'`)
+  await assert.rejects(request(early.id),/Order ineligible/)
+  const dispute={dispute_id:randomUUID(),amount:10000}
+  for(const type of ['dispute.lost','dispute.opened']) assert.equal((await early.send(randomUUID(),dispute,type))[0],200)
+  assert.deepEqual(await query('select state,reversed_minor::int from affiliate_commissions where payment_id=$1',[early.id]),{state:'held',reversed_minor:0})
+  const list=async()=> (await db.query('select * from my_refund_orders()')).rows
+  for(const [seconds,eligible] of [[336*3600,false],[336*3600-1,true]]) {
+    const boundary=await order(new Date(Date.now()-seconds*1000).toISOString())
+    assert.equal((await boundary.send())[0],200)
+    await db.exec(`set test.uid='${boundary.user}'; set role authenticated`)
+    const rows=await list()
+    assert.equal(rows.length,1)
+    assert.equal(rows[0].eligible,eligible)
+    if(eligible) {
+      await request(boundary.id)
+      assert.equal((await list())[0].refund_status,'pending')
+    } else await assert.rejects(request(boundary.id),/Order ineligible/)
+    await db.exec('reset role')
+  }
+  const full=await recent()
+  const admin=randomUUID()
+  await db.exec(`insert into profiles(id,role) values ('${admin}','admin'); set test.uid='${full.user}'`)
+  await query("select affiliate_finance($1,'verify_net',$2)",[admin,JSON.stringify({
+    payment_id:full.id,currency:'USD',gross_minor:10000,tax_minor:0,payment_fee_minor:500,fx_fee_minor:0,evidence:'SIMULATION: fees',simulation:true
+  })])
+  await request(full.id)
+  const webhook=randomUUID()
+  assert.equal((await full.send(webhook,{...refund,refund_id:randomUUID()},'refund.succeeded'))[0],200)
+  await assert.rejects(close(full.id,'rejected'),/Reconciliation required/)
+  const review=(event)=>query("select affiliate_finance($1,'review_event',$2)",[admin,JSON.stringify({
+    event_id:event.id,simulation:true,evidence:'SIMULATED REFUND',cumulative_refunded_gross_minor:10000
+  })])
+  const event=await query('select id from affiliate_provider_events where webhook_id=$1',[webhook])
+  await review(event)
+  await review(event)
+  await close(full.id,'refunded')
+  await close(full.id,'refunded')
+  assert.equal((await query('select credits from profiles where id=$1',[full.user])).credits,0)
+  const loss=randomUUID()
+  assert.equal((await full.send(loss,{...dispute,dispute_id:randomUUID()},'dispute.lost'))[0],200)
+  await assert.rejects(review(await query('select id from affiliate_provider_events where webhook_id=$1',[loss])),/overlap|reconciliation|conflict/i)
+  assert.deepEqual(await query('select c.reversed_minor::int,sum(l.delta_minor)::int net from affiliate_commissions c join affiliate_ledger l on l.commission_id=c.id where c.payment_id=$1 group by c.id',[full.id]),{reversed_minor:3800,net:0})
+  console.log('A08 boundary, hold, release, full refund and A09 provider replay passed')
   for (const [registered,count] of [['2025-01-01',0],['2025-02-02',1]]) {
     const linked=await order('2025-02-03T00:00:00Z',registered)
     assert.deepEqual(await linked.send(),[200,'Payment recorded'])

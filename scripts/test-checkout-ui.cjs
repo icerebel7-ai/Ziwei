@@ -16,6 +16,15 @@ async function run(){
     '@/hooks/usePaymentReconciliation':"export const usePaymentReconciliation=()=>({state:'idle',paymentId:null})",
     '@/lib/analytics/events':'export function recordAnalyticsEvent(){}',
     '@/lib/supabase/client':`export const createClient=()=>({
+      async rpc(name,args){
+        if(name==='my_refund_orders')return {data:[
+          {payment_id:'sale',credits:10,ordered_at:'2026-01-01',eligible:!sessionStorage.pending,refund_status:sessionStorage.pending},
+          {payment_id:'expired',credits:15,ordered_at:'2025-01-01',eligible:false}
+        ]}
+        if(name!=='request_order_refund'||args.p_payment_id!=='sale'||!window.retry)return {error:true}
+        sessionStorage.pending='pending'
+        return {data:'pending'}
+      },
       from:()=>({
         select(){return this},eq(){return this},order(){return this},
         range(){return {data:[
@@ -57,6 +66,17 @@ async function run(){
       await page.getByText(lang==='zh'?'积分消费记录':'Credit usage').click()
       await page.getByText(/lot-1/).waitFor()
       await page.getByText(lang==='zh'?/待核/:/Pending review/).waitFor()
+      const refunds=page.getByText(lang==='zh'?'订单与退款':'Orders and refunds',{exact:true})
+      await refunds.click()
+      const apply=page.getByRole('button',{name:lang==='zh'?'申请整单退款':'Request full refund'})
+      await apply.waitFor()
+      assert.equal(await page.locator('a[href^="mailto:whatsfate@yeah.net"]').filter({hasText:/申诉|Appeal/}).count(),2)
+      await apply.click()
+      await page.getByRole('alert').filter({hasText:/退款|refund/}).waitFor()
+      await page.evaluate(()=>window.retry=true)
+      await apply.click()
+      const pending=page.getByText(/冻结 10|10 credits frozen/)
+      await pending.waitFor()
       const checks=page.getByRole('checkbox')
       const pay=page.getByRole('button',{name:'recharge.checkout'})
       assert.equal(await checks.count(),4)
@@ -64,6 +84,9 @@ async function run(){
       await checks.first().check()
       assert.ok(await pay.first().isEnabled())
       await checks.nth(1).check()
+      if (!await refunds.evaluate(el=>el.parentElement.open)) await refunds.click()
+      await pending.waitFor()
+      assert.equal(await apply.count(),0)
       assert.ok(!await checks.first().isChecked() && await pay.first().isDisabled())
       await pay.nth(1).click()
       await page.getByRole('alert').filter({hasText:lang==='zh'?'刷新':'refresh'}).waitFor()
@@ -73,6 +96,9 @@ async function run(){
       await checks.first().check()
       await page.reload()
       await mount()
+      await refunds.click()
+      await pending.waitFor()
+      assert.equal(await apply.count(),0)
       assert.ok(!await checks.first().isChecked() && await pay.first().isDisabled())
       console.log('A14 recharge passed',lang,width)
     }
