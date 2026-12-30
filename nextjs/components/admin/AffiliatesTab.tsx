@@ -20,14 +20,18 @@ import AffiliatePolicyPanel from './AffiliatePolicyPanel'
 import AffiliateVerifyNetPanel from './AffiliateVerifyNetPanel'
 
 const statuses: PartnerStatus[] = ['pending', 'active', 'suspended', 'terminated']
-const batchStatuses: BatchStatus[] = ['draft', 'approved', 'submitted', 'unknown', 'failed', 'paid_simulated']
+const transitions: Record<BatchStatus, BatchStatus[]> = {
+  draft: ['approved', 'failed'], approved: ['submitted', 'failed'],
+  submitted: ['unknown', 'paid_simulated', 'failed'], unknown: ['paid_simulated', 'failed'],
+  paid_simulated: [], failed: [],
+}
 
 export default function AffiliatesTab() {
   const { user } = useAuth()
-  return user ? <AffiliateWorkspace key={user.id} /> : null
+  return user ? <AffiliateWorkspace actor={user.id} key={user.id} /> : null
 }
 
-function AffiliateWorkspace() {
+function AffiliateWorkspace({ actor }: { actor: string }) {
   const { language, t } = useLanguage()
   const zh = language === 'zh'
   const [data, setData] = useState<AffiliateOverview | null>(null)
@@ -47,7 +51,14 @@ function AffiliateWorkspace() {
   const [arrivalEvidence, setArrivalEvidence] = useState('')
   const [minimum, setMinimum] = useState('')
   const [batchId, setBatchId] = useState('')
-  const [batchStatus, setBatchStatus] = useState<BatchStatus>('approved')
+  const [choice, setChoice] = useState<BatchStatus>()
+  const [changeAccount, setChangeAccount] = useState(false)
+  const reviewed = data?.batches.find(batch => batch.id === batchId)
+  const unsent = reviewed?.status === 'draft' || reviewed?.status === 'approved'
+  const actions = reviewed ? transitions[reviewed.status].filter(item => !unsent || reviewed.review_digest || item === 'failed') : []
+  const batchStatus = choice && actions.includes(choice) ? choice : actions[0]
+  const selfReview = unsent && batchStatus !== 'submitted' && reviewed.review?.creator === actor
+  const returning = unsent && batchStatus === 'failed'
   const [receipt, setReceipt] = useState('')
   const [eventId, setEventId] = useState('')
   const [refunded, setRefunded] = useState('')
@@ -150,10 +161,57 @@ function AffiliateWorkspace() {
               <Input name="arrival_evidence" required minLength={3} maxLength={500} value={arrivalEvidence} onChange={event => setArrivalEvidence(event.target.value)} />
             </Field>
             <Field label={zh ? '本批次最低金额（最小单位）' : 'Minimum amount for this batch (minor units)'} hint={zh ? '按本次输入和已生效政策中较高的门槛执行，不足则结转。' : 'Amounts below the higher of this minimum and the active policy minimum carry forward.'}><Input required type="number" min="0" step="1" max={Number.MAX_SAFE_INTEGER} value={minimum} onChange={event => setMinimum(event.target.value)} /></Field><div className="flex items-end"><Button type="submit">{zh ? '生成模拟批次' : 'Create simulated batch'}</Button></div></form></Panel>
-          <Panel title={zh ? '更新测试批次状态' : 'Update a test batch'}><form className="grid gap-4 md:grid-cols-2" onSubmit={event => submitCommand(event, () => {
-              const reviewed = data.batches.find(batch => batch.id === batchId)
-              return affiliateOperations.changeBatchStatus({ batchId, status: batchStatus, receiptReference: receipt, expectedStatus: reviewed?.status ?? '', expectedAmountMinor: reviewed?.amount_minor ?? -1 }, { refresh: () => load(true) })
-            })}><Field label={zh ? '测试批次' : 'Test batch'}><select required className={selectClass} value={batchId} onChange={event => setBatchId(event.target.value)}><option value="">{zh ? '请选择' : 'Select a batch'}</option>{data.batches.map(row => <option key={row.id} value={row.id}>{row.id} · {statusLabel(row.status, language)} · {formatExactMinor(String(row.amount_minor), row.currency)}</option>)}</select></Field><Field label={zh ? '新状态' : 'New status'}><select className={selectClass} value={batchStatus} onChange={event => setBatchStatus(event.target.value as BatchStatus)}>{batchStatuses.map(item => <option key={item} value={item}>{statusLabel(item, language)}</option>)}</select></Field><Field label={zh ? '回执 / 明确失败核对编号' : 'Receipt / confirmed failure evidence'}><Input required={batchStatus === 'paid_simulated' || batchStatus === 'failed'} minLength={3} maxLength={500} value={receipt} onChange={event => setReceipt(event.target.value)} /></Field><div className="flex items-end"><Button type="submit">{zh ? '保存测试状态' : 'Save test status'}</Button></div></form></Panel>
+          <Panel title={zh ? '独立复核与模拟付款' : 'Independent review and simulated payment'}>
+            <form className="grid gap-4 md:grid-cols-2" onSubmit={event => submitCommand(event, () =>
+              affiliateOperations.changeBatchStatus({
+                batchId, status: batchStatus, receiptReference: receipt, changeAccount: returning && changeAccount,
+                expectedDigest: reviewed?.review_digest, expectedStatus: reviewed?.status ?? '',
+                expectedAmountMinor: reviewed?.amount_minor ?? -1,
+              }, { refresh: () => load(true) })
+            )}>
+              <Field label={zh ? '测试批次' : 'Test batch'}>
+                <select name="batch_id" required className={selectClass} value={batchId} onChange={event => {
+                  setBatchId(event.target.value)
+                  setChoice(undefined)
+                  setReceipt('')
+                  setChangeAccount(false)
+                }}>
+                  <option value="">{zh ? '请选择' : 'Select a batch'}</option>
+                  {data.batches.map(row => <option key={row.id} value={row.id}>{row.id} · {statusLabel(row.status, language)} · {formatExactMinor(String(row.amount_minor), row.currency)}</option>)}
+                </select>
+              </Field>
+              {reviewed && <div className="min-w-0 space-y-2 break-all rounded-lg border border-white/10 p-4 text-sm text-gray-200 md:col-span-2">
+                <p>{reviewed.partner_id} · {formatExactMinor(String(reviewed.amount_minor), reviewed.currency)}</p>
+                {reviewed.review ? <>
+                  <p>{zh ? '模拟账户版本' : 'Simulated account version'} {reviewed.review.account_version}</p>
+                  <p>{zh ? '制单人' : 'Prepared by'} {reviewed.review.creator}</p>
+                  <p>{zh ? '到账凭证' : 'Deposit reference'} {reviewed.arrival_evidence} · {reviewed.cutoff_at}</p>
+                  <p>{zh ? '订单、佣金与扣项、费用凭证' : 'Orders, commissions, deductions and fee evidence'}</p>
+                  {reviewed.review.items.map(item => <p key={item.ledger}>{item.payment} · {formatExactMinor(String(item.delta), reviewed.currency)} · {item.evidence}</p>)}
+                  <p>{zh ? '复核摘要' : 'Review digest'} {reviewed.review_digest}</p>
+                  {reviewed.approved_by && <p>{zh ? '批准人' : 'Approved by'} {reviewed.approved_by}</p>}
+                </> : unsent && <p>{zh ? '旧批次缺少复核依据，请退回重制。' : 'Missing review details. Return this legacy batch for reissue.'}</p>}
+                {reviewed.return_reason && <p>{reviewed.return_reason}</p>}
+              </div>}
+              {batchStatus && <>
+                <Field label={zh ? '操作' : 'Action'}>
+                  <select name="status" className={selectClass} value={batchStatus} onChange={event => {
+                    setChoice(event.target.value as BatchStatus)
+                    setChangeAccount(false)
+                    setReceipt('')
+                  }}>
+                    {actions.map(item => <option key={item} value={item}>{unsent && item === 'failed' ? (zh ? '退回' : 'Return') : statusLabel(item, language)}</option>)}
+                  </select>
+                </Field>
+                {(batchStatus === 'paid_simulated' || batchStatus === 'failed') && <Field label={returning ? (zh ? '退回原因' : 'Reason for return') : (zh ? '回执 / 明确失败核对编号' : 'Receipt / confirmed failure evidence')}>
+                  <Input type="text" required minLength={3} maxLength={500} value={receipt} onChange={event => setReceipt(event.target.value)} />
+                </Field>}
+                {returning && <label><input type="checkbox" name="change_account" checked={changeAccount} onChange={event => setChangeAccount(event.target.checked)} /> {zh ? '更换模拟收款账户并撤批' : 'Change simulated payout account and cancel batch'}</label>}
+                {selfReview && <p>{zh ? '请由另一位管理员独立复核。' : 'Another administrator must review this batch.'}</p>}
+                <div><Button disabled={selfReview} type="submit">{zh ? '确认操作' : 'Confirm action'}</Button></div>
+              </>}
+            </form>
+          </Panel>
         </TabsContent>
       </Tabs>
     </fieldset>}

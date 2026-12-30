@@ -37,7 +37,7 @@ async function run() {
   const b = await user('b', true)
   const outsider = await user('outsider', true)
   await result(db.from('profiles').update({ role: 'admin' }).eq('id', admin.id))
-  const finance = (action, payload = {}) => result(db.rpc('affiliate_finance', { p_actor_id: admin.id, p_action: action, p_payload: payload }))
+  const finance = (action, payload = {}, actor = admin.id) => result(db.rpc('affiliate_finance', { p_actor_id: actor, p_action: action, p_payload: payload }))
   async function partner(owner, kind) {
     const id = crypto.randomUUID()
     const code = 'RPT_' + kind + '_' + tag.toUpperCase()
@@ -72,7 +72,10 @@ async function run() {
   assert.deepEqual(own.data.items, initial.data.items)
   pass('administrator and owner read exact minor-unit strings and immutable rule snapshots')
 
-  await finance('batch_status', { batch_id: pa.batch.id, status: 'failed', receipt_reference: 'SIMULATION: cancelled before external transfer' })
+  const reviewer = await user('reviewer')
+  await result(db.from('profiles').update({ role: 'admin' }).eq('id', reviewer.id))
+  const { review_digest: expected_digest } = (await finance('admin_overview', {}, reviewer.id)).batches.find(row => row.id === pa.batch.id)
+  await finance('batch_status', { batch_id: pa.batch.id, expected_digest, status: 'failed', receipt_reference: 'SIMULATION: cancelled before external transfer' }, reviewer.id)
   assert.equal((await result(db.from('affiliate_ledger').select('id').eq('batch_id', pa.batch.id))).length, 0)
   const after = await api('batch_detail', { batch_id: pa.batch.id }, a.token)
   assert.equal(after.data.batch.status, 'failed')

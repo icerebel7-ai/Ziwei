@@ -2,16 +2,17 @@
 BEGIN;
 DO $$
 DECLARE
- admin_id uuid:=gen_random_uuid(); partner_user uuid:=gen_random_uuid(); second_customer uuid:=gen_random_uuid(); customer uuid:=gen_random_uuid();
+ digest text; reviewer uuid:=gen_random_uuid(); admin_id uuid:=gen_random_uuid(); partner_user uuid:=gen_random_uuid(); second_customer uuid:=gen_random_uuid(); customer uuid:=gen_random_uuid();
  v_partner_id uuid:=gen_random_uuid(); v_payment_id uuid:=gen_random_uuid(); payment2 uuid:=gen_random_uuid();
  v_batch_id uuid; v_event_id uuid; review_request uuid:=gen_random_uuid(); batch_request uuid:=gen_random_uuid(); r jsonb; token text:=substr(gen_random_uuid()::text,1,8);
 BEGIN
  INSERT INTO auth.users(id,email,created_at,email_confirmed_at,raw_user_meta_data) VALUES
+ (reviewer,reviewer||'@example.invalid',now(),now(),'{}'),
  (admin_id,admin_id||'@example.invalid',now()-interval '41 days',now(),'{}'),
  (partner_user,partner_user||'@example.invalid',now()-interval '41 days',now(),'{}'),
  (second_customer,second_customer||'@example.invalid',now()-interval '2 days',now(),'{}'),
  (customer,customer||'@example.invalid',now()-interval '41 days',now(),'{}');
- UPDATE public.profiles SET role='admin' WHERE id=admin_id;
+ UPDATE public.profiles SET role='admin' WHERE id IN (admin_id,reviewer);
  INSERT INTO public.affiliate_partners(id,user_id,code,status) VALUES(v_partner_id,partner_user,'FIN_'||upper(token),'active');
  INSERT INTO public.affiliate_attributions(user_id,partner_id,code_snapshot,source) VALUES(customer,v_partner_id,'FIN_'||upper(token),'link');
  INSERT INTO public.affiliate_attributions(user_id,partner_id,code_snapshot,source) VALUES(second_customer,v_partner_id,'FIN_'||upper(token),'link');
@@ -36,8 +37,9 @@ BEGIN
    RAISE EXCEPTION 'A03 wrong first batch %',r->'batches';
  END IF;
  v_batch_id:=(r#>>'{batches,0,id}')::uuid;
- PERFORM public.affiliate_finance(admin_id,'batch_status',jsonb_build_object('batch_id',v_batch_id,'status','approved'));
- PERFORM public.affiliate_finance(admin_id,'batch_status',jsonb_build_object('batch_id',v_batch_id,'status','submitted'));
+ SELECT x->>'review_digest' INTO STRICT digest FROM jsonb_array_elements(public.affiliate_finance(reviewer,'admin_overview')->'batches') x WHERE x->>'id'=v_batch_id::text;
+ PERFORM public.affiliate_finance(reviewer,'batch_status',jsonb_build_object('expected_digest',digest,'batch_id',v_batch_id,'status','approved'));
+ PERFORM public.affiliate_finance(admin_id,'batch_status',jsonb_build_object('expected_digest',digest,'batch_id',v_batch_id,'status','submitted'));
  PERFORM public.affiliate_finance(admin_id,'batch_status',jsonb_build_object('batch_id',v_batch_id,'status','paid_simulated','receipt_reference','SIMULATED-RECEIPT'));
 
  -- Advance only the synthetic order clock as in affiliate pilot maturity.

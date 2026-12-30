@@ -127,6 +127,7 @@ if (productionBaseline) {
 let actor = randomUUID()
 const partner = randomUUID()
 let token = randomUUID()
+let reviewer = randomUUID(), reviewerToken = randomUUID()
 const stageIdentifier = productionBaseline ? 'https://mpcrbdljwxnpqlddhdbn.supabase.co' : 'https://nxugldclbeeuhkwoyewg.supabase.co'
 const secret = 'whsec_' + randomBytes(32).toString('base64')
 const env = {
@@ -150,7 +151,7 @@ const localClientOptions = {
 const client = localApi ? requireRepo('../nextjs/node_modules/@supabase/supabase-js').createClient(
   localApi, process.env.ZIWEI_PILOT_LOCAL_SERVICE_KEY, localClientOptions,
 ) : {
-  auth: { getUser: async key => ({ data: { user: key === token ? { id: actor } : null } }) },
+  auth: { getUser: async key => ({ data: { user: key === token ? { id: actor } : key === reviewerToken ? { id: reviewer } : null } }) },
   async rpc(name, args) {
     assert(rpcNames.has(name), 'Unexpected RPC: ' + name)
     const types = { p_actor_id: 'uuid', p_partner_id: 'uuid', p_payment_id: 'uuid', p_request_id: 'uuid', p_action: 'text', p_payload: 'jsonb' }
@@ -199,25 +200,30 @@ function loadEdge(filename, route, source = readFileSync(filename, 'utf8')) {
   return exports
 }
 
-if (localApi) {
-  await p.exec("NOTIFY pgrst, 'reload schema'")
-  const email = actor + '@example.com'
-  const password = randomBytes(24).toString('base64url')
-  const created = await client.auth.admin.createUser({ email, password, email_confirm: true })
-  if (created.error) throw created.error
-  actor = created.data.user.id
-  const authClient = requireRepo('../nextjs/node_modules/@supabase/supabase-js').createClient(
-    localApi, process.env.ZIWEI_PILOT_LOCAL_ANON_KEY, localClientOptions,
-  )
-  const signedIn = await authClient.auth.signInWithPassword({ email, password })
-  if (signedIn.error) throw signedIn.error
-  token = signedIn.data.session.access_token
-} else {
-  await p.query('INSERT INTO auth.users(id,email) VALUES($1,$2)', [actor, actor + '@example.invalid'])
+async function admin(actor, token) {
+  if (localApi) {
+    await p.exec("NOTIFY pgrst, 'reload schema'")
+    const email = actor + '@example.com'
+    const password = randomBytes(24).toString('base64url')
+    const created = await client.auth.admin.createUser({ email, password, email_confirm: true })
+    if (created.error) throw created.error
+    actor = created.data.user.id
+    const authClient = requireRepo('../nextjs/node_modules/@supabase/supabase-js').createClient(
+      localApi, process.env.ZIWEI_PILOT_LOCAL_ANON_KEY, localClientOptions,
+    )
+    const signedIn = await authClient.auth.signInWithPassword({ email, password })
+    if (signedIn.error) throw signedIn.error
+    token = signedIn.data.session.access_token
+  } else {
+    await p.query('INSERT INTO auth.users(id,email) VALUES($1,$2)', [actor, actor + '@example.invalid'])
+  }
+  await p.query("UPDATE public.profiles SET role='admin' WHERE id=$1", [actor])
+  await p.query('INSERT INTO private.affiliate_pilot_members(user_id) VALUES($1)', [actor])
+  return [actor, token]
 }
-env.AFFILIATE_PILOT_USER_IDS = actor
-await p.query("UPDATE public.profiles SET role='admin' WHERE id=$1", [actor])
-await p.query('INSERT INTO private.affiliate_pilot_members(user_id) VALUES($1)', [actor])
+;[actor, token] = await admin(actor, token)
+;[reviewer, reviewerToken] = await admin(reviewer, reviewerToken)
+env.AFFILIATE_PILOT_USER_IDS = [actor,reviewer].join(',')
 await p.query("INSERT INTO public.affiliate_partners(id,user_id,code,status) VALUES($1,$2,'PILOT_LOCAL','active')", [partner, actor])
 await p.exec('UPDATE private.affiliate_pilot_settings SET restricted=true')
 
@@ -247,9 +253,9 @@ const server = createServer(async (req, res) => {
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
 origin = 'http://127.0.0.1:' + server.address().port
 
-async function command(action, payload, requestId = randomUUID(), expectedStatus = 200) {
+async function command(action, payload, requestId = randomUUID(), expectedStatus = 200, session = token) {
   const response = await fetch(origin + '/functions/v1/affiliate-commands', {
-    method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+    method: 'POST', headers: { authorization: 'Bearer ' + session, 'content-type': 'application/json' },
     body: JSON.stringify({ action, payload, requestId }), signal: AbortSignal.timeout(20000),
   })
   const result = await response.json()
@@ -314,14 +320,22 @@ try {
   const maturityId = randomUUID()
   assert.equal((await command('pilot_mature', { payment_id: payment }, maturityId)).category, 'applied')
   assert.equal((await command('pilot_mature', { payment_id: payment }, maturityId)).category, 'replayed')
-  await command('create_batch', { cutoff_at: new Date().toISOString(), arrival_evidence: 'Synthetic deposit', partner_id: partner, currency: 'USD', min_amount: 1, simulation: true })
-  const { rows: [batch] } = await p.query('SELECT id, amount_minor FROM public.affiliate_batches WHERE partner_id=$1', [partner])
-  const transition = { batch_id: batch.id, expected_amount_minor: Number(batch.amount_minor), simulation: true }
+  const draft = { partner_id: partner, currency: 'USD', min_amount: 1, simulation: true }
+  await command('create_batch', draft, randomUUID(), 400)
+  await command('create_batch', { ...draft, cutoff_at: new Date().toISOString(), arrival_evidence: 'Synthetic deposit' })
+  const batch = (await command('admin_overview', {}, randomUUID(), 200, reviewerToken)).batches.find(row=>row.partner_id===partner)
+  assert.match(batch.review_digest,/^[a-f0-9]{64}$/)
+  const transition = { batch_id: batch.id, expected_amount_minor: Number(batch.amount_minor), simulation: true, expected_digest: batch.review_digest }
   const rejected = randomUUID()
   const submit = { ...transition, expected_status: 'approved', status: 'submitted' }
   const conflict = await command('batch_status', submit, rejected, 409)
   assert.equal(conflict.error.code, 'VERSION_CHANGED')
-  await command('batch_status', { ...transition, expected_status: 'draft', status: 'approved' })
+  const approval = { ...transition, expected_status: 'draft', status: 'approved' }
+  await command('batch_status', approval, randomUUID(), 403)
+  await command('batch_status', {...approval, status:'failed', receipt_reference:'  '}, randomUUID(), 400, reviewerToken)
+  await command('batch_status', {...approval, expected_digest:undefined}, randomUUID(), 409, reviewerToken)
+  await command('batch_status', approval, randomUUID(), 200, reviewerToken)
+  await command('batch_status', {...submit,expected_digest:'stale'}, randomUUID(),409)
   assert.deepEqual(await command('batch_status', submit, rejected, 409), conflict)
   assert.equal((await command('batch_status', submit)).category, 'applied')
   const refundId = randomUUID()

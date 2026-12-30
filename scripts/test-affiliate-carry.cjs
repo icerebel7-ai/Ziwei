@@ -7,7 +7,7 @@ const [, , host, port] = process.argv
 assert(host?.startsWith('/') && Number(port) > 0)
 const connect = () => new Client({ host, port: Number(port), database: 'postgres', user: 'postgres' })
 const a = connect(), b = connect()
-const admin = id(), owner = id(), partner = id(), code = 'FIN_' + id().slice(0,8).toUpperCase()
+const reviewer = id(), admin = id(), owner = id(), partner = id(), code = 'FIN_' + id().slice(0,8).toUpperCase()
 const query = async (sql, args) => (await a.query(sql, args)).rows[0]
 const user = uid => query(`insert into auth.users(id,email,created_at,email_confirmed_at,raw_user_meta_data)
  values($1,$1::uuid||'@example.invalid',now()-interval '41 days',now(),'{}')`,[uid])
@@ -29,17 +29,19 @@ async function earn(dollars, target = partner, referral = code) {
 async function run() {
   await Promise.all([a.connect(),b.connect()])
   await user(admin)
+  await user(reviewer)
   await user(owner)
-  await query("update profiles set role='admin' where id=$1",[admin])
+  await query("update profiles set role='admin' where id in ($1,$2)",[admin,reviewer])
   await query("insert into affiliate_partners(id,user_id,code,status) values($1,$2,$3,'active')",[partner,owner,code])
   await query(`insert into affiliate_rules(partner_id,first_bps,repeat_bps,mode,effective_at,created_by)
     values($1,4000,4000,'first_only',now()-interval '100 days',$2)`,[partner,admin])
   const original = await earn(100)
   await batch(a)
   const first = (await overview()).batches[0]
+  const {expected_digest} = await query("select x->>'review_digest' expected_digest from jsonb_array_elements(affiliate_finance($1,'admin_overview')->'batches') x where x->>'id'=$2",[reviewer,first.id])
   for (const status of ['approved','submitted','paid_simulated']) {
-    await query("select affiliate_batch_command($1,gen_random_uuid(),'batch_status',$2)",[admin,{
-      batch_id:first.id,status,expected_status:first.status,expected_amount_minor:4000,simulation:true,
+    await query("select affiliate_batch_command($1,gen_random_uuid(),'batch_status',$2)",[reviewer,{
+      expected_digest,batch_id:first.id,status,expected_status:first.status,expected_amount_minor:4000,simulation:true,
       receipt_reference:status==='paid_simulated'?'SIMULATED-A04':null}])
     first.status=status
   }

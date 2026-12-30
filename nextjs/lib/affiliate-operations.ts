@@ -153,6 +153,8 @@ interface BatchDraft {
 }
 
 interface BatchStatusDraft {
+  expectedDigest?: string
+  changeAccount?: boolean
   batchId: string
   expectedStatus: string
   expectedAmountMinor: number
@@ -502,6 +504,7 @@ export function createAffiliateOperations(deps: AffiliateOperationsDeps): Affili
     if (!UUID.test(batchId) || !statuses.includes(input.expectedStatus) || !statuses.includes(input.status)
       || amount(input.expectedAmountMinor) === null) return invalidDraft()
     return submit('batch_status', {
+      expected_digest: input.expectedDigest ?? null, change_account: !!input.changeAccount,
       batch_id: batchId, expected_status: input.expectedStatus, expected_amount_minor: input.expectedAmountMinor,
       status: input.status, receipt_reference: input.receiptReference.trim(), simulation: true,
     }, options)
