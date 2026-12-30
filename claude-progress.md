@@ -624,3 +624,11 @@
 - 只验证本地合成数据。未跑托管、真实出款或生产迁移，未签 D01–D07，尤其未设 D03 真实切换日期。仍依赖现有 job 函数文本锚点，改变时迁移中止；不回写旧结清或已完成任务。真实历史缺证需人工核对。
 
 - #12 集成复验（827493e + 6488e40）通过。合并前后 init、隔离支付 smoke，合并后 operations 30、A14 三脚本、双 UI 支付窗口和临时 PostgreSQL 17.10 双锁序通过。另取支付脚本建表和 migrate(false)、migrate(true) 连续执行，空合成基表无业务数据按序至 140000，clear_registration_review 已创建。升级路径保留 SIMULATED-A24，缺证两笔待核，恢复一笔同步后消项。A19–21 乱序、A22、A24 和 #14 均通过。
+### 2026-12-30 #15 客服匹配与结案
+- 本树基线与收尾 integration/whatsfate-v3.2 均为 827493e，含 #14（GitHub 依赖仍 open）。基线和收尾 ./init.sh、隔离 node scripts/test-payment-window.mjs 均通过。沿用注册起 720 小时按渠道付款成功时间，A19–21 回归通过。
+- /admin 支付页 → 退款客服。现有 admin 角色按待处理列表或站内订单 UUID 查原单，邮件人工录入当前账户邮箱和凭证编号。站内证据用原单、登录人和服务端受理时间。共享 #14 原子冻结，结案记录操作者与独立凭证。无转账，部分退款、拒付或冲突交财务。邮箱变更或特殊申诉须人工核对。
+- Node 26，NODE_PATH 指向隔离安装 @electric-sql/pglite@0.6.4、pg、esbuild、playwright-core。SUPPORT_UI=1 REFUND_PG_BIN=<本地 PostgreSQL 17.10 bin> node scripts/test-payment-window.mjs 通过。仅临时 Unix socket、回环 HTTP 签名 webhook、真实 SQL，Chrome 390px 中英文组件经本地 RPC 桥验证普通用户拒绝、错邮箱、受理、重载待办、驳回。红测依次捕获缺 RPC、邮箱未拦截、无队列、缺界面及渠道金额缺失。
+- A08/A09 双事务两种锁序、336h 前一秒及截止、跨期、先退后付和乱序争议通过。10 积分重复申请固定首次时间与证据，驳回两次余额 10，全退两次余额 0，本人订单可查结果。部分退 2500 分保持 pending，拒绝两种结案。退款后同损拒付仅冲 3800 分。node scripts/test-checkout-ui.cjs、test-credit-trace.mjs、test-admin-affiliate-access.cjs（均在 scripts/）通过。
+- 仅合成环境，未验证托管鉴权、真实邮件或资金，未操作远程库或生产，D01–D07 未签。后续集成复核跨票场景。
+
+- #15 集成复验（2d6ae78 + 3296ffe）通过。沿用 #12 分段升级并按序加入 20261230030000，空合成基表及旧批次升级均通过。./init.sh、PGlite 支付窗口、临时 PostgreSQL 17.10 同开 SUPPORT_UI=1 ORDER_UI=1 POLICY_UI=1 通过，含 A08/A09 两种锁序、签名 HTTP、重复驳回、全退、部分退冻结、A19–21、A22/A24。后台权限 6 项、A14 追溯及充值 UI 通过。仍限本地合成。
