@@ -6,7 +6,7 @@ const {resolve}=require('node:path')
 const base=resolve('nextjs')
 const web=require('node:module').createRequire(resolve(base,'package.json'))
 
-module.exports=async (bill,id,legacy,mixed)=>{
+module.exports=async (bill,id,legacy,mixed,afterPaid,lastId)=>{
   const mocks={
     'next/navigation':'const router={}; export const useRouter=()=>router',
     'next/link':'export default "a"',
@@ -37,7 +37,7 @@ module.exports=async (bill,id,legacy,mixed)=>{
   const browser=await chromium.launch({channel:'chrome'})
   try {
     for(const lang of ['zh','en']) {
-      const page=await browser.newPage({viewport:{width:390,height:844}})
+      const page=await browser.newPage({timezoneId:"UTC",viewport:{width:390,height:844}})
       page.setDefaultTimeout(4000)
       page.on('pageerror',e=>console.error(e.message))
       await page.route('**/*',route=>route.fulfill({contentType:'text/html',body:'<body></body>'}))
@@ -56,6 +56,12 @@ module.exports=async (bill,id,legacy,mixed)=>{
         assert.equal(await rows.filter({hasText:lang==='zh'?'首购':'First purchase'}).count(),1)
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=390))
       }
+      await page.evaluate(data=>window.bill=data,afterPaid)
+      await page.getByRole('button',{name:lang==='zh'?'刷新':'Refresh'}).click()
+      await page.getByText(/SIMULATED-A22/).waitFor()
+      const last=page.locator('tbody tr').filter({hasText:lastId})
+      assert.match(await last.locator('td').nth(4).innerText(),/38[.]00/)
+      assert.match(await last.locator('td').nth(5).innerText(),/23:59:59/)
       const switchActor=values=>page.evaluate(data=>{Object.assign(window,data);window.render()},values)
       await switchActor({actor:legacy,bill:mixed,admin:true})
       const receipt=page.getByText(/SIMULATED-A24/)
