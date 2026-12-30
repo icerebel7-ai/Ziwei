@@ -606,3 +606,11 @@
 - 仅本地合成。close_order_refund 限 service_role 凭证结案，不发起退款。有佣金先沿用现有财务复核，无佣金需单一匹配的全额成功事实。复杂冲突留待人工核对。渠道事实测试启用本地 AFFILIATE_ENABLED，托管环境、客服后续工单、真实资金和生产均未验证，D01–D07 未签。
 
 - #14 集成复验（dd72d08 + 3eb4f39）：基线 init 和隔离支付 smoke 通过。合并后 ./init.sh、operations 30、ORDER_UI=1 POLICY_UI=1 支付窗口（PGlite）、REFUND_PG_BIN 临时 PostgreSQL 17.10 支付窗口、credit-trace、checkout-consent、checkout-ui 全通过。相关迁移顺序至 140000，含 110001。#11 乱序两组 30 积分及 7600 美分。#14 两种锁序各一笔 −10，中断回滚、跨期另批消费、重复驳回、权限、签名先退后付和乱序争议通过。另经 stdin 临时扩展 PG 测试，用同一订单 provider_paid_at 加 336h 前一秒和整点直接调用 private.can_request_refund 得 true/false，full 案申请时间回拨 40 天后全退重放及后续拒付仅冲回 3800 美分、账本净零。仅模拟申请时间跨期，未实跑资金结算，签认与人工复核限制同上。
+
+## #18 财务模拟制单（2026-12-30）
+
+- 起点 827493e，gh #1、#18 无评论，#4/#8/#11/#14 虽开放，集成树已有对应实现。开工 ./init.sh 和隔离支付 smoke 通过。红灯依次为截点前一秒仍入批、请求新增参数仍 HTTP 200、中文财务表单缺 cutoff_at。
+- 管理员 → 订单与测试结算 → 创建模拟结算批次。20261230060000_affiliate_settlement_cutoff.sql 要求 UTC 或带偏移量的截点和公司到账凭证编号，门槛按本批和生效政策取高。只取模拟 USD，锁定同组已成熟且无未决事件的已核分录，保留已知的成熟订单负项以防回拨截点绕过冲回。凭证只进管理员概览。命令按请求参数记指纹，回执含原批号及金额。原注册起 720 小时按渠道成功时间计佣的规则未变。
+- Node 26，隔离 NODE_PATH 安装 PGlite 0.6.4、esbuild、playwright-core、pg。./init.sh、node scripts/test-affiliate-operations.cjs 30 项、ORDER_UI=1 POLICY_UI=1 node scripts/test-payment-window.mjs。A01 36 撤批冲回 18，20 顺延、10 重建并再审批。A03 36 先入批，未成熟负项不抢扣，到期 18 仅一次。A15 1999 留存，2000 含 720h 整点，提前一秒及非法输入拒绝。Edge 本地合成 HTTP 非管理员 403、已支付后同参重放 200 原批、异参 409。中 390px 英 1360px 未决退款排除，2801 门槛报错、2800 成功、刷新保留凭证。
+- REFUND_PG_BIN 指向隔离 PostgreSQL 17.10，test-payment-window.mjs 临时 Unix socket 实例上另跑 test-affiliate-carry.cjs 和 test-affiliate-batch-race.cjs（参数为同实例 socket 目录和端口），负 3000、零顺延、并发一个 2000 草稿、原回单不变，批次竞态通过。ZIWEI_PILOT_TEST_DIR 指向含 PGlite 和 pgvector 的隔离安装，node scripts/test-affiliate-pilot-local.mjs 顺序迁移和环回签名场景通过。
+- 限本地合成，沿用 admin 权限。到账编号由财务填写，未接银行核验。旧调用方需补新字段，迁移依赖既有函数文本。未连远程库、生产或真实资金，D01–D07 未签，D05/D06 正式口径和托管验收待定。
