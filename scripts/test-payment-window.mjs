@@ -62,6 +62,7 @@ globalThis.localDb = {
     }
   },
   async rpc(name, params) {
+    if(name==='affiliate_identity') return query('select affiliate_identity($1,$2,$3) data',Object.values(params))
     if(name==='affiliate_finance') {
       try { return await query('select affiliate_finance($1,$2,$3) data',Object.values(params)) }
       catch(error) { return {error} }
@@ -428,9 +429,9 @@ try {
     assert.deepEqual(await payment.send(),ok)
     await payment.check(purchases.length<=4?1:0,purchases.length*10)
   }
-  async function verify(payment) {
+  async function verify(payment, fee=500) {
     const {result}=await query('select affiliate_verify_net_command($1,$2,$3) result',[reviewer,randomUUID(),{
-      payment_id:payment.id,currency:'USD',gross_minor:10000,tax_minor:0,payment_fee_minor:500,
+      payment_id:payment.id,currency:'USD',gross_minor:10000,tax_minor:0,payment_fee_minor:fee,
       fx_fee_minor:0,evidence:'private-cost',simulation:true}])
     return result.category
   }
@@ -438,15 +439,24 @@ try {
   const late=await order('2025-02-01T00:00:00Z',null,null,creator)
   assert.deepEqual(await late.send(),ok)
   await late.check(0)
+  const visitor=randomUUID()
+  for(const visitor_id of [visitor,visitor,randomUUID()]) {
+    const response=await fetch('http://127.0.0.1:'+server.address().port+'/affiliate',{
+      method:'POST',body:JSON.stringify({action:'validate_candidate',code:'W'.repeat(64),visitor_id})})
+    assert.ok((await response.json()).token)
+  }
   const bill=await statement(creator)
-  const overview=actor=>fetch('http://127.0.0.1:'+server.address().port+'/affiliate',{
+  const overview=(actor,action='partner_overview')=>fetch('http://127.0.0.1:'+server.address().port+'/affiliate',{
     method:'POST', headers:actor?{Authorization:'Bearer '+actor}:{},
-    body:JSON.stringify({action:'partner_overview',partner_id:owner})
+    body:JSON.stringify({action,partner_id:owner})
   })
   assert.equal((await overview()).status,401)
   assert.equal((await overview(late.user)).status,403)
   const online=await (await overview(creator)).json()
+  assert.deepEqual(online.traffic,{clicks:3,visitors:2,registrations:2})
   assert.deepEqual(online,bill)
+  await db.query('delete from private.affiliate_candidates where partner_id=$1',[creator])
+  assert.deepEqual((await statement(creator)).traffic,online.traffic)
   assert.equal(online.membership?.code,'W'.repeat(64))
   assert.equal(online.membership.can_share,true)
   assert.equal(bill.registration_count,2)
@@ -487,6 +497,42 @@ try {
     assert.equal(after.mature_at,before.mature_at)
     assert.deepEqual(after.rule_snapshot,before.rule_snapshot)
   }
+  const campaign=randomUUID()
+  await db.exec(`insert into profiles(id) values ('${campaign}');
+    insert into affiliate_partners(id,user_id,code,status,created_at)
+    values ('${campaign}','${campaign}','EIGHT','active','2024-01-01')`)
+  const first=await order('2025-01-02T00:00:00Z',null,null,campaign)
+  const campaignRepeat=await order('2025-01-03T00:00:00Z',null,first.user,campaign)
+  const campaignSecond=await order('2025-01-04T00:00:00Z',null,null,campaign)
+  for(let i=0;i<6;i++) await order('2025-01-05T00:00:00Z',null,null,campaign)
+  for(const payment of [first,campaignRepeat,campaignSecond]) {
+    assert.deepEqual(await payment.send(),ok)
+    assert.equal(await verify(payment,payment===campaignSecond?1500:500),'applied')
+  }
+  async function conversion(buyers,orders,net_minor,commission_minor) {
+    const view=await statement(campaign)
+    assert.equal(view.traffic.registrations,8)
+    assert.deepEqual(view.conversions,[{currency:'USD',buyers,orders,net_minor,commission_minor}])
+    const adminView=await financeView('admin_overview')
+    return adminView.conversions.find(row=>row.currency==='USD')
+  }
+  assert.equal((await overview(campaign,'admin_overview')).status,403)
+  const adminReport=await (await overview(admin,'admin_overview')).json()
+  assert.deepEqual(adminReport.conversions,(await financeView('admin_overview')).conversions)
+  await db.exec('begin')
+  await db.query("update affiliate_commissions set currency='EUR' where payment_id=$1",[campaignSecond.id])
+  assert.deepEqual((await statement(campaign)).conversions,[
+    {currency:'EUR',buyers:1,orders:1,net_minor:8500,commission_minor:3400},
+    {currency:'USD',buyers:1,orders:2,net_minor:19000,commission_minor:7600}])
+  await db.exec('rollback')
+  const beforeRefund=await conversion(2,3,27500,11000)
+  await reverse(campaignRepeat,campaign,3800)
+  const afterRefund=await conversion(2,2,18000,7200)
+  assert.deepEqual(afterRefund,{...beforeRefund,orders:beforeRefund.orders-1,
+    net_minor:beforeRefund.net_minor-9500,commission_minor:beforeRefund.commission_minor-3800})
+  await reverse(first,campaign,3800)
+  await conversion(1,1,8500,3400)
+  console.log('A23 eight registrations, 2/3/275/110 → 2/2/180/72 → 1/1/85/34 passed')
   await reverse(original,legacy,3800)
   assert.deepEqual((await statement(legacy)).batches,historical.batches)
   console.log('A24 pre-upgrade paid batch, legacy refund and registration repeat passed')

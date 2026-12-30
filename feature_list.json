@@ -13,6 +13,7 @@
     "passing": "要求的验证已经通过，并且证据已经记录。"
   },
   "features": [
+    {"id":"wf32-23","status":"passing","description":"运营与达人按币种核对推广转化、有效订单和退损后收益","evidence":"集成复验 c9a2ce9 + af67400 通过，含旧点击回填和无标识请求，详见 claude-progress.md。c9a2ce9 上 ./init.sh、pilot-local --all-sql、ORDER_UI=1 POLICY_UI=1 node scripts/test-payment-window.mjs 通过。A23 注册恒 8，2/3/275/110 → 2/2/180/72 → 1/1/85/34，访客去重、币种隔离、权限及 A24 中英复验见 claude-progress.md #23，仅本地合成。"},
     {"id":"wf32-19","status":"passing","description":"A10 独立复核模拟批次、留退回原因、改户撤批与提交前重核","evidence":"d7e1bc9 合入 1efda2a 后复验 ./init.sh、隔离 23 份 SQL、service_role 双身份环回 HTTP、PG 17.10 双事务、PGlite、operations 30 项和中英 Chrome 通过。自审 403、旧摘要 409、改户重制 v2、双提交唯一原号。仅合成，见 claude-progress.md #19。"},
     {"id":"wf32-17","status":"passing","description":"临界订单跨期退款保留原窗口、冻结和已付事实","evidence":"基于 1efda2a，./init.sh、PGlite、PG 18.4 双锁序、签名 HTTP、公开 RPC、390px 中英及 batch-race 通过。A09/A22 退损去重、整点无佣金及乱序票据见 claude-progress.md #17，仅本地合成。"},
     {
