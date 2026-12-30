@@ -4,7 +4,7 @@ DO $$
 DECLARE
  admin_id uuid:=gen_random_uuid(); partner_user uuid:=gen_random_uuid(); outsider uuid:=gen_random_uuid(); customer uuid:=gen_random_uuid();
  v_partner_id uuid:=gen_random_uuid(); v_payment_id uuid:=gen_random_uuid(); payment2 uuid:=gen_random_uuid();
- v_commission_id uuid; v_batch_id uuid; v_event_id uuid; review_request uuid:=gen_random_uuid(); batch_request uuid:=gen_random_uuid(); status_request uuid:=gen_random_uuid(); r jsonb; amount bigint; token text:=substr(gen_random_uuid()::text,1,8);
+ v_commission_id uuid; v_batch_id uuid; rebuilt_id uuid; v_event_id uuid; review_request uuid:=gen_random_uuid(); batch_request uuid:=gen_random_uuid(); status_request uuid:=gen_random_uuid(); r jsonb; amount bigint; token text:=substr(gen_random_uuid()::text,1,8);
 BEGIN
  INSERT INTO auth.users(id,email,created_at,email_confirmed_at,raw_user_meta_data) VALUES
  (admin_id,admin_id||'@example.invalid',now(),now(),'{}'),
@@ -57,6 +57,34 @@ BEGIN
  IF r->>'code' IS DISTINCT FROM 'BATCH_STATUS_SAVED' THEN RAISE EXCEPTION 'batch status not applied'; END IF;
  r:=public.affiliate_batch_command(admin_id,status_request,'batch_status',jsonb_build_object('batch_id',v_batch_id,'status','approved','expected_status','draft','expected_amount_minor',3600,'simulation',true));
  IF r->>'category' IS DISTINCT FROM 'replayed' OR (SELECT count(*) FROM public.affiliate_finance_audit WHERE actor_id=admin_id AND action='batch_status')<>1 THEN RAISE EXCEPTION 'status replay modified audit'; END IF;
+ -- A01. Roll back this branch so the same approved fixture also exercises paid refunds.
+ BEGIN
+   PERFORM public.record_affiliate_provider_event('test_mode','early_'||token,'refund.succeeded','sim_pay_'||token,'refund_'||token,5000,'USD');
+   r:=public.affiliate_finance(admin_id,'admin_overview','{}');
+   IF NOT EXISTS(SELECT FROM jsonb_array_elements(r->'batches') b WHERE b->>'id'=v_batch_id::text AND b->>'status'='failed')
+      OR EXISTS(SELECT FROM public.affiliate_ledger WHERE batch_id=v_batch_id)
+      OR NOT EXISTS(SELECT FROM public.affiliate_batch_items WHERE batch_id=v_batch_id)
+      OR NOT EXISTS(SELECT FROM public.affiliate_finance_audit WHERE details->>'batch_id'=v_batch_id::text AND details->>'status'='approved')
+   THEN RAISE EXCEPTION 'unsent batch not released with approval history'; END IF;
+   r:=public.affiliate_batch_command(admin_id,gen_random_uuid(),'batch_status',jsonb_build_object('batch_id',v_batch_id,'status','submitted','expected_status','approved','expected_amount_minor',3600,'simulation',true));
+   IF r->>'code' IS DISTINCT FROM 'VERSION_CHANGED' THEN RAISE EXCEPTION 'stale submission allowed'; END IF;
+   SELECT id INTO STRICT v_event_id FROM public.affiliate_provider_events WHERE webhook_id='early_'||token;
+   PERFORM public.affiliate_review_command(admin_id,review_request,'review_event',jsonb_build_object('event_id',v_event_id,'simulation',true,'evidence','SIMULATED REFUND','cumulative_refunded_gross_minor',5000));
+   r:=public.affiliate_finance(partner_user,'partner_overview','{}');
+   IF r#>>'{summary,0,eligible_minor}' IS DISTINCT FROM '1800' THEN RAISE EXCEPTION 'wrong refreshed balance'; END IF;
+   BEGIN
+     PERFORM public.affiliate_batch_command(admin_id,gen_random_uuid(),'create_batch',jsonb_build_object('partner_id',v_partner_id,'currency','USD','min_amount',2000,'simulation',true));
+     RAISE EXCEPTION 'below threshold batched';
+   EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'No eligible amount or below threshold' THEN RAISE; END IF; END;
+   PERFORM public.affiliate_batch_command(admin_id,gen_random_uuid(),'create_batch',jsonb_build_object('partner_id',v_partner_id,'currency','USD','min_amount',1000,'simulation',true));
+   PERFORM public.record_affiliate_provider_event('test_mode','early_'||token,'refund.succeeded','sim_pay_'||token,'refund_'||token,5000,'USD');
+   SELECT id INTO STRICT rebuilt_id FROM public.affiliate_batches WHERE partner_id=v_partner_id AND status='draft' AND amount_minor=1800;
+   r:=public.affiliate_batch_command(admin_id,gen_random_uuid(),'batch_status',jsonb_build_object('batch_id',rebuilt_id,'status','submitted','expected_status','draft','expected_amount_minor',1800,'simulation',true));
+   IF r->>'code' IS DISTINCT FROM 'BATCH_TRANSITION_REJECTED' THEN RAISE EXCEPTION 'reapproval bypassed'; END IF;
+   r:=public.affiliate_batch_command(admin_id,gen_random_uuid(),'batch_status',jsonb_build_object('batch_id',rebuilt_id,'status','approved','expected_status','draft','expected_amount_minor',1800,'simulation',true));
+   IF r->>'code' IS DISTINCT FROM 'BATCH_STATUS_SAVED' THEN RAISE EXCEPTION 'reapproval failed'; END IF;
+   RAISE SQLSTATE 'Z0001';
+ EXCEPTION WHEN SQLSTATE 'Z0001' THEN NULL; END;
  PERFORM public.affiliate_finance(admin_id,'batch_status',jsonb_build_object('batch_id',v_batch_id,'status','submitted'));
  PERFORM public.affiliate_finance(admin_id,'batch_status',jsonb_build_object('batch_id',v_batch_id,'status','unknown'));
  BEGIN

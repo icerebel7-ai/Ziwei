@@ -1,6 +1,6 @@
 {
   "project": "Ziwei",
-  "last_updated": "2026-12-25",
+  "last_updated": "2026-12-30",
   "rules": {
     "single_active_feature": true,
     "passing_requires_evidence": true,
@@ -68,6 +68,7 @@
         "沿现有标准启动路径验收，原支付/积分/邀请/分享链路回归通过。"
       ],
       "evidence": [
+        "2026-12-30 #2 本地 PostgreSQL 16 合成 A01/A02：退款撤销未送批次并保留审批历史，36 冲回 18，20 顺延、10 重建再审。双事务提交优先保留原批 unknown，拒绝重送。",
         "2026-12-28：生产双版本升级在隔离数据库验证旧版写入、新命令、前端回退及历史回执。生产主域 dpl_FVSVmJ19bgd8DCodHgPW1zW3oZQS 上线后，生产演练原回执 USD 36 和新回执 USD 18 均已对账。",
         "2026-12-27：后续结算移植到 v1，隔离 PostgreSQL 双回执基线通过迁移前回执重放、并发单次抵扣、双人复核及 USD 36/18 对账，整合未部署。",
         "2026-12-25：独立管理员演练在隔离 Staging 完成双账号浏览器、托管 HTTP 和 19 项 SQL 回归。生产发布计划见 docs/affiliate-rehearsal-rollout.md，未部署生产。",
