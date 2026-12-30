@@ -76,7 +76,7 @@ BEGIN
  IF EXISTS(SELECT 1 FROM public.affiliate_ledger WHERE batch_id=batch_a) THEN RAISE EXCEPTION 'Fixture failure did not release reservations'; END IF;
  r:=public.affiliate_reports(owner_a,'batch_detail',jsonb_build_object('batch_id',batch_a));
  IF r->'items' IS DISTINCT FROM original_items OR r->'composition_complete'<>'true'::jsonb OR r#>>'{batch,status}'<>'failed' THEN RAISE EXCEPTION 'Released batch history was reconstructed from mutable assignments'; END IF;
- PERFORM public.affiliate_finance(admin_id,'create_batch',jsonb_build_object('partner_id',partner_a,'currency','USD','simulation',true,'min_amount',0));
+ PERFORM public.affiliate_finance(admin_id,'create_batch',jsonb_build_object('cutoff_at',now(),'arrival_evidence','Synthetic deposit','partner_id',partner_a,'currency','USD','simulation',true,'min_amount',0));
  SELECT id INTO replacement_batch FROM public.affiliate_batches WHERE partner_id=partner_a AND status='draft';
  IF replacement_batch IS NULL OR replacement_batch=batch_a OR public.affiliate_reports(owner_a,'batch_detail',jsonb_build_object('batch_id',batch_a))->'items' IS DISTINCT FROM original_items THEN RAISE EXCEPTION 'Re-reserving ledger rows changed the failed batch statement'; END IF;
  r:=public.affiliate_reports(owner_a,'batch_detail',jsonb_build_object('batch_id',legacy_batch));

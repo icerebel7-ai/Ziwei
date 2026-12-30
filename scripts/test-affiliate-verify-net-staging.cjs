@@ -271,7 +271,7 @@ async function main() {
   pass('concurrent refund reviews append one reversal and reject unauthorized or changed requests')
 
   const createBatch = { action: 'create_batch', requestId: crypto.randomUUID(),
-    payload: { partner_id: partnerId, currency: 'USD', min_amount: 1, simulation: true } }
+    payload: { cutoff_at: new Date().toISOString(), arrival_evidence: 'Synthetic deposit', partner_id: partnerId, currency: 'USD', min_amount: 1, simulation: true } }
   const creates = await Promise.all([call(admin2.token, createBatch), call(admin2.token, createBatch)])
   assert.deepEqual(creates.map(item => item.body.category).sort(), ['applied', 'replayed'])
   const batch = await ok(db.from('affiliate_batches').select('id,amount_minor').eq('partner_id', partnerId).single())

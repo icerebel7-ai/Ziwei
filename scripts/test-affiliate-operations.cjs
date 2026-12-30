@@ -537,7 +537,7 @@ async function test(name, run) {
       },
     })
     const options = { refresh: async () => { refreshes++ } }
-    const batch = { partnerId: paymentId, currency: ' usd ', minimumMinor: '050' }
+    const batch = { partnerId: paymentId, currency: ' usd ', minimumMinor: '050', cutoffUtc: '2025-02-02T00:00', arrivalEvidence: 'Bank statement' }
     await operations.createBatch(batch, options)
     await operations.createBatch(batch, options)
     const result = await operations.changeBatchStatus({

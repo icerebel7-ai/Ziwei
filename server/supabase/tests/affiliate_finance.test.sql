@@ -26,7 +26,7 @@ BEGIN
    PERFORM public.affiliate_finance(outsider,'admin_overview','{}'); RAISE EXCEPTION 'non-admin allowed';
  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  BEGIN
-   PERFORM public.affiliate_finance(admin_id,'create_batch',jsonb_build_object('partner_id',v_partner_id,'currency','USD','min_amount',0,'simulation',true)); RAISE EXCEPTION 'unknown net batched';
+   PERFORM public.affiliate_finance(admin_id,'create_batch',jsonb_build_object('cutoff_at',now(),'arrival_evidence','Synthetic deposit','partner_id',v_partner_id,'currency','USD','min_amount',0,'simulation',true)); RAISE EXCEPTION 'unknown net batched';
  EXCEPTION WHEN raise_exception THEN IF SQLERRM='unknown net batched' THEN RAISE; END IF; END;
  BEGIN
    PERFORM public.affiliate_finance(admin_id,'verify_net',jsonb_build_object('payment_id',v_payment_id,'currency','USD','gross_minor',10000,'tax_minor',0,'payment_fee_minor',1000,'evidence','SIMULATION')); RAISE EXCEPTION 'missing fx or simulation accepted';
@@ -43,13 +43,13 @@ BEGIN
  r:=public.affiliate_finance(partner_user,'partner_overview','{}');
  IF r#>>'{commissions,0,evidence}' IS NOT NULL THEN RAISE EXCEPTION 'private evidence leaked'; END IF;
  IF (r#>>'{settings,payoutsEnabled}')::boolean THEN RAISE EXCEPTION 'real payouts enabled'; END IF;
- r:=public.affiliate_batch_command(admin_id,batch_request,'create_batch',jsonb_build_object('partner_id',v_partner_id,'currency','USD','min_amount',3500,'simulation',true));
+ r:=public.affiliate_batch_command(admin_id,batch_request,'create_batch',jsonb_build_object('cutoff_at',now(),'arrival_evidence','Synthetic deposit','partner_id',v_partner_id,'currency','USD','min_amount',3500,'simulation',true));
  IF r->>'code' IS DISTINCT FROM 'BATCH_CREATED' THEN RAISE EXCEPTION 'batch command did not apply'; END IF;
- r:=public.affiliate_batch_command(admin_id,batch_request,'create_batch',jsonb_build_object('partner_id',v_partner_id,'currency','USD','min_amount',3500,'simulation',true));
+ r:=public.affiliate_batch_command(admin_id,batch_request,'create_batch',jsonb_build_object('cutoff_at',now(),'arrival_evidence','Synthetic deposit','partner_id',v_partner_id,'currency','USD','min_amount',3500,'simulation',true));
  IF r->>'category' IS DISTINCT FROM 'replayed' OR (SELECT count(*) FROM public.affiliate_batches WHERE partner_id=v_partner_id)<>1 THEN RAISE EXCEPTION 'batch replay created another batch'; END IF;
  SELECT b.id INTO v_batch_id FROM public.affiliate_batches b WHERE b.partner_id=v_partner_id;
  BEGIN
-   PERFORM public.affiliate_finance(admin_id,'create_batch',jsonb_build_object('partner_id',v_partner_id,'currency','USD','simulation',true)); RAISE EXCEPTION 'duplicate batch allowed';
+   PERFORM public.affiliate_finance(admin_id,'create_batch',jsonb_build_object('cutoff_at',now(),'arrival_evidence','Synthetic deposit','min_amount',0,'partner_id',v_partner_id,'currency','USD','simulation',true)); RAISE EXCEPTION 'duplicate batch allowed';
  EXCEPTION WHEN raise_exception THEN IF SQLERRM='duplicate batch allowed' THEN RAISE; END IF; END;
  r:=public.affiliate_batch_command(admin_id,gen_random_uuid(),'batch_status',jsonb_build_object('batch_id',v_batch_id,'status','approved','expected_status','draft','expected_amount_minor',3599,'simulation',true));
  IF r->>'code' IS DISTINCT FROM 'VERSION_CHANGED' OR r->'data'->>'amountMinor' IS DISTINCT FROM '3600' THEN RAISE EXCEPTION 'stale amount approved'; END IF;
@@ -73,10 +73,10 @@ BEGIN
    r:=public.affiliate_finance(partner_user,'partner_overview','{}');
    IF r#>>'{summary,0,eligible_minor}' IS DISTINCT FROM '1800' THEN RAISE EXCEPTION 'wrong refreshed balance'; END IF;
    BEGIN
-     PERFORM public.affiliate_batch_command(admin_id,gen_random_uuid(),'create_batch',jsonb_build_object('partner_id',v_partner_id,'currency','USD','min_amount',2000,'simulation',true));
+     PERFORM public.affiliate_batch_command(admin_id,gen_random_uuid(),'create_batch',jsonb_build_object('cutoff_at',now(),'arrival_evidence','Synthetic deposit','partner_id',v_partner_id,'currency','USD','min_amount',2000,'simulation',true));
      RAISE EXCEPTION 'below threshold batched';
    EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'No eligible amount or below threshold' THEN RAISE; END IF; END;
-   PERFORM public.affiliate_batch_command(admin_id,gen_random_uuid(),'create_batch',jsonb_build_object('partner_id',v_partner_id,'currency','USD','min_amount',1000,'simulation',true));
+   PERFORM public.affiliate_batch_command(admin_id,gen_random_uuid(),'create_batch',jsonb_build_object('cutoff_at',now(),'arrival_evidence','Synthetic deposit','partner_id',v_partner_id,'currency','USD','min_amount',1000,'simulation',true));
    PERFORM public.record_affiliate_provider_event('test_mode','early_'||token,'refund.succeeded','sim_pay_'||token,'refund_'||token,5000,'USD');
    SELECT id INTO STRICT rebuilt_id FROM public.affiliate_batches WHERE partner_id=v_partner_id AND status='draft' AND amount_minor=1800;
    r:=public.affiliate_batch_command(admin_id,gen_random_uuid(),'batch_status',jsonb_build_object('batch_id',rebuilt_id,'status','submitted','expected_status','draft','expected_amount_minor',1800,'simulation',true));
@@ -118,7 +118,7 @@ BEGIN
  VALUES(gen_random_uuid(),customer,'simulation',100,10,'completed','dodo','test_mode','JPY','sim_jpy_'||token,1,'JPY','fulfilled',now());
  IF NOT EXISTS(SELECT 1 FROM public.affiliate_commissions c WHERE c.partner_id=v_partner_id AND c.currency='JPY' AND c.gross_minor IS NULL AND c.state='held') THEN RAISE EXCEPTION 'unsupported currency was converted'; END IF;
  BEGIN
-   PERFORM public.affiliate_finance(admin_id,'create_batch',jsonb_build_object('partner_id',v_partner_id,'currency','JPY','simulation',true)); RAISE EXCEPTION 'unsupported currency batched';
+   PERFORM public.affiliate_finance(admin_id,'create_batch',jsonb_build_object('cutoff_at',now(),'arrival_evidence','Synthetic deposit','min_amount',0,'partner_id',v_partner_id,'currency','JPY','simulation',true)); RAISE EXCEPTION 'unsupported currency batched';
  EXCEPTION WHEN raise_exception THEN IF SQLERRM='unsupported currency batched' THEN RAISE; END IF; END;
  RAISE NOTICE 'affiliate finance core tests passed';
 END $$;

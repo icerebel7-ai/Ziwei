@@ -607,6 +607,13 @@
 
 - #14 集成复验（dd72d08 + 3eb4f39）：基线 init 和隔离支付 smoke 通过。合并后 ./init.sh、operations 30、ORDER_UI=1 POLICY_UI=1 支付窗口（PGlite）、REFUND_PG_BIN 临时 PostgreSQL 17.10 支付窗口、credit-trace、checkout-consent、checkout-ui 全通过。相关迁移顺序至 140000，含 110001。#11 乱序两组 30 积分及 7600 美分。#14 两种锁序各一笔 −10，中断回滚、跨期另批消费、重复驳回、权限、签名先退后付和乱序争议通过。另经 stdin 临时扩展 PG 测试，用同一订单 provider_paid_at 加 336h 前一秒和整点直接调用 private.can_request_refund 得 true/false，full 案申请时间回拨 40 天后全退重放及后续拒付仅冲回 3800 美分、账本净零。仅模拟申请时间跨期，未实跑资金结算，签认与人工复核限制同上。
 
+## #18 财务模拟制单（2026-12-30）
+
+- 起点 827493e，gh #1、#18 无评论，#4/#8/#11/#14 虽开放，集成树已有对应实现。开工 ./init.sh 和隔离支付 smoke 通过。红灯依次为截点前一秒仍入批、请求新增参数仍 HTTP 200、中文财务表单缺 cutoff_at。
+- 管理员 → 订单与测试结算 → 创建模拟结算批次。20261230060000_affiliate_settlement_cutoff.sql 要求 UTC 或带偏移量的截点和公司到账凭证编号，门槛按本批和生效政策取高。只取模拟 USD，锁定同组已成熟且无未决事件的已核分录，保留已知的成熟订单负项以防回拨截点绕过冲回。凭证只进管理员概览。命令按请求参数记指纹，回执含原批号及金额。原注册起 720 小时按渠道成功时间计佣的规则未变。
+- Node 26，隔离 NODE_PATH 安装 PGlite 0.6.4、esbuild、playwright-core、pg。./init.sh、node scripts/test-affiliate-operations.cjs 30 项、ORDER_UI=1 POLICY_UI=1 node scripts/test-payment-window.mjs。A01 36 撤批冲回 18，20 顺延、10 重建并再审批。A03 36 先入批，未成熟负项不抢扣，到期 18 仅一次。A15 1999 留存，2000 含 720h 整点，提前一秒及非法输入拒绝。Edge 本地合成 HTTP 非管理员 403、已支付后同参重放 200 原批、异参 409。中 390px 英 1360px 未决退款排除，2801 门槛报错、2800 成功、刷新保留凭证。
+- REFUND_PG_BIN 指向隔离 PostgreSQL 17.10，test-payment-window.mjs 临时 Unix socket 实例上另跑 test-affiliate-carry.cjs 和 test-affiliate-batch-race.cjs（参数为同实例 socket 目录和端口），负 3000、零顺延、并发一个 2000 草稿、原回单不变，批次竞态通过。ZIWEI_PILOT_TEST_DIR 指向含 PGlite 和 pgvector 的隔离安装，node scripts/test-affiliate-pilot-local.mjs 顺序迁移和环回签名场景通过。
+- 限本地合成，沿用 admin 权限。到账编号由财务填写，未接银行核验。旧调用方需补新字段，迁移依赖既有函数文本。未连远程库、生产或真实资金，D01–D07 未签，D05/D06 正式口径和托管验收待定。
 ## #12 历史订单、原注册证据与跨期退款（2026-12-30）
 
 - 起点 dd72d08，./init.sh 和隔离支付 smoke 通过。5b5996a 增量迁移 20261229120000，5a9d2e4 合入本地 integration/whatsfate-v3.2 827493e，b7a0897 增加逐单规则显示及升级回归。#11 在本地已集成，GitHub 依赖仍 OPEN。
@@ -625,3 +632,8 @@
 - 仅合成环境，未验证托管鉴权、真实邮件或资金，未操作远程库或生产，D01–D07 未签。后续集成复核跨票场景。
 
 - #15 集成复验（2d6ae78 + 3296ffe）通过。沿用 #12 分段升级并按序加入 20261230030000，空合成基表及旧批次升级均通过。./init.sh、PGlite 支付窗口、临时 PostgreSQL 17.10 同开 SUPPORT_UI=1 ORDER_UI=1 POLICY_UI=1 通过，含 A08/A09 两种锁序、签名 HTTP、重复驳回、全退、部分退冻结、A19–21、A22/A24。后台权限 6 项、A14 追溯及充值 UI 通过。仍限本地合成。
+
+- #18 集成复验。合入 #12 2d6ae78 后 A22 升级后测试缺制单依据报 22023，已仅补升级后调用，升级前 A24 保留原请求。再合入 #15 c0fa4d5，复跑 ./init.sh、operations 30、ORDER_UI=1 POLICY_UI=1 支付窗口含 A22/A24 及中英浏览器、隔离 PG 17.10 支付窗口及 carry、batch-race、pilot-local 顺序迁移至 20261230060000 及环回 HTTP 均通过。仅本地合成，限制见上方 #18。
+
+- #18 独立合并复验（c0fa4d5 + 398a088）。前后 ./init.sh、PGlite payment-window 通过，pilot-local 从 schema 顺序到 20261230060000 通过。operations 30 项、临时 PG 17.10 上 payment-window 同开 ORDER_UI、POLICY_UI、SUPPORT_UI 通过，含 A01/A03/A15、720h 边界、A24 旧回单、中文 390 英文 1360 未决退款隔离、错误和刷新。另在关闭临时实例前以连接的 host、port 跑 carry 和 batch-race，负 3000、零结转、单个 2000 草稿及竞态通过。
+- 临时 Node registerHooks 将 policy-ui 的 send 通过 127.0.0.1 随机端口转发给真实 Edge handler 和合成鉴权，单缺或双缺 cutoff_at、arrival_evidence 均 400，非管理员 403，改参 409，同参重放原批 2000 分。旧制单调用方须升级。仅模拟，凭证未核银行，D05/D06 待签认。

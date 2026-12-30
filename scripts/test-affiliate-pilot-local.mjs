@@ -314,7 +314,7 @@ try {
   const maturityId = randomUUID()
   assert.equal((await command('pilot_mature', { payment_id: payment }, maturityId)).category, 'applied')
   assert.equal((await command('pilot_mature', { payment_id: payment }, maturityId)).category, 'replayed')
-  await command('create_batch', { partner_id: partner, currency: 'USD', min_amount: 1, simulation: true })
+  await command('create_batch', { cutoff_at: new Date().toISOString(), arrival_evidence: 'Synthetic deposit', partner_id: partner, currency: 'USD', min_amount: 1, simulation: true })
   const { rows: [batch] } = await p.query('SELECT id, amount_minor FROM public.affiliate_batches WHERE partner_id=$1', [partner])
   const transition = { batch_id: batch.id, expected_amount_minor: Number(batch.amount_minor), simulation: true }
   const rejected = randomUUID()
