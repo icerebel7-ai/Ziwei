@@ -29,11 +29,11 @@ function load(relative, globals = {}) {
 }
 function setup() {
   const calls = []
-  const window = { location: { search: '', protocol: 'https:' }, localStorage: storage(), sessionStorage: storage() }
+  const window = { confirm: () => true, location: { search: '', protocol: 'https:' }, localStorage: storage(), sessionStorage: storage() }
   let handler = body => body.action === 'validate_candidate'
     ? { token: body.code === 'LUNA88' ? TOKEN_A : body.code === 'SOLAR99' ? TOKEN_B : null,
       expires_at: new Date(now + 30 * DAY).toISOString() }
-    : body.action === 'prepare_signup' ? { intent_token: INTENT } : { bound: true, reason: 'bound' }
+    : body.action === 'prepare_signup' ? { intent_token: INTENT, code: 'LUNA88', source: 'link' } : { bound: true, reason: 'bound' }
   const fetch = async (url, options) => {
     const body = JSON.parse(options.body)
     calls.push({ url, body, headers: options.headers })
@@ -116,10 +116,25 @@ function candidate(token) { return { token, expires_at: new Date(now + 30 * DAY)
     assert.equal(index, 3)
     assert.equal(f.api.getStoredAffiliate().token, TOKEN_A)
   })
+  await test('declining the fallback link leaves no email or OAuth binding on retry', async () => {
+    const f = setup()
+    f.window.location.search = '?partner=LUNA88'
+    await f.api.prepareAffiliateSignup()
+    let prompt
+    f.window.confirm = message => { prompt = message; return false }
+    assert.equal(await f.api.prepareAffiliateSignup('UNKNOWN', 'en'), null)
+    assert.match(prompt, /link.*LUNA88/i)
+    await f.api.bindStoredAffiliate('session')
+    assert.ok(!f.calls.some(call => call.body.action === 'bind_signup'))
+  })
   await test('registration sends both candidate token and manual code to trusted server selection', async () => {
     const f = setup(); f.window.location.search = '?partner=LUNA88'; await f.api.captureAffiliateFromUrl()
     f.window.location.search = '?mode=register'
+    f.setHandler(() => ({ intent_token: INTENT, code: 'SOLAR99', source: 'manual' }))
+    let prompt
+    f.window.confirm = message => { prompt = message; return true }
     assert.equal(await f.api.prepareAffiliateSignup('solar99'), INTENT)
+    assert.match(prompt, /手填推广码 SOLAR99/)
     const request = f.calls.find(item => item.body.action === 'prepare_signup')
     assert.equal(request.body.manual_code, 'SOLAR99')
     assert.equal(request.body.candidate_token, TOKEN_A)
@@ -229,7 +244,7 @@ function candidate(token) { return { token, expires_at: new Date(now + 30 * DAY)
     const f = setup(); f.window.location.search = '?partner=LUNA88'
     f.setHandler(() => { throw new Error('temporary network failure') })
     assert.equal(await f.api.captureAffiliateFromUrl(), null)
-    f.setHandler(body => body.action === 'validate_candidate' ? candidate(TOKEN_A) : { intent_token: INTENT })
+    f.setHandler(body => body.action === 'validate_candidate' ? candidate(TOKEN_A) : { intent_token: INTENT, code: 'LUNA88', source: 'link' })
     assert.equal(await f.api.prepareAffiliateSignup(), INTENT)
     assert.equal(f.calls.filter(call => call.body.action === 'validate_candidate').length, 2)
     await f.api.prepareAffiliateSignup()

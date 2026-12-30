@@ -139,19 +139,26 @@ function getSignupIntent(): SignupIntent | null {
   return null
 }
 
-export async function prepareAffiliateSignup(manualCode?: string): Promise<string | null> {
+export async function prepareAffiliateSignup(manualCode?: string, language: 'zh' | 'en' = 'zh'): Promise<string | null> {
   if (!affiliateAttributionEnabled || typeof window === 'undefined') return null
+  clearSignupIntent()
   await captureAffiliateFromUrl()
   // Wait for a validation already started by a landing-page navigation.
   await Promise.allSettled([...pendingCaptures.values()])
   const candidate = getStoredAffiliate()
   const manual = normalizeCode(manualCode)
-  clearSignupIntent()
   if (!candidate && !manual) return null
-  const result = await request<{ intent_token: string | null }>({
+  const result = await request<{ intent_token: string | null; code?: string; source?: string }>({
     action: 'prepare_signup', candidate_token: candidate?.token || null, manual_code: manual,
   })
   if (!result?.intent_token || !UUID.test(result.intent_token)) return null
+  const code = normalizeCode(result.code)
+  if (!code || (result.source !== 'manual' && result.source !== 'link')) return null
+  const link = result.source === 'link'
+  const message = language === 'zh'
+    ? `新账号将永久绑定${link ? '推广链接' : '手填推广码'} ${code}。确定绑定吗？取消将继续注册，不绑定来源。`
+    : `Bind your new account to ${link ? 'referral link' : 'partner code'} ${code}? This cannot be changed. Cancel to continue without a referral.`
+  if (!window.confirm(message)) return null
   const intent = { token: result.intent_token, expires_at: Date.now() + 30 * 60 * 1000 }
   memoryIntent = intent
   try { window.sessionStorage.setItem(INTENT_KEY, JSON.stringify(intent)) } catch { /* Email metadata still carries the intent. */ }
