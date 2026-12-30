@@ -1,4 +1,5 @@
 // Bundle the admin tab locally. Replace only the session, language and network adapters.
+const assert=require('node:assert/strict')
 const {chromium}=require('playwright-core')
 const {build}=require('esbuild')
 const {createRequire}=require('node:module')
@@ -7,11 +8,12 @@ const {readFileSync}=require('node:fs')
 const base=resolve('nextjs')
 const web=createRequire(resolve(base,'package.json'))
 
-module.exports=async function testUI({a,b,query}) {
+module.exports=async function testUI({a,b,query,db,owner,request,draftBatch,created,held}) {
   globalThis.localDb={
     auth:{getUser:async token=>({data:{user:{id:token}}})},
     async rpc(name,{p_actor_id,p_request_id,p_action,p_payload}) {
       const calls={
+        affiliate_batch_command:'select affiliate_batch_command($1,$2,$3,$4) data',
         affiliate_admin_settings_command:'select affiliate_admin_settings_command($1,$2,$3,$4) data',
         affiliate_finance:'select affiliate_finance($1,$2,$3) data',
         affiliate_identity:'select affiliate_identity($1,$2,$3) data',
@@ -22,6 +24,21 @@ module.exports=async function testUI({a,b,query}) {
     }
   }
   await import('../server/supabase/functions/affiliate-commands/index.ts')
+  const send=(actor,changes={},requestId=request)=>handler(new Request('http://127.0.0.1/',{
+    method:'POST',headers:{Authorization:'Bearer '+actor},
+    body:JSON.stringify({action:'create_batch',payload:{...draftBatch,...changes},requestId})
+  }))
+  assert.equal((await send(owner)).status,403)
+  assert.equal((await send(a,{cutoff_at:'2025-02-03T00:00:00Z'})).status,409)
+  const replay=await (await send(a)).json()
+  assert.equal(replay.category,'replayed')
+  assert.deepEqual(replay.data,{batchId:created.id,amountMinor:'2000'})
+  for(const bad of [{min_amount:-1},{min_amount:0.5},{min_amount:null},{cutoff_at:'2099-01-01T00:00:00Z'},
+    {arrival_evidence:'\t\t\t'},{cutoff_at:null},{currency:'JPY'}]){
+    assert.equal((await send(a,bad,crypto.randomUUID())).status,400)
+  }
+  assert.equal((await send(a,{unreviewed:true})).status,409)
+  console.log('Settlement HTTP access, replay and conflict passed')
   const mocks={
     '@/contexts/AuthContext':'export const useAuth=()=>({user:{id:window.actor}})',
     '@/contexts/LanguageContext':'export const useLanguage=()=>({language:window.lang,t:key=>key})',
@@ -82,6 +99,31 @@ module.exports=async function testUI({a,b,query}) {
       } else if(await row.getByRole('button').count()) throw Error('Self-review exposed')
       if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)) throw Error('Overflow')
       console.log(lang,width,'policy UI passed')
+      await db.exec('begin')
+      try {
+        await query("select record_affiliate_provider_event('test_mode',$1,'refund.succeeded',$2,$3,5000,'USD')",
+          [crypto.randomUUID(),'pay_'+held,crypto.randomUUID()])
+        const finance=()=>page.getByRole('tab',{name:lang==='zh'?'订单与测试结算':'Orders and test settlements'}).click()
+        await finance()
+        const form=page.locator('form').filter({hasText:lang==='zh'?'生成模拟批次':'Create simulated batch'})
+        await form.locator('select').selectOption(owner)
+        await form.locator('[name=cutoff_at]').fill('2025-02-02T00:00:00')
+        await form.locator('[name=arrival_evidence]').fill('Bank proof '+lang)
+        const minimum=form.locator('input[type=number]')
+        await db.exec('savepoint before_error')
+        await minimum.fill('2801')
+        await form.locator('button').click()
+        await page.getByRole('alert').waitFor()
+        await db.exec('rollback to before_error')
+        await minimum.fill('2800')
+        await form.locator('button').click()
+        await page.getByRole('status').filter({hasText:'batchCreated'}).waitFor()
+        await load()
+        await finance()
+        await page.getByText('Bank proof '+lang,{exact:true}).waitFor()
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
+        console.log(lang,width,'batch with held sibling, error and reload passed')
+      } finally { await db.exec('rollback') }
       await page.close()
     }
   } finally { await browser.close() }

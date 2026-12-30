@@ -37,7 +37,7 @@ async function run() {
   assert.equal(commissions.filter(c => c.rule_snapshot.first_order).length, 1)
   pass('concurrent identical-time payments generate exactly one first-order snapshot')
   await Promise.all(ids.map(id => result(finance('verify_net', { payment_id: id, currency: 'USD', gross_minor: 10000, tax_minor: 0, payment_fee_minor: 1000, fx_fee_minor: 0, evidence: 'SIMULATION: concurrent test fee evidence', simulation: true }))))
-  const batches = await Promise.all([1, 2].map(() => finance('create_batch', { partner_id: partner, currency: 'USD', min_amount: 0, simulation: true })))
+  const batches = await Promise.all([1, 2].map(() => finance('create_batch', { cutoff_at: new Date().toISOString(), arrival_evidence: 'Synthetic deposit', partner_id: partner, currency: 'USD', min_amount: 0, simulation: true })))
   assert.equal(batches.filter(x => !x.error).length, 1)
   assert.equal(batches.filter(x => x.error).length, 1)
   const firstBatch = (await result(db.from('affiliate_batches').select('*').eq('partner_id', partner)))[0]
@@ -55,7 +55,7 @@ async function run() {
   assert.equal((await result(db.from('affiliate_ledger').select('id').eq('batch_id', firstBatch.id))).length, 0)
   assert.equal((await result(db.from('affiliate_batch_items').select('*').eq('batch_id', firstBatch.id))).length, 2)
   pass('confirmed failure releases funds but preserves historical batch composition')
-  const replay = await result(finance('create_batch', { partner_id: partner, currency: 'USD', simulation: true }))
+  const replay = await result(finance('create_batch', { cutoff_at: new Date().toISOString(), arrival_evidence: 'Synthetic deposit', min_amount: 0, partner_id: partner, currency: 'USD', simulation: true }))
   const secondBatch = replay.batches.find(b => b.partner_id === partner && b.status === 'draft')
   assert.equal(secondBatch.amount_minor, 5400)
   pass('released balance can form a fresh independently audited batch')

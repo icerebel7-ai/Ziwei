@@ -53,8 +53,8 @@ export async function testPolicy({db, query, owner, order}) {
   const verify=(payment,fee)=>query("select affiliate_finance($1,'verify_net',$2)",[a,{
     payment_id:payment.id,currency:'USD',gross_minor:10000,tax_minor:0,payment_fee_minor:fee,
     fx_fee_minor:0,evidence:'SIMULATION: synthetic costs',simulation:true}])
-  const batch=()=>query("select affiliate_batch_command($1,$2,'create_batch',$3)",[a,randomUUID(),
-    {partner_id:owner,currency:'USD',min_amount:0,simulation:true}])
+  const draftBatch={partner_id:owner,currency:"USD",min_amount:0,simulation:true,cutoff_at:"2025-02-02T00:00:00Z",arrival_evidence:"Synthetic bank statement"}
+  const batch=(changes={},request=randomUUID())=>query("select affiliate_batch_command($1,$2,'create_batch',$3)",[a,request,{...draftBatch,...changes}])
   await verify(repeat,5002)
   assert.equal((await overview(owner)).summary[0].eligible_minor,1999)
   await assert.rejects(batch(),/below threshold/)
@@ -70,12 +70,24 @@ export async function testPolicy({db, query, owner, order}) {
       where commission_id=(select id from affiliate_commissions where payment_id='${extra.id}')`)
     assert.equal((await overview(owner)).summary[0].eligible_minor,seconds?1999:2000)
   }
-  await batch()
+  const {cutoff}=await query('select to_jsonb(now()) cutoff')
+  await batch({cutoff_at:cutoff})
   assert.equal((await overview(owner)).batches[0].amount_minor,2000)
   await db.exec('rollback')
-  await batch()
+  await assert.rejects(batch({cutoff_at:'2025-02-01T23:59:59Z'}),/below threshold/)
+  for(const invalid of [{min_amount:-1},{min_amount:1.5},{min_amount:null},{min_amount:'1e3'},
+    {arrival_evidence:'   '},{arrival_evidence:'\t\t\t'},{cutoff_at:null},{cutoff_at:'2099-01-01T00:00:00Z'}]){
+    await assert.rejects(batch(invalid),{code:'22023'})
+  }
+  const request=randomUUID()
+  const receipt=(await batch({},request)).affiliate_batch_command
   const [created]=(await overview(owner)).batches
   assert.equal(created.amount_minor,2000)
+  assert.equal(created.arrival_evidence,undefined)
+  assert.equal((await overview()).batches.find(row=>row.id===created.id).arrival_evidence,draftBatch.arrival_evidence)
+  assert.equal(receipt.data.batchId,created.id)
+  assert.deepEqual((await batch({},request)).affiliate_batch_command.data,receipt.data)
+  assert.equal((await batch({arrival_evidence:'Different receipt'},request)).affiliate_batch_command.category,'conflict')
   const transition=status=>query("select affiliate_finance($1,'batch_status',$2)",[b,{batch_id:created.id,status}])
   await transition('approved')
   await assert.rejects(transition('submitted'),/disabled/)
@@ -111,6 +123,6 @@ export async function testPolicy({db, query, owner, order}) {
   await assert.rejects(batch(),/limit exceeded/)
   console.log('Simulated switch, cycle and batch cap passed')
   if (process.env.POLICY_UI) {
-    await (await import('./test-affiliate-policy-ui.cjs')).default({a,b,query})
+    await (await import('./test-affiliate-policy-ui.cjs')).default({a,b,query,db,owner,request,draftBatch,created,held:another.id})
   }
 }

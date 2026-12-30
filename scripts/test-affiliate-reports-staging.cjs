@@ -48,7 +48,7 @@ async function run() {
     const paymentId = crypto.randomUUID()
     await result(db.from('payment_logs').insert({ id: paymentId, user_id: customer.id, package_id: 'report-simulation', amount: 100, credits: 10, provider: 'dodo', environment: 'test_mode', currency: 'USD', status: 'completed', fulfillment_status: 'fulfilled', provider_payment_id: 'synthetic_report_' + kind + '_' + tag, provider_amount: 100, provider_currency: 'USD', credited_at: new Date(Date.now() - 40 * 86400000).toISOString() }))
     await finance('verify_net', { payment_id: paymentId, currency: 'USD', gross_minor: 10000, tax_minor: 0, payment_fee_minor: 1000, fx_fee_minor: 0, evidence: 'SIMULATION: report fixture net', simulation: true })
-    const overview = await finance('create_batch', { partner_id: id, currency: 'USD', min_amount: 0, simulation: true })
+    const overview = await finance('create_batch', { cutoff_at: new Date().toISOString(), arrival_evidence: 'Synthetic deposit', partner_id: id, currency: 'USD', min_amount: 0, simulation: true })
     return { id, paymentId, batch: overview.batches.find(row => row.partner_id === id && row.status === 'draft') }
   }
   const pa = await partner(a, 'A')
@@ -78,7 +78,7 @@ async function run() {
   assert.equal(after.data.batch.status, 'failed')
   assert.equal(after.data.composition_complete, true)
   assert.deepEqual(after.data.items, initial.data.items)
-  await finance('create_batch', { partner_id: pa.id, currency: 'USD', min_amount: 0, simulation: true })
+  await finance('create_batch', { cutoff_at: new Date().toISOString(), arrival_evidence: 'Synthetic deposit', partner_id: pa.id, currency: 'USD', min_amount: 0, simulation: true })
   assert.deepEqual((await api('batch_detail', { batch_id: pa.batch.id }, a.token)).data.items, initial.data.items)
   pass('failed batch release and new reservation preserve the original historical composition')
 

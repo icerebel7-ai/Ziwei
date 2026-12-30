@@ -66,7 +66,7 @@ async function fixture(db) {
     simulation: true,
   })
   assert.equal(
-    (await command(db, 'create_batch', { partner_id: partner, currency: 'USD', min_amount: 3500 })).category,
+    (await command(db, 'create_batch', { cutoff_at: new Date().toISOString(), arrival_evidence: 'Synthetic deposit', partner_id: partner, currency: 'USD', min_amount: 3500 })).category,
     'applied',
   )
   const refresh = async () =>

@@ -75,15 +75,15 @@ async function run() {
   await rpc('verify_net', { payment_id: paymentId, currency: 'USD', gross_minor: 10000, tax_minor: 0, payment_fee_minor: 1000, fx_fee_minor: 0, evidence: 'SYNTHETIC TEST: fee evidence', simulation: true })
   const commission = (await service.from('affiliate_commissions').select('*').eq('payment_id', paymentId).single()).data
   assert.equal(commission.commission_minor, 3600)
-  await assert.rejects(rpc('create_batch', { partner_id: cfg.fixtures.partnerB, currency: 'USD', min_amount: 0, simulation: true }))
+  await assert.rejects(rpc('create_batch', { cutoff_at: new Date().toISOString(), arrival_evidence: 'Synthetic deposit', partner_id: cfg.fixtures.partnerB, currency: 'USD', min_amount: 0, simulation: true }))
   pass('verified net produces 40% commission; 30-day maturity prevents early batching')
   // Explicit fixture time travel, confined to this synthetic staging order.
   const past = new Date(Date.now() - 40 * 86400000).toISOString()
   await service.from('affiliate_commissions').update({ mature_at: past }).eq('id', commission.id)
   await service.from('affiliate_ledger').update({ available_at: past }).eq('commission_id', commission.id)
   const batches = await Promise.allSettled([
-    rpc('create_batch', { partner_id: cfg.fixtures.partnerB, currency: 'USD', min_amount: 0, simulation: true }),
-    rpc('create_batch', { partner_id: cfg.fixtures.partnerB, currency: 'USD', min_amount: 0, simulation: true }),
+    rpc('create_batch', { cutoff_at: new Date().toISOString(), arrival_evidence: 'Synthetic deposit', partner_id: cfg.fixtures.partnerB, currency: 'USD', min_amount: 0, simulation: true }),
+    rpc('create_batch', { cutoff_at: new Date().toISOString(), arrival_evidence: 'Synthetic deposit', partner_id: cfg.fixtures.partnerB, currency: 'USD', min_amount: 0, simulation: true }),
   ])
   assert.equal(batches.filter(b => b.status === 'fulfilled').length, 1)
   const { data: batch } = await service.from('affiliate_batches').select('*').eq('partner_id', cfg.fixtures.partnerB).eq('status', 'draft').single()
@@ -91,7 +91,7 @@ async function run() {
   await rpc('batch_status', { batch_id: batch.id, status: 'approved' })
   await rpc('batch_status', { batch_id: batch.id, status: 'submitted' })
   await rpc('batch_status', { batch_id: batch.id, status: 'unknown' })
-  await assert.rejects(rpc('create_batch', { partner_id: cfg.fixtures.partnerB, currency: 'USD', simulation: true }))
+  await assert.rejects(rpc('create_batch', { cutoff_at: new Date().toISOString(), arrival_evidence: 'Synthetic deposit', min_amount: 0, partner_id: cfg.fixtures.partnerB, currency: 'USD', simulation: true }))
   await assert.rejects(rpc('batch_status', { batch_id: batch.id, status: 'failed' }))
   await rpc('batch_status', { batch_id: batch.id, status: 'paid_simulated', receipt_reference: 'SYNTHETIC-RECEIPT' })
   pass('concurrent batches reserve once; unknown results stay locked; simulated receipt required')
