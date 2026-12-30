@@ -54,7 +54,7 @@ BEGIN
    AND details#>>'{before,commission_minor}'='3760' AND details#>>'{after,commission_minor}'='3800')<>1
  THEN RAISE EXCEPTION 'correction history missing'; END IF;
  payload:=payload||jsonb_build_object('expected_version',(SELECT review_version FROM affiliate_commissions WHERE payment_id=v_payment_id));
- PERFORM public.affiliate_finance(admin_id,'create_batch',jsonb_build_object('partner_id',v_partner_id,'currency','USD','min_amount',0,'simulation',true));
+ PERFORM public.affiliate_finance(admin_id,'create_batch',jsonb_build_object('cutoff_at',now(),'arrival_evidence','Synthetic deposit','partner_id',v_partner_id,'currency','USD','min_amount',0,'simulation',true));
  r:=public.affiliate_verify_net_command(admin_id,gen_random_uuid(),payload||'{"payment_fee_minor":900}');
  IF r->>'category' IS DISTINCT FROM 'conflict' THEN RAISE EXCEPTION 'batched correction'; END IF;
 END $$;

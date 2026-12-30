@@ -133,9 +133,9 @@ try {
     values ('${legacy}','${legacy}','LEGACY','active','2024-01-01');
     update affiliate_rules set effective_at='2024-01-01' where partner_id is null and created_by is null`)
   const statement=async actor=>(await query("select affiliate_finance($1,'partner_overview') data",[actor])).data
-  async function settle(partner,reference) {
+  async function settle(partner,reference,basis={}) {
     await query("select affiliate_finance($1,'create_batch',$2)",[admin,{
-      partner_id:partner,currency:'USD',min_amount:0,simulation:true}])
+      partner_id:partner,currency:'USD',min_amount:0,simulation:true,...basis}])
     const batchId=(await statement(partner)).batches[0].id
     for(const status of ['approved','submitted','paid_simulated'])
       await query("select affiliate_finance($1,'batch_status',$2)",[reviewer,{
@@ -426,7 +426,7 @@ try {
   await reverse(original,legacy,3800)
   assert.deepEqual((await statement(legacy)).batches,historical.batches)
   console.log('A24 pre-upgrade paid batch, legacy refund and registration repeat passed')
-  const paidBill=await settle(creator,'SIMULATED-A22')
+  const paidBill=await settle(creator,'SIMULATED-A22',{cutoff_at:new Date().toISOString(),arrival_evidence:'Synthetic deposit'})
   assert.equal(paidBill.batches[0].amount_minor,15200)
   await reverse(purchases[3],creator,3800)
   const afterPaid=await statement(creator)

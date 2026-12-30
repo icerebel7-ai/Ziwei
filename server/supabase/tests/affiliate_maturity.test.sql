@@ -30,7 +30,7 @@ BEGIN
  IF r#>>'{summary,0,eligible_minor}' IS DISTINCT FROM '3600' THEN
    RAISE EXCEPTION 'A03 expected 3600 eligible, got %',r->'summary';
  END IF;
- r:=public.affiliate_batch_command(admin_id,batch_request,'create_batch',jsonb_build_object('partner_id',v_partner_id,'currency','USD','min_amount',3500,'simulation',true));
+ r:=public.affiliate_batch_command(admin_id,batch_request,'create_batch',jsonb_build_object('cutoff_at',now(),'arrival_evidence','Synthetic deposit','partner_id',v_partner_id,'currency','USD','min_amount',3500,'simulation',true));
  r:=public.affiliate_finance(partner_user,'partner_overview','{}');
  IF r#>>'{batches,0,amount_minor}' IS DISTINCT FROM '3600' THEN
    RAISE EXCEPTION 'A03 wrong first batch %',r->'batches';
@@ -52,7 +52,7 @@ BEGIN
  batch_request:=gen_random_uuid();
  FOR attempt IN 1..2 LOOP
    r:=public.affiliate_batch_command(admin_id,batch_request,'create_batch',
-     jsonb_build_object('partner_id',v_partner_id,'currency','USD','min_amount',0,'simulation',true));
+     jsonb_build_object('cutoff_at',now(),'arrival_evidence','Synthetic deposit','partner_id',v_partner_id,'currency','USD','min_amount',0,'simulation',true));
    IF r->>'code' IS DISTINCT FROM 'BATCH_CREATED' OR
       (attempt=2 AND r->>'category' IS DISTINCT FROM 'replayed') THEN
      RAISE EXCEPTION 'A03 unexpected command result %',r;

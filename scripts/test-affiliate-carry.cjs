@@ -13,7 +13,7 @@ const user = uid => query(`insert into auth.users(id,email,created_at,email_conf
  values($1,$1::uuid||'@example.invalid',now()-interval '41 days',now(),'{}')`,[uid])
 const overview = async () => (await query("select affiliate_finance($1,'partner_overview','{}') r",[owner])).r
 const batch = client => client.query("select affiliate_batch_command($1,gen_random_uuid(),'create_batch',$2) r",
- [admin,{partner_id:partner,currency:'USD',simulation:true,min_amount:0}])
+ [admin,{cutoff_at: new Date().toISOString(), arrival_evidence: 'Synthetic deposit', partner_id:partner,currency:'USD',simulation:true,min_amount:0}])
 async function earn(dollars, target = partner, referral = code) {
   const customer = id(), payment = id()
   await user(customer)

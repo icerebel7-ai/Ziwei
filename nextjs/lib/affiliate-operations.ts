@@ -148,6 +148,8 @@ interface BatchDraft {
   partnerId: string
   currency: string
   minimumMinor: string
+  cutoffUtc: string
+  arrivalEvidence: string
 }
 
 interface BatchStatusDraft {
@@ -486,8 +488,12 @@ export function createAffiliateOperations(deps: AffiliateOperationsDeps): Affili
     const partnerId = input.partnerId.trim().toLowerCase()
     const currency = input.currency.trim().toUpperCase()
     const minimum = amount(input.minimumMinor)
-    if (!UUID.test(partnerId) || !CURRENCY.test(currency) || minimum === null) return invalidDraft()
-    return submit('create_batch', { partner_id: partnerId, currency, min_amount: minimum, simulation: true }, options)
+    const evidence = input.arrivalEvidence.trim()
+    const cutoff = Date.parse(input.cutoffUtc + 'Z')
+    if (!UUID.test(partnerId) || currency !== 'USD' || minimum === null
+      || !Number.isFinite(cutoff) || cutoff > Date.now() || evidence.length < 3 || evidence.length > 500) return invalidDraft()
+    return submit('create_batch', { partner_id: partnerId, currency, min_amount: minimum,
+      cutoff_at: new Date(cutoff).toISOString(), arrival_evidence: evidence, simulation: true }, options)
   }
 
   async function changeBatchStatus(input: BatchStatusDraft, options: VerifyNetOptions = {}) {
