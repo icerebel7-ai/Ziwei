@@ -1,4 +1,10 @@
 # 项目进度
+## #16 部分退款及拒付（2026-12-30）
+
+- 87e8418 合入集成 6bff0ab。客服查询原单后凭渠道资料填写去重累计损失、剩余净额、费用候选和凭证，仅管理员、test_mode USD。迁移 20261230040000，原批积分按累计比例四舍五入，原批不足拒绝，未归因订单净额填 0。重叠范围需人工核实，服务器校验上下界，费用候选不可中途切换。均为隔离假设，D01–D07 未签，未连接托管服务或真实资金。
+- 红绿记录：缺少 RPC、390px 找不到累计损失输入、已核重叠仍冻结导致可用 −38 而非 −57，逐项修复。签名回环 HTTP 两次各退 25，冻结 10 分恢复至 7 再至 5，累计冲回 950 再至 1900 美分。原净额 95，半退按比例和保留费用分别剩佣 19 和 18，重送及同损拒付先终态后开案未重扣，原模拟回单不改，可用 −57 再至 −77。A22 原截止前一秒未付与已付回归保留，注册起 720 小时按渠道成功时刻。
+- 复验用 ./init.sh、#8 隔离依赖加 SUPPORT_UI=1 NODE_PATH 指向临时 node_modules 运行 node scripts/test-payment-window.mjs，Chrome 中英 390px 权限、差异拒绝、纠正、刷新。另临时安装 pg 和 @embedded-postgres/darwin-x64 18.4，运行该包 scripts/hydrate-symlinks.js，REFUND_PG_BIN 指向其 native/bin 运行同脚本，含 A09 两种锁序。仅合成身份、私有 socket 和本地 SQL，真实渠道费用、托管权限及完整跨端验收待复核。
+
 
 ## #8 分范围规则提案与复核（2026-12-30）
 
@@ -637,3 +643,5 @@
 
 - #18 独立合并复验（c0fa4d5 + 398a088）。前后 ./init.sh、PGlite payment-window 通过，pilot-local 从 schema 顺序到 20261230060000 通过。operations 30 项、临时 PG 17.10 上 payment-window 同开 ORDER_UI、POLICY_UI、SUPPORT_UI 通过，含 A01/A03/A15、720h 边界、A24 旧回单、中文 390 英文 1360 未决退款隔离、错误和刷新。另在关闭临时实例前以连接的 host、port 跑 carry 和 batch-race，负 3000、零结转、单个 2000 草稿及竞态通过。
 - 临时 Node registerHooks 将 policy-ui 的 send 通过 127.0.0.1 随机端口转发给真实 Edge handler 和合成鉴权，单缺或双缺 cutoff_at、arrival_evidence 均 400，非管理员 403，改参 409，同参重放原批 2000 分。旧制单调用方须升级。仅模拟，凭证未核银行，D05/D06 待签认。
+
+- #16 独立集成复验（6bff0ab + 70cba89）。合并前后 ./init.sh、PGlite payment-window 通过。pilot-local 从 schema 顺序重放至 20261230060000（含 040000），签名回环通过。隔离 PostgreSQL 18.4 同开 SUPPORT_UI、ORDER_UI、POLICY_UI，A09 双锁序、A22 未付与已付、D04 两单分别冲回 USD 19/20、剩 USD 19/18、同损拒付去重、已付批次回单不变、#18 截止重放与退款隔离、中英 390px 客服差异纠正与刷新通过。batch-race 首跑 42P01，测试基表漏载退款依赖，仅同步 payment-window 的三项迁移后 batch-race 和 carry 通过。限本地合成，重叠仍需人工核实，费用方案未签认。
