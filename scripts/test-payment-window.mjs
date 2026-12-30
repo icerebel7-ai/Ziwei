@@ -21,7 +21,7 @@ await db.exec(`
   ${read('migrations/20260901_credit_ledger.sql').split('CREATE OR REPLACE FUNCTION')[0]}
 `)
 for (const file of readdirSync(new URL('migrations/', root)).sort()) {
-  if (/^(20260901153148|20260902042017|20261[012].*affiliate|20261229090000)/.test(file)) {
+  if (/^(20260901153148|20260902042017|20261[012].*affiliate|20261229090000|20261229130000)/.test(file)) {
     try { await db.exec(read('migrations/' + file)) }
     catch (e) { throw Error(file + ': ' + e.message) }
   }
