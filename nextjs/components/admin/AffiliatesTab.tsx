@@ -5,9 +5,10 @@ import { RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { useAuth } from '@/contexts/AuthContext'
 import { useLanguage } from '@/contexts/LanguageContext'
 import * as api from '@/api/affiliate'
-import type { AffiliateOverview, AffiliatePartner, BatchStatus, CommissionMode, PartnerStatus } from '@/types/affiliate'
+import type { AffiliateOverview, AffiliatePartner, BatchStatus, PartnerStatus } from '@/types/affiliate'
 import { Field, FinanceLists, Panel, selectClass, SimulationNotice, statusLabel } from '@/components/partner/AffiliateViews'
 import PaymentProcessingStatus from './PaymentProcessingStatus'
 import AffiliateUserSearch from './AffiliateUserSearch'
@@ -15,12 +16,18 @@ import AffiliatePilotScenario from './AffiliatePilotScenario'
 import { formatExactMinor } from '@/lib/affiliate-batch-csv'
 import { affiliateOperationMessageKey, type AffiliateCommandResult } from '@/lib/affiliate-operations'
 import { affiliateOperations } from '@/api/affiliate-operations'
+import AffiliatePolicyPanel from './AffiliatePolicyPanel'
 import AffiliateVerifyNetPanel from './AffiliateVerifyNetPanel'
 
 const statuses: PartnerStatus[] = ['pending', 'active', 'suspended', 'terminated']
 const batchStatuses: BatchStatus[] = ['draft', 'approved', 'submitted', 'unknown', 'failed', 'paid_simulated']
 
 export default function AffiliatesTab() {
+  const { user } = useAuth()
+  return user ? <AffiliateWorkspace key={user.id} /> : null
+}
+
+function AffiliateWorkspace() {
   const { language, t } = useLanguage()
   const zh = language === 'zh'
   const [data, setData] = useState<AffiliateOverview | null>(null)
@@ -33,11 +40,6 @@ export default function AffiliatesTab() {
   const [userId, setUserId] = useState('')
   const [code, setCode] = useState('')
   const [status, setStatus] = useState<PartnerStatus>('pending')
-  const [rulePartner, setRulePartner] = useState('')
-  const [first, setFirst] = useState('')
-  const [repeat, setRepeat] = useState('')
-  const [mode, setMode] = useState<CommissionMode>('first_only')
-  const [months, setMonths] = useState('')
   const [policy, setPolicy] = useState<Record<string, string>>({ withdrawal: 'unconfirmed', bank: 'unconfirmed', partner_transfer: 'unconfirmed' })
   const [batchPartner, setBatchPartner] = useState('')
   const currency = 'USD'
@@ -74,15 +76,6 @@ export default function AffiliatesTab() {
   }, [language])
 
   useEffect(() => { void load(); return () => { sequence.current++ } }, [load])
-  useEffect(() => {
-    if (!data) return
-    const rule = [...data.rules].filter(row => row.partner_id === (rulePartner || null)).sort((a, b) => b.effective_at.localeCompare(a.effective_at))[0]
-    setFirst(rule ? String(rule.first_bps / 100) : '')
-    setRepeat(rule ? String(rule.repeat_bps / 100) : '')
-    setMode(rule?.mode || 'first_only')
-    setMonths(rule?.months ? String(rule.months) : '')
-  }, [rulePartner, data])
-
   const clearAffiliateScope = (message = '') => {
     sequence.current++
     setLoading(false)
@@ -136,7 +129,10 @@ export default function AffiliatesTab() {
             <Button variant="ghost" className="mt-2 min-h-11" onClick={() => choosePartner(row)}>{zh ? '编辑资格' : 'Edit access'}</Button></div>)}</div>}</Panel>
           <Panel title={zh ? '开通或更新达人资格' : 'Create or update partner access'}><AffiliateUserSearch language={language} onSelect={selected => setUserId(selected.id)} /><form onSubmit={event => submitCommand(event, () => affiliateOperations.savePartner({ userId, code, status }, { refresh: () => load(true) }))} className="grid gap-4 md:grid-cols-2"><Field label={zh ? '网站用户 ID' : 'Website user ID'}><Input required value={userId} onChange={event => setUserId(event.target.value)} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" pattern="[0-9a-fA-F-]{36}" /></Field><Field label={zh ? '专属推广码' : 'Partner code'} hint={zh ? '4–64 位字母、数字、下划线或短横线。' : '4–64 letters, digits, underscores or hyphens.'}><Input required minLength={4} maxLength={64} pattern="[A-Za-z0-9_-]{4,64}" value={code} onChange={event => setCode(event.target.value)} /></Field><Field label={zh ? '合作状态' : 'Partner status'}><select className={selectClass} value={status} onChange={event => setStatus(event.target.value as PartnerStatus)}>{statuses.map(item => <option key={item} value={item}>{statusLabel(item, language)}</option>)}</select></Field><div className="flex items-end"><Button type="submit">{busy ? (zh ? '保存中…' : 'Saving…') : (zh ? '保存资格' : 'Save access')}</Button></div></form></Panel>
         </TabsContent>
-        <TabsContent value="rules" className="space-y-5"><Panel title={zh ? '测试订单规则配置' : 'Test order commission rules'}><p className="mb-4 text-sm leading-relaxed text-gray-400">{zh ? '当前仅用于测试，不代表正式合作条款已获确认。规则更新用于之后的新测试订单，包括已有客户的未来订单；历史佣金不重算。未设置达人专属规则时采用全局默认。' : 'These rules are for testing and do not confirm final partnership terms. Changes apply to future test orders, including future orders from existing customers. Historical commissions keep their original rules. Partners without an override use the global default.'}</p><form className="grid gap-4 md:grid-cols-2" onSubmit={event => submitCommand(event, () => affiliateOperations.saveRule({ partnerId: rulePartner, firstPercent: first, repeatPercent: repeat, mode, months }, { refresh: () => load(true) }))}><Field label={zh ? '规则对象' : 'Applies to'}><select className={selectClass} value={rulePartner} onChange={event => setRulePartner(event.target.value)}><option value="">{zh ? '全局默认' : 'Global default'}</option>{partnerOptions}</select></Field><Field label={zh ? '复购模式' : 'Repeat purchase mode'}><select className={selectClass} value={mode} onChange={event => setMode(event.target.value as CommissionMode)}><option value="first_only">{zh ? '仅首单' : 'First purchase only'}</option><option value="limited">{zh ? '限期复购' : 'Limited repeat purchases'}</option><option value="lifetime">{zh ? '无固定期限' : 'No fixed end date'}</option></select></Field><Field label={zh ? '首单佣金比例（%）' : 'First purchase commission (%)'}><Input required type="number" min="0" max="100" step="0.01" value={first} onChange={event => setFirst(event.target.value)} /></Field><Field label={zh ? '复购佣金比例（%）' : 'Repeat purchase commission (%)'}><Input required type="number" min="0" max="100" step="0.01" value={repeat} onChange={event => setRepeat(event.target.value)} /></Field>{mode === 'limited' && <Field label={zh ? '复购期限（月）' : 'Repeat purchase term (months)'}><Input required type="number" min="1" max="120" step="1" value={months} onChange={event => setMonths(event.target.value)} /></Field>}<div className="flex items-end"><Button type="submit">{zh ? '保存测试规则' : 'Save test rules'}</Button></div></form></Panel>
+        <TabsContent value="rules" className="space-y-5">
+          <AffiliatePolicyPanel zh={zh} partners={partners} policies={data.policies ?? []}
+            submit={(action, payload) => submitCommand(null, () =>
+              affiliateOperations.changePolicy(action, payload, { refresh: () => load(true) }))} />
           <Panel title={zh ? '费用承担草案' : 'Draft fee policy'}><p className="mb-4 text-sm text-gray-400">{zh ? '此处仅保存待确认的合作配置，不启用真实付款，也不自动改变已记账金额。' : 'These draft settings do not enable real payouts or rewrite recorded amounts.'}</p><form className="grid gap-4 md:grid-cols-2" onSubmit={event => submitCommand(event, () => affiliateOperations.saveFeeDraft(policy, { refresh: () => load(true) }))}>{([['withdrawal', zh ? '平台提现费' : 'Platform withdrawal fee'], ['bank', zh ? '银行收款费' : 'Bank receiving fee'], ['partner_transfer', zh ? '达人转账费' : 'Partner transfer fee']] as const).map(([key, label]) => <Field key={key} label={label}><select className={selectClass} value={policy[key]} onChange={event => setPolicy(current => ({ ...current, [key]: event.target.value }))}><option value="unconfirmed">{zh ? '待确认' : 'Unconfirmed'}</option><option value="company">{zh ? '公司承担（草案）' : 'Company pays (draft)'}</option><option value="partner">{zh ? '达人承担（草案）' : 'Partner pays (draft)'}</option></select></Field>)}<div className="flex items-end"><Button type="submit">{zh ? '保存费用草案' : 'Save draft fee policy'}</Button></div></form></Panel>
         </TabsContent>
         <TabsContent value="finance" className="space-y-5">{process.env.NEXT_PUBLIC_AFFILIATE_PILOT_ONLY !== 'true' && <Panel title={zh ? '付款事实同步' : 'Payment reconciliation'}><p className="mb-4 text-sm text-gray-400">{zh ? '从已核验付款记录重试同步佣金任务。此操作不会再次扣款，也不会将未知净额视为已核实。' : 'Retry commission processing from verified payment records. This does not charge customers again or treat unknown net amounts as verified.'}</p><Button variant="secondary" onClick={() => void submitCommand(null, () => affiliateOperations.syncPayments({ refresh: () => load(true), newIntent: true }))}>{zh ? '重试付款记录同步' : 'Retry payment reconciliation'}</Button></Panel>}<PaymentProcessingStatus data={data} language={language} /><FinanceLists data={data} admin partnerLabels={Object.fromEntries(partners.map(row => [row.id, row.code]))} />
@@ -144,7 +140,7 @@ export default function AffiliatesTab() {
 
           <Panel title={zh ? '审核测试退款 / 争议事件' : 'Review a test refund / dispute event'}><p className="mb-4 text-sm leading-relaxed text-gray-400">{zh ? '先核对原订单及支付平台事件，再输入该订单截至本次的累计退款金额，使用原订单币种的最小单位。已有佣金按原记录冲回；未知或未解决事件继续冻结。' : 'Check the original order and payment provider event first. Enter the cumulative refunded gross amount in the original currency minor units. Commissions reverse against their original records; unresolved events remain held.'}</p><form className="grid gap-4 md:grid-cols-2" onSubmit={event => submitCommand(event, () => affiliateOperations.reviewEvent({ eventId, refundedMinor: refunded, evidence: refundEvidence }, { refresh: () => load(true) }))}><Field label={zh ? '待审核事件' : 'Event to review'}><select required className={selectClass} value={eventId} onChange={event => setEventId(event.target.value)}><option value="">{zh ? '请选择' : 'Select an event'}</option>{data.events.filter(row => !row.resolved).map(row => <option key={row.id} value={row.id}>{row.event_type} · {row.provider_payment_id}</option>)}</select></Field><Field label={zh ? '累计退款金额（最小单位）' : 'Cumulative refunded gross (minor units)'}><Input type="number" min="0" max={Number.MAX_SAFE_INTEGER} step="1" value={refunded} onChange={event => setRefunded(event.target.value)} /></Field><Field label={zh ? '审核凭据 / 说明' : 'Review evidence / notes'}><Input required minLength={3} maxLength={1000} value={refundEvidence} onChange={event => setRefundEvidence(event.target.value)} /></Field><div className="flex items-end"><Button type="submit">{zh ? '审核测试事件' : 'Review test event'}</Button></div></form></Panel>
           <AffiliateVerifyNetPanel commissions={data.commissions} disabled={loading || busy} onBusyChange={setBusy} onScopeLost={clearAffiliateScope} refresh={load} />
-          <Panel title={zh ? '创建模拟月结批次' : 'Create a simulated settlement'}><form className="grid gap-4 md:grid-cols-2" onSubmit={event => submitCommand(event, () => affiliateOperations.createBatch({ partnerId: batchPartner, currency, minimumMinor: minimum || '0' }, { refresh: () => load(true) }))}><Field label={zh ? '达人' : 'Partner'}><select required className={selectClass} value={batchPartner} onChange={event => setBatchPartner(event.target.value)}><option value="">{zh ? '请选择' : 'Select a partner'}</option>{partnerOptions}</select></Field><Field label={zh ? '结算币种（首期仅 USD）' : 'Settlement currency (USD only)'}><Input readOnly value={currency} /></Field><Field label={zh ? '本批次最低金额（最小单位）' : 'Minimum amount for this batch (minor units)'} hint={zh ? '仅用于本次测试，不设定正式合作门槛。' : 'For this test only; this does not set the final partner threshold.'}><Input required type="number" min="0" step="1" max={Number.MAX_SAFE_INTEGER} value={minimum} onChange={event => setMinimum(event.target.value)} /></Field><div className="flex items-end"><Button type="submit">{zh ? '生成模拟批次' : 'Create simulated batch'}</Button></div></form></Panel>
+          <Panel title={zh ? '创建模拟结算批次' : 'Create a simulated settlement'}><form className="grid gap-4 md:grid-cols-2" onSubmit={event => submitCommand(event, () => affiliateOperations.createBatch({ partnerId: batchPartner, currency, minimumMinor: minimum || '0' }, { refresh: () => load(true) }))}><Field label={zh ? '达人' : 'Partner'}><select required className={selectClass} value={batchPartner} onChange={event => setBatchPartner(event.target.value)}><option value="">{zh ? '请选择' : 'Select a partner'}</option>{partnerOptions}</select></Field><Field label={zh ? '结算币种（首期仅 USD）' : 'Settlement currency (USD only)'}><Input readOnly value={currency} /></Field><Field label={zh ? '本批次最低金额（最小单位）' : 'Minimum amount for this batch (minor units)'} hint={zh ? '不得低于已生效的测试门槛。' : 'The active test policy sets the minimum floor.'}><Input required type="number" min="0" step="1" max={Number.MAX_SAFE_INTEGER} value={minimum} onChange={event => setMinimum(event.target.value)} /></Field><div className="flex items-end"><Button type="submit">{zh ? '生成模拟批次' : 'Create simulated batch'}</Button></div></form></Panel>
           <Panel title={zh ? '更新测试批次状态' : 'Update a test batch'}><form className="grid gap-4 md:grid-cols-2" onSubmit={event => submitCommand(event, () => {
               const reviewed = data.batches.find(batch => batch.id === batchId)
               return affiliateOperations.changeBatchStatus({ batchId, status: batchStatus, receiptReference: receipt, expectedStatus: reviewed?.status ?? '', expectedAmountMinor: reviewed?.amount_minor ?? -1 }, { refresh: () => load(true) })

@@ -24,12 +24,14 @@ export interface AffiliateTransportResponse<T> {
   error: AffiliateOperationError | null
 }
 
-type AffiliateAction = 'verify_net' | 'save_settings' | 'admin_upsert' | 'save_rules' | 'review_event' | 'release_hold' | 'create_batch' | 'batch_status' | 'sync_payments' | 'pilot_scenario' | 'pilot_event' | 'pilot_mature'
+type AffiliateAction = 'propose_policy' | 'approve_policy' | 'verify_net' | 'save_settings' | 'admin_upsert' | 'save_rules' | 'review_event' | 'release_hold' | 'create_batch' | 'batch_status' | 'sync_payments' | 'pilot_scenario' | 'pilot_event' | 'pilot_mature'
 const SUCCESS_CODE: Record<AffiliateAction, string> = {
   verify_net: 'NET_VERIFIED',
   save_settings: 'FEE_DRAFT_SAVED',
   admin_upsert: 'PARTNER_SAVED',
   save_rules: 'RULE_SAVED',
+  propose_policy: 'RULE_SAVED',
+  approve_policy: 'RULE_SAVED',
   review_event: 'EVENT_REVIEWED',
   release_hold: 'HOLD_RELEASED',
   create_batch: 'BATCH_CREATED',
@@ -186,6 +188,7 @@ export interface AffiliateOperations {
   reviewEvent(input: ReviewEventDraft, options?: VerifyNetOptions): Promise<AffiliateCommandResult<AffiliateOverview>>
   releaseHold(input: ReleaseHoldDraft, options?: VerifyNetOptions): Promise<AffiliateCommandResult<AffiliateOverview>>
   savePartner(input: PartnerDraft, options?: VerifyNetOptions): Promise<AffiliateCommandResult<AffiliateOverview>>
+  changePolicy(action: 'propose_policy' | 'approve_policy', input: Record<string, unknown>, options: VerifyNetOptions): Promise<AffiliateCommandResult<AffiliateOverview>>
   saveRule(input: RuleDraft, options?: VerifyNetOptions): Promise<AffiliateCommandResult<AffiliateOverview>>
   restoreAccess(): void
   saveFeeDraft(input: Record<string, string>, options?: VerifyNetOptions): Promise<AffiliateCommandResult<AffiliateOverview>>
@@ -775,7 +778,7 @@ export function createAffiliateOperations(deps: AffiliateOperationsDeps): Affili
     batchDetail, exportBatch, uploadReceipt,
     listReceipts: batchId => resource('affiliate-receipts', { action: 'list', batch_id: batchId }, 'RECEIPTS_LISTED'),
     downloadReceipt: receiptId => resource('affiliate-receipts', { action: 'download', receipt_id: receiptId }, 'RECEIPT_DOWNLOADED'),
-    verifyNet, saveFeeDraft, savePartner, saveRule, reviewEvent, releaseHold, createBatch, changeBatchStatus, restoreAccess: () => { blocked.delete(deps.identity?.()) } }
+    changePolicy: submit, verifyNet, saveFeeDraft, savePartner, saveRule, reviewEvent, releaseHold, createBatch, changeBatchStatus, restoreAccess: () => { blocked.delete(deps.identity?.()) } }
 }
 
 

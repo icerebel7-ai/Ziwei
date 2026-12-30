@@ -10,11 +10,11 @@ const publicActions = new Set(['validate_candidate', 'prepare_signup'])
 const identityActions = new Set(['pilot_access', 'me', 'admin_list', 'admin_upsert', 'bind_signup', ...publicActions])
 const reportActions = new Set(['admin_users', 'batch_detail'])
 const financeActions = new Set([
-  'admin_overview', 'partner_overview', 'save_rules', 'verify_net',
+  'admin_overview', 'partner_overview', 'save_rules', 'propose_policy', 'approve_policy', 'verify_net',
   'create_batch', 'batch_status', 'save_settings',
   'review_event', 'sync_payments', 'release_hold',
 ])
-const settingsCommands = new Set(['admin_upsert', 'save_rules', 'save_settings'])
+const settingsCommands = new Set(['admin_upsert', 'save_rules', 'propose_policy', 'approve_policy', 'save_settings'])
 const reviewCommands = new Set(['review_event', 'release_hold'])
 const batchCommands = new Set(['create_batch', 'batch_status'])
 const remainingCommands = new Set(['sync_payments', ...pilotActions])
@@ -116,7 +116,7 @@ serve(async (req) => {
         console.error('affiliate command failed', { action, code: command.error.code })
         if (command.error.code === '42501') return jsonError('Access denied', 403, 'FORBIDDEN', commandRequestId)
         if (command.error.code === '53000') return jsonError('Too many requests. Please try again later.', 429, 'RATE_LIMITED', commandRequestId)
-        if (['22023', '22P02', '23514', '23505', '23503', 'P0001'].includes(command.error.code)) {
+        if (['22023', '22003', '22007', '22008', '22P02', '23514', '23505', '23503', 'P0001'].includes(command.error.code)) {
           return jsonError('Request could not be applied. Check the values and current status.', 400, 'INVALID_COMMAND', commandRequestId)
         }
         return jsonError('Could not confirm the command outcome. Retry the same request.', 500, 'COMMAND_OUTCOME_UNCONFIRMED', commandRequestId)
@@ -155,7 +155,7 @@ serve(async (req) => {
       console.error('affiliate operation failed', { action, code: error.code })
       if (error.code === '42501') return jsonError('Access denied', 403)
       if (error.code === '53000') return jsonError('Too many requests. Please try again later.', 429)
-      if (['22023', '22P02', '23514', '23505', '23503', 'P0001'].includes(error.code)) {
+      if (['22023', '22003', '22007', '22008', '22P02', '23514', '23505', '23503', 'P0001'].includes(error.code)) {
         return jsonError('Request could not be applied. Check the values and current status.', 400)
       }
       return jsonError('Could not complete the operation. Please retry.', 500)
