@@ -1,5 +1,11 @@
 # 项目进度
 
+## #2 未送批次退款撤销（2026-12-30）
+
+- integration/whatsfate-v3.2 d0058bd。仅修改渠道事件 RPC 中的批次更新，保留试点检查。未送批次沿用 failed，释放整批并保留原明细、审批审计。已提交转 unknown，不改历史未知批次。
+- ./init.sh 通过。隔离 PostgreSQL 16（禁网络、48132 私有 socket，合成 Auth/Profile/payment_logs，测试库 restricted=false）运行分销迁移。affiliate_finance 新断言先报 unsent batch not released，迁移后通过，含 36−18、20 顺延、10 重建、拒绝旧页、重复事件与再审批。affiliate_refund_fact_guard、affiliate_dispute_event_order、affiliate_pilot_isolation 均通过。
+- A02 复验用空测试库执行 affiliate_finance.test.sql 到首次批准重放后结束 DO 并提交。会话 A 在事务内用 affiliate_batch_command 提交 approved 3600；B 调 record_affiliate_provider_event 退款 5000，pg_blocking_pids 确认 B 等 A 后提交 A。结果 unknown|3600|1|VERSION_CHANGED（原批、金额、锁定分录数、旧页重送）。现有模拟路径以批次 UUID 定位，独立出款参考号仍待付款任务。未改计佣规则、演练 UI 或签认 D01–D07。
+
 ## 分销整合版双版本发布（2026-12-28）
 
 - 将旧 Web 与新命令、回执、签名入口分开。生产只增加新路由和 v2 签名 RPC，旧入口与既有专用回执可供 Web 回退。
