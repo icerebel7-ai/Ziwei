@@ -97,3 +97,33 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.reconcile_order_loss(uuid,bigint,bigint,text,text) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.reconcile_order_loss(uuid,bigint,bigint,text,text) TO authenticated;
+
+-- Exempt only reviewed overlap from the blanket hold. New unresolved events,
+-- conflicts, bad timestamps and blocked payment facts still independently hold.
+DO $$
+DECLARE
+ body text:=pg_get_functiondef('private.affiliate_payment_has_unresolved_events(uuid)'::regprocedure);
+ anchor text:='WHERE p.id=p_payment_id)' ;
+BEGIN
+ IF array_length(string_to_array(body,anchor),1)<>2 THEN RAISE EXCEPTION 'Unexpected overlap predicate'; END IF;
+ EXECUTE replace(body,anchor,'WHERE p.id=p_payment_id AND NOT EXISTS(
+   SELECT FROM private.order_losses o WHERE o.payment_id=p.id AND o.refunds>0 AND o.disputes>0))');
+END $$;
+
+-- Legacy review has no fee choice or lot adjustment. Keep it for ordinary
+-- full refunds and historical finance-only fixtures.
+CREATE FUNCTION private.require_order_loss_review() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ IF NEW.refunded_gross_minor>OLD.refunded_gross_minor
+   AND EXISTS(SELECT FROM public.credit_lots WHERE payment_id=NEW.payment_id)
+   AND (NEW.refunded_gross_minor<NEW.gross_minor OR OLD.refunded_gross_minor>0
+    OR EXISTS(SELECT FROM public.affiliate_provider_events e JOIN public.payment_logs p
+     ON p.provider_payment_id=e.provider_payment_id AND p.environment=e.environment
+     WHERE p.id=NEW.payment_id AND e.event_type IN ('dispute.accepted','dispute.expired','dispute.lost')))
+   AND NOT EXISTS(SELECT FROM private.order_losses WHERE payment_id=NEW.payment_id AND total=NEW.refunded_gross_minor)
+ THEN RAISE EXCEPTION 'Order loss reconciliation required'; END IF;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER require_order_loss_review BEFORE UPDATE OF refunded_gross_minor ON public.affiliate_commissions
+FOR EACH ROW EXECUTE FUNCTION private.require_order_loss_review();

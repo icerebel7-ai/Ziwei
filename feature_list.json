@@ -13,6 +13,7 @@
     "passing": "要求的验证已经通过，并且证据已经记录。"
   },
   "features": [
+    {"id":"wf32-16","status":"passing","description":"部分退款和拒付按累计核实损失复算原批积分及佣金","evidence":"87e8418 + 6bff0ab，./init.sh、SUPPORT_UI=1 本地支付窗口与隔离 PG 18.4 双事务 A09、A22、D04 19 和 18 独立候选、重叠及已付负余额通过，详见 claude-progress.md #16。"},
     {"id":"wf32-18","status":"passing","description":"财务按截止时刻、到账凭证、达人、币种和有效门槛制单，按请求返回原批","evidence":"57344da 合入 2d6ae78 和 c0fa4d5 后复验 A01、A03、A15，隔离 PG 17.10 并发与结转、PGlite、HTTP 403/409 和同参重放、中 390 英 1360 未决退款排除及刷新通过。398a088 独立复验另测旧制单缺字段 HTTP 400。仅模拟，详见 claude-progress.md #18。"},
     {"id":"wf32-12","status":"passing","description":"保留旧单、原回单与注册时刻，跨期退款按原快照冲回","evidence":"827493e + 6488e40 空库及升级、PG 17.10 双锁序通过，集成后 ./init.sh、operations 30、A14 及本地 ORDER_UI=1 POLICY_UI=1 node scripts/test-payment-window.mjs 通过。A22 已付未付各冲回 3800 美分，A24 旧版 20% 冲回 1900，升级保留原单与批次，缺证待核、刷新和中英切换见 claude-progress.md #12。"},
     {"id":"wf32-15","status":"passing","description":"管理员匹配邮件及站内退款、查原单和凭证并跟踪结案","evidence":"2d6ae78 + 3296ffe 集成复验含 A22、A24 及三套 UI 通过，827493e 上 ./init.sh、隔离 PGlite 与 PostgreSQL 17.10 支付窗口 A08/A09、SUPPORT_UI=1 中英 390px、用户订单与权限验证通过。详见 claude-progress.md，仅本地合成。"},
