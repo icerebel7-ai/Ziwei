@@ -13,7 +13,7 @@
     "passing": "要求的验证已经通过，并且证据已经记录。"
   },
   "features": [
-    {"id":"wf32-11","status":"passing","description":"注册起 720 小时内按渠道成功时间逐笔计佣并展示首购及复购","evidence":"本地 scripts/test-payment-window.mjs A19–A21，四笔一人 USD 152，ORDER_UI=1 中英 390px 错误重试和刷新通过，详见 claude-progress.md #11。"},
+    {"id":"wf32-11","status":"passing","description":"注册起 720 小时内按渠道成功时间逐笔计佣并展示首购及复购","evidence":"本地 scripts/test-payment-window.mjs A19–A21，四笔一人 USD 152，乱序签名通知及截止先报两组各三单 30 积分、首复购共 7600 美分，A14 复验通过，ORDER_UI=1 中英 390px 错误重试和刷新通过，详见 claude-progress.md #11。"},
     {"id":"wf32-13","status":"passing","description":"A14 套餐与条款确认、逐批扣分和本人消费追溯","evidence":"8af6641 上 ./init.sh、test-checkout-consent.mjs、test-checkout-ui.cjs、test-credit-trace.mjs 和 test-payment-window.mjs 通过。8af6641 + e85cf36 集成复验同组通过，含顺序迁移与签名支付。仅本地合成，详见 claude-progress.md #13。"},
     {"id":"wf32-7","status":"passing","description":"新客确认来源并在注册时一次绑定","evidence":"本地合成 A05、A17、A18，affiliate_signup_source.test.sql、支付窗口、客户端 20 项及 390px 中英确认与取消，详见 claude-progress.md #7。D01 待签。"},
     {"id":"wf32-10","status":"passing","description":"A07 按单核费、凭证和版本化更正","evidence":"本地 scripts/test-payment-window.mjs 含 affiliate_fee_review，100−5=95，佣金38，未知费用不入应付。客户端30项和中英面板检查详见 claude-progress.md #10。"},
