@@ -91,6 +91,8 @@ export interface AffiliatePolicy {
 }
 
 export interface AffiliateOverview {
+  registration_count?: number
+  verified_buyers?: number
   policies?: AffiliatePolicy[]
   current_policy?: Pick<AffiliatePolicy, 'rate_bps' | 'window_hours' | 'freeze_hours'> | null
   settings: {

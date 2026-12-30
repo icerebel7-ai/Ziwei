@@ -18,7 +18,7 @@ function RuleSnapshot({ snapshot, zh }: { snapshot: Record<string, unknown>; zh:
   const rawRate = String(snapshot.rate_bps ?? '')
   const rate = /^[0-9]{1,5}$/.test(rawRate) && BigInt(rawRate) <= BigInt(10000)
     ? (BigInt(rawRate) / BigInt(100)).toString() + '.' + (BigInt(rawRate) % BigInt(100)).toString().padStart(2, '0') + '%' : '—'
-  const modes: Record<string, [string, string]> = { first_only: ['仅首单', 'First purchase only'], limited: ['限期复购', 'Limited repeat purchases'], lifetime: ['无固定期限', 'No fixed end date'] }
+  const modes: Record<string, [string, string]> = { registration: ['注册窗口内复购', 'Repeat purchases within registration window'], first_only: ['仅首单', 'First purchase only'], limited: ['限期复购', 'Limited repeat purchases'], lifetime: ['无固定期限', 'No fixed end date'] }
   const mode = modes[String(snapshot.mode)]?.[zh ? 0 : 1] || (zh ? '待核实' : 'Unverified')
   const scalar = (value: unknown) => typeof value === 'string' || typeof value === 'number' ? String(value) : '—'
   const fields = [

@@ -155,6 +155,76 @@ try {
   assert.equal((await mismatch.send(undefined,{total_amount:1}))[0],409)
   await mismatch.check(0,0,null)
   console.log('Amount mismatch rejected before grant')
+  // Replay the installed global default before any scoped policy takes effect.
+  const creator=randomUUID(), reviewer=randomUUID()
+  await db.exec(`insert into profiles(id,role) values ('${creator}','user'),('${reviewer}','admin');
+    insert into affiliate_partners(id,user_id,code,status,created_at)
+    values ('${creator}','${creator}','WINDOW','active','2024-01-01');
+    update affiliate_rules set effective_at='2024-01-01' where partner_id is null and created_by is null`)
+  const statement=async actor=>(await query("select affiliate_finance($1,'partner_overview') data",[actor])).data
+  const purchases=[]
+  for(const time of ['01T00:00:00','08T00:00:00','15T00:00:00','30T23:59:59','31T00:00:00','31T00:00:01']) {
+    const payment=await order('2025-01-'+time+'Z',null,purchases[0]?.user,creator)
+    purchases.push(payment)
+    assert.deepEqual(await payment.send(),ok)
+    await payment.check(purchases.length<=4?1:0,purchases.length*10)
+  }
+  async function verify(payment) {
+    const {result}=await query('select affiliate_verify_net_command($1,$2,$3) result',[reviewer,randomUUID(),{
+      payment_id:payment.id,currency:'USD',gross_minor:10000,tax_minor:0,payment_fee_minor:500,
+      fx_fee_minor:0,evidence:'private-cost',simulation:true}])
+    return result.category
+  }
+  for(const payment of purchases.slice(0,4)) assert.equal(await verify(payment),'applied')
+  const late=await order('2025-02-01T00:00:00Z',null,null,creator)
+  assert.deepEqual(await late.send(),ok)
+  await late.check(0)
+  const bill=await statement(creator)
+  assert.equal(bill.registration_count,2)
+  assert.equal(bill.verified_buyers,1)
+  assert.deepEqual(bill.current_policy,{rate_bps:4000,window_hours:720,freeze_hours:720})
+  assert.equal(bill.commissions.filter(c=>c.rule_snapshot.first_order).length,1)
+  assert.equal(bill.commissions.find(c=>c.rule_snapshot.first_order).payment_id,purchases[0].id)
+  assert.equal(bill.commissions.length,4)
+  assert.equal(bill.summary[0].verified_minor,15200)
+  for(const row of bill.commissions) {
+    assert.equal(row.commission_minor,3800)
+    assert.equal(row.rule_snapshot.mode,'registration')
+    assert.equal(row.rule_snapshot.window_hours,720)
+    assert.equal(Date.parse(row.mature_at)-Date.parse(row.paid_at),2592000000)
+  }
+  assert.equal(JSON.stringify(bill).includes('private-cost'),false)
+  assert.ok((await statement(owner)).commissions.every(c=>c.partner_id===owner))
+  if (process.env.ORDER_UI) await createRequire(import.meta.url)('./test-registration-orders-ui.cjs')(bill,creator)
+  console.log('A19 four purchases, one customer and A20 inclusive start, exclusive cutoff passed')
+  for(const cutoffFirst of [false,true]) {
+    const cutoff=await order('2025-01-31T00:00:00Z',null,null,creator)
+    const last=await order('2025-01-30T23:59:59Z',null,cutoff.user,creator)
+    const first=await order('2025-01-01T00:00:00Z',null,cutoff.user,creator)
+    if(cutoffFirst) assert.deepEqual(await cutoff.send(),ok)
+    assert.deepEqual(await last.send(),ok)
+    assert.equal(await verify(last),'applied')
+    const before=(await statement(creator)).commissions.find(c=>c.payment_id===last.id)
+    assert.equal(before.commission_minor,3800)
+    assert.equal(before.rule_snapshot.first_order,true)
+    const initial=await first.send()
+    const replay=await first.send(randomUUID())
+    const verified=await verify(first)
+    assert.deepEqual({initial,replay,verified},{initial:ok,replay:ok,verified:'applied'})
+    if(!cutoffFirst) assert.deepEqual(await cutoff.send(),ok)
+    await cutoff.check(0,30)
+    await first.check(1,30)
+    await last.check(1,30)
+    const rows=(await statement(creator)).commissions.filter(c=>[first.id,last.id,cutoff.id].includes(c.payment_id))
+    assert.equal(rows.length,2)
+    assert.equal(rows.reduce((total,c)=>total+c.commission_minor,0),7600)
+    for(const row of rows) {
+      assert.equal(row.state,'verified')
+      assert.equal(row.commission_minor,3800)
+      assert.equal(row.rule_snapshot.first_order,row.payment_id===first.id)
+    }
+  }
+  console.log('A19–21 reversed notifications with cutoff first or last, 30 credits and 7600 cents passed')
   const partner=randomUUID()
   await db.exec(`insert into profiles(id) values ('${partner}');
     insert into affiliate_partners(id,user_id,code,status) values ('${partner}','${partner}','POLICY','active');
