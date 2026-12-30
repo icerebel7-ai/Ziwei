@@ -15,6 +15,14 @@
   "features": [
     {"id":"wf32-9","status":"passing","description":"分销签名支付一次履约与注册 720 小时窗口","evidence":"scripts/test-payment-window.mjs，A06/A21 和原支付 SQL 本地通过，详见 claude-progress.md #9"},
     {
+      "id": "affiliate-v32-003",
+      "priority": 1,
+      "area": "affiliate",
+      "title": "A03 负项随原订单成熟后抵扣一次",
+      "status": "passing",
+      "evidence": ["本地隔离 affiliate_maturity.test.sql 首批 USD 36，次批 USD 18，重放后余额 0。详见 claude-progress.md #3。"]
+    },
+    {
       "id": "affiliate-staging-001",
       "priority": 1,
       "area": "affiliate",
