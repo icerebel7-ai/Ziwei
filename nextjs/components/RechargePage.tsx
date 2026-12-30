@@ -9,7 +9,9 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { toast } from 'sonner'
 import { ArrowLeft, CreditCard, Sparkles, Check, Loader2, RefreshCw, TriangleAlert, Zap } from 'lucide-react'
+import { offerVersion } from '@/lib/checkoutTerms'
 import { RECHARGE_PACKAGES } from '@/lib/utils'
+import CreditUsage from './CreditUsage'
 import { paymentApi } from '@/api'
 import { usePaymentReconciliation } from '@/hooks/usePaymentReconciliation'
 import { recordAnalyticsEvent } from '@/lib/analytics/events'
@@ -20,6 +22,9 @@ export default function RechargePage() {
   const { language, t } = useLanguage()
 
   const [loadingPackageId, setLoadingPackageId] = useState<string | null>(null)
+  const [accepted, setAccepted] = useState<string | null>(null)
+  const [termsChanged, setTermsChanged] = useState(false)
+  const confirmationKey = (pkg: typeof RECHARGE_PACKAGES[0]) => `${user?.id}/${offerVersion(pkg)}`
   const checkoutAttempt = useRef<{ packageId: string; id: string } | null>(null)
 
   useEffect(() => {
@@ -48,13 +53,21 @@ export default function RechargePage() {
       return
     }
 
+    if (accepted !== confirmationKey(pkg)) return
     setLoadingPackageId(pkg.id)
 
     try {
       if (!checkoutAttempt.current || checkoutAttempt.current.packageId !== pkg.id) {
         checkoutAttempt.current = { packageId: pkg.id, id: crypto.randomUUID() }
       }
-      const { data, error } = await paymentApi.createCheckout(pkg.id, checkoutAttempt.current.id)
+      const { data, error } = await paymentApi.createCheckout(pkg.id, checkoutAttempt.current.id, offerVersion(pkg))
+      if (error?.code === 'TERMS_CHANGED') {
+        checkoutAttempt.current = null
+        setAccepted(null)
+        setTermsChanged(true)
+        setLoadingPackageId(null)
+        return
+      }
       if (error || !data?.checkoutUrl) throw new Error(error?.message || 'Failed to create checkout')
       window.location.assign(data.checkoutUrl)
     } catch (error) {
@@ -101,6 +114,8 @@ export default function RechargePage() {
             : 'Each full reading uses 10 credits. Credits never expire.'}
         </p>
 
+        <CreditUsage key={user.id} userId={user.id} zh={language === 'zh'} />
+
         {reconciliation.state !== 'idle' && (
           <div
             className="mb-8 flex flex-col gap-3 rounded-xl border border-yellow-400/30 bg-yellow-400/10 p-4 text-sm text-yellow-100 sm:flex-row sm:items-center sm:justify-between"
@@ -141,6 +156,11 @@ export default function RechargePage() {
           </div>
         )}
 
+        {termsChanged && (
+          <p role="alert" className="mb-6 text-center text-yellow-300">
+            {language === 'zh' ? '套餐或条款已更新，请刷新页面并重新确认。' : 'The offer or terms changed. Please refresh and confirm again.'}
+          </p>
+        )}
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6">
           {RECHARGE_PACKAGES.map((pkg, index) => (
             <motion.div
@@ -191,11 +211,32 @@ export default function RechargePage() {
                     {language === 'zh' ? '每次约' : 'About'} ${(pkg.price / (pkg.credits / 10)).toFixed(2)}
                   </p>
 
+                  <div className={`mt-4 text-left text-sm ${pkg.popular ? 'text-gray-800' : 'text-gray-200'}`}>
+                    <p>
+                      <a className="underline" href="/terms" target="_blank" rel="noopener">{language === 'zh' ? '服务条款' : 'Terms of Service'}</a>
+                      {' · '}
+                      <a className="underline" href="/refund" target="_blank" rel="noopener">{language === 'zh' ? '退款政策' : 'Refund Policy'}</a>
+                    </p>
+                    <label className="flex min-h-11 items-center gap-2 py-2">
+                      <input type="checkbox" className="size-5 shrink-0"
+                        disabled={loadingPackageId !== null}
+                        checked={accepted === confirmationKey(pkg)}
+                        onChange={event => {
+                          setAccepted(event.target.checked ? confirmationKey(pkg) : null)
+                          checkoutAttempt.current = null
+                        }}
+                      />
+                      {language === 'zh'
+                        ? `我确认购买 ${pkg.credits} 积分并同意以上条款和退款政策。`
+                        : `I confirm this ${pkg.credits}-credit purchase and agree to the terms and refund policy.`}
+                    </label>
+                  </div>
+
                   <Button
                     variant={pkg.popular ? 'accent' : 'secondary'}
                     className="w-full mt-4"
                     onClick={() => handleCheckout(pkg)}
-                    disabled={loadingPackageId !== null || reconciliation.paymentId !== null}
+                    disabled={accepted !== confirmationKey(pkg) || loadingPackageId !== null || reconciliation.paymentId !== null}
                     aria-busy={loadingPackageId === pkg.id}
                   >
                     {loadingPackageId === pkg.id ? (

@@ -571,3 +571,12 @@
 - 未验托管环境或真实资金。已入批、退损、冻结不开放直接更正，凭证沿用引用。迁移依赖既有命令定义锚点，变化时中止。D01–D07 仍待签。
 
 - #10 集成复验（a164b83 + f2dd0cf）：./init.sh、operations 30、POLICY_UI=1 顺序迁移及支付政策、中英面板、fee_review 和 command_verify_net 通过。独立 PGlite 追加断言验证重放后仅一笔 +40 美分佣金差额、一次更正审计，漏费、混币、越权拒绝。#7 重放及三组身份 SQL 再过。限模拟，未签认。
+
+## #13 A14 套餐确认与积分消费明细（2026-12-30）
+
+- 起点 373ef75，先跑 ./init.sh 和隔离 test-payment-window.mjs，后快进合入 #7、#10 至 8af6641。红灯为未确认仍返回 200、消费 metadata 为空、充值页缺确认框及明细。真实入口为 /recharge → payment-checkout 和 divination-draw 使用的 consume_credits。
+- 20261229130000 迁移保留原订单空确认，服务端记录服务条款与退款政策日期、套餐、币种、价格、积分及确认时刻。更新法律文本时同步更新 nextjs/lib/checkoutTerms.ts 与 payment-checkout 的日期。旧确认不得取回不同版本的收银台。已签发的外部链接不在本地撤销范围内。
+- 保留分享奖励依赖的单笔 −10 流水，metadata.allocations 记录有序批次及扣量。原有不可还原消费标记 reconciliation_required，未猜测批次。充值页按 RLS 分页展示本人明细。隔离试验用 Node 26、独立 NODE_PATH 指向安装 @electric-sql/pglite@0.6.4、esbuild、playwright-core 的 node_modules 和本机 Chrome。
+- node scripts/test-credit-trace.mjs 验证先购后赠、同类 FIFO、3+3+4、余额 14→4、冻结不足回滚、幂等冲突和越权拒绝。node scripts/test-checkout-consent.mjs 以合成 Auth、PostgREST 和渠道适配器验证 401、旧版或换包 409、保存、重放与唯一键冲突分支。node scripts/test-checkout-ui.cjs 用本地实际组件和合成网络检查中文 390px、英文 1360px，覆盖错误、刷新清空确认、明细和历史待核。
+- 仅本地合成验证。未访问托管库、真实资金及生产，未代签 D01–D07。#9 仍为开放依赖，已集成本地实现，保持注册起 [0,720h) 按渠道付款成功时刻判定。
+- 8af6641 上最终 ./init.sh、上述三组 A14 及 node scripts/test-payment-window.mjs 均通过，含 A05/A18、A06/A21、A17、政策与费用 SQL。

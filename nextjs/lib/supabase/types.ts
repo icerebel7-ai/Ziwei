@@ -145,6 +145,20 @@ export type Database = {
         }
         Relationships: []
       }
+      credit_ledger: {
+        Row: {
+          id: string
+          user_id: string
+          kind: string
+          created_at: string
+          delta: number
+          balance_after: number
+          metadata: { allocations?: { lot_id: string; credits: number }[] }
+        }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       payment_logs: {
         Row: {
           id: string
@@ -158,6 +172,8 @@ export type Database = {
           provider_payment_id: string | null
           provider_checkout_session_id: string | null
           checkout_started_at: string | null
+          checkout_terms_version: string | null
+          checkout_terms_accepted_at: string | null
           provider_product_id: string | null
           provider_webhook_id: string | null
           currency: string
@@ -176,6 +192,8 @@ export type Database = {
           provider_payment_id?: string | null
           provider_checkout_session_id?: string | null
           checkout_started_at?: string | null
+          checkout_terms_version?: string | null
+          checkout_terms_accepted_at?: string | null
           provider_product_id?: string | null
           provider_webhook_id?: string | null
           currency?: string
@@ -188,6 +206,8 @@ export type Database = {
           provider_payment_id?: string | null
           provider_checkout_session_id?: string | null
           checkout_started_at?: string | null
+          checkout_terms_version?: string | null
+          checkout_terms_accepted_at?: string | null
           provider_product_id?: string | null
           provider_webhook_id?: string | null
           currency?: string

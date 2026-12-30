@@ -2,6 +2,7 @@
 
 import { useLanguage } from '@/contexts/LanguageContext'
 import { ArrowLeft } from 'lucide-react'
+import { termsDate, refundDate } from '@/lib/checkoutTerms'
 import Link from 'next/link'
 
 type LegalPage = 'terms' | 'privacy' | 'refund'
@@ -14,7 +15,7 @@ const content: Record<LegalPage, { zh: string; en: string; titleZh: string; titl
   terms: {
     titleZh: '服务条款',
     titleEn: 'Terms of Service',
-    lastUpdated: '2026-09-01',
+    lastUpdated: termsDate,
     zh: `
 ## 1. 服务概述
 
@@ -405,7 +406,7 @@ For privacy-related inquiries:
   refund: {
     titleZh: '退款政策',
     titleEn: 'Refund Policy',
-    lastUpdated: '2026-05-27',
+    lastUpdated: refundDate,
     zh: `
 ## 1. 概述
 

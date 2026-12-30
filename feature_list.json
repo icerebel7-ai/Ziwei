@@ -13,6 +13,7 @@
     "passing": "要求的验证已经通过，并且证据已经记录。"
   },
   "features": [
+    {"id":"wf32-13","status":"passing","description":"A14 套餐与条款确认、逐批扣分和本人消费追溯","evidence":"8af6641 上 ./init.sh、test-checkout-consent.mjs、test-checkout-ui.cjs、test-credit-trace.mjs 和 test-payment-window.mjs 通过。仅本地合成，详见 claude-progress.md #13。"},
     {"id":"wf32-7","status":"passing","description":"新客确认来源并在注册时一次绑定","evidence":"本地合成 A05、A17、A18，affiliate_signup_source.test.sql、支付窗口、客户端 20 项及 390px 中英确认与取消，详见 claude-progress.md #7。D01 待签。"},
     {"id":"wf32-10","status":"passing","description":"A07 按单核费、凭证和版本化更正","evidence":"本地 scripts/test-payment-window.mjs 含 affiliate_fee_review，100−5=95，佣金38，未知费用不入应付。客户端30项和中英面板检查详见 claude-progress.md #10。"},
     {"id":"affiliate-v32-008","priority":1,"area":"affiliate","title":"分范围规则双人复核、按渠道付款时间生效与模拟结算约束","status":"passing","evidence":["scripts/test-payment-window.mjs 含 A15、A24 相关合成业务回归与 POLICY_UI 中英复核，详见 claude-progress.md #8。正式参数及托管验收另行签认。"]},
