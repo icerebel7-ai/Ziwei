@@ -26,6 +26,7 @@ import UsersTab from './UsersTab'
 import KnowledgeTab from './KnowledgeTab'
 import PromptsTab from './PromptsTab'
 import ArticlesTab from './ArticlesTab'
+import SupportRefund from './SupportRefund'
 import PaymentTab from './PaymentTab'
 import AnalyticsTab from './analytics/AnalyticsTab'
 import type { AnalyticsDays } from '@/api/admin'
@@ -194,6 +195,7 @@ export default function AdminPage() {
             <ArticlesTab />
           </TabsContent>
           <TabsContent value="payments">
+            <SupportRefund key={user.id} zh={language === 'zh'} />
             <PaymentTab />
           </TabsContent>
           {rehearsalEnabled && <TabsContent value="rehearsal"><AffiliateRehearsal key={user.id} userId={user.id} /></TabsContent>}

@@ -606,3 +606,10 @@
 - 仅本地合成。close_order_refund 限 service_role 凭证结案，不发起退款。有佣金先沿用现有财务复核，无佣金需单一匹配的全额成功事实。复杂冲突留待人工核对。渠道事实测试启用本地 AFFILIATE_ENABLED，托管环境、客服后续工单、真实资金和生产均未验证，D01–D07 未签。
 
 - #14 集成复验（dd72d08 + 3eb4f39）：基线 init 和隔离支付 smoke 通过。合并后 ./init.sh、operations 30、ORDER_UI=1 POLICY_UI=1 支付窗口（PGlite）、REFUND_PG_BIN 临时 PostgreSQL 17.10 支付窗口、credit-trace、checkout-consent、checkout-ui 全通过。相关迁移顺序至 140000，含 110001。#11 乱序两组 30 积分及 7600 美分。#14 两种锁序各一笔 −10，中断回滚、跨期另批消费、重复驳回、权限、签名先退后付和乱序争议通过。另经 stdin 临时扩展 PG 测试，用同一订单 provider_paid_at 加 336h 前一秒和整点直接调用 private.can_request_refund 得 true/false，full 案申请时间回拨 40 天后全退重放及后续拒付仅冲回 3800 美分、账本净零。仅模拟申请时间跨期，未实跑资金结算，签认与人工复核限制同上。
+
+### 2026-12-30 #15 客服匹配与结案
+- 本树基线与收尾 integration/whatsfate-v3.2 均为 827493e，含 #14（GitHub 依赖仍 open）。基线和收尾 ./init.sh、隔离 node scripts/test-payment-window.mjs 均通过。沿用注册起 720 小时按渠道付款成功时间，A19–21 回归通过。
+- /admin 支付页 → 退款客服。现有 admin 角色按待处理列表或站内订单 UUID 查原单，邮件人工录入当前账户邮箱和凭证编号。站内证据用原单、登录人和服务端受理时间。共享 #14 原子冻结，结案记录操作者与独立凭证。无转账，部分退款、拒付或冲突交财务。邮箱变更或特殊申诉须人工核对。
+- Node 26，NODE_PATH 指向隔离安装 @electric-sql/pglite@0.6.4、pg、esbuild、playwright-core。SUPPORT_UI=1 REFUND_PG_BIN=<本地 PostgreSQL 17.10 bin> node scripts/test-payment-window.mjs 通过。仅临时 Unix socket、回环 HTTP 签名 webhook、真实 SQL，Chrome 390px 中英文组件经本地 RPC 桥验证普通用户拒绝、错邮箱、受理、重载待办、驳回。红测依次捕获缺 RPC、邮箱未拦截、无队列、缺界面及渠道金额缺失。
+- A08/A09 双事务两种锁序、336h 前一秒及截止、跨期、先退后付和乱序争议通过。10 积分重复申请固定首次时间与证据，驳回两次余额 10，全退两次余额 0，本人订单可查结果。部分退 2500 分保持 pending，拒绝两种结案。退款后同损拒付仅冲 3800 分。node scripts/test-checkout-ui.cjs、test-credit-trace.mjs、test-admin-affiliate-access.cjs（均在 scripts/）通过。
+- 仅合成环境，未验证托管鉴权、真实邮件或资金，未操作远程库或生产，D01–D07 未签。后续集成复核跨票场景。
