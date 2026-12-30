@@ -669,3 +669,9 @@
 - A19 注册 2、已核 1 人、首购及三次复购共 USD 152；注册起 720 小时按渠道付款成功时间，截止及之后不计佣，期外首购发 10 积分。A20–22/A24、D04 回归通过。限本地合成，未验证托管、生产或真实资金，未签 D01–D07。迁移依赖已有函数文本锚点，变化时中止。应先升级 SQL 再更新页面，否则缺身份快照时页面拒绝显示。
 
 - #22 集成复验（283e893 + 5278957）。保留 time 元素及 UTC 秒、合并两组 ORDER_UI 断言。init、operations 30、pilot-local 全序至 100000、23 SQL 和回环、双引擎 payment-window、batch-race 通过。A12/A13 中英 320/390/820/1360 刷新、剪贴板失败手选、切号、暂停无链接、-USD 38.00、空态及 23:59:59 UTC，A19 四单一人、#17 与 A10 回归通过。限合成，暂停需刷新，先部署 SQL。
+
+### 2026-12-30 #23 推广转化
+- 基线及收尾 integration/whatsfate-v3.2 c9a2ce9 已含 #22。真实 ?partner= → validate_candidate，签发成功写私有点击，浏览器随机 UUID 只落摘要。运营订单与测试结算及 /partner 共用 affiliate_finance 的角色范围和 FinanceLists。已核测试订单按币种、账户去重，部分退损取已核剩余净额，缺依据时净额待核，全退移出有效统计。未改变归属、佣金快照和付款规则。
+- Node 26，临时 npm prefix 安装 @electric-sql/pglite@0.6.4、@electric-sql/pglite-pgvector、esbuild、playwright-core，NODE_PATH 指向其 node_modules，ZIWEI_PILOT_TEST_DIR 指向 prefix。先 ./init.sh 和 node scripts/test-payment-window.mjs。红测见 HTTP 无 traffic、浏览器无访客标识、RPC 无 conversions、界面无统计区域及候选清理后点击 3→0。最终 ./init.sh，node scripts/test-{affiliate-referral,affiliate-operations,admin-affiliate-access}.cjs 各自运行 21/30/6 通过，node scripts/test-affiliate-pilot-local.mjs --all-sql 顺序到 110000、23 SQL 与回环通过。
+- ORDER_UI=1 POLICY_UI=1 node scripts/test-payment-window.mjs 通过。签名通知、复购全退重放 A23 注册恒 8，人数/单数/USD 净额/佣金 2/3/275/110 → 2/2/180/72 → 1/1/85/34。事务内 EUR 85/34 与 USD 190/76 分列。3 点击 2 访客清理后保留。回环 401/403 及伪造范围、达人中英 320/390/820/1360 错误重试、刷新净额 380→285、切号，运营中 390 英 1360 重载通过。A19–21 注册起 720 小时按渠道付款成功时刻含起不含止，A24 保留旧单规则。
+- 仅本地合成 Auth、PGlite 及浏览器，未接远程、生产、真实资金，未签 D01–D07。先迁移再部署前端，函数文本锚点变化会中止。仅回填尚存候选，已清理历史不可恢复。无标识只计点击，清存储或换设备会分作新访客，访客数不是实名人数。

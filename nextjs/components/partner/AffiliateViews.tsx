@@ -48,15 +48,34 @@ export function FinanceLists({ data, admin = false, partnerLabels = {} }: { data
   const zh = language === 'zh'
   const amount = (value: number | null, currency: string) =>
     admin || value == null ? money(value, currency, language) : formatExactMinor(String(value), currency)
+  const { traffic, conversions } = data
+  const performance = zh ? '推广转化' : 'Referral performance'
   const empty = zh ? '暂无记录' : 'No records yet'
   return <div className="space-y-5">
+    {traffic && conversions && <div role="region" aria-label={performance}>
+      <Panel title={performance}>
+        <p className="text-purple-200">{zh
+          ? `点击 ${traffic.clicks} · 访客 ${traffic.visitors} · 注册 ${traffic.registrations}`
+          : `Clicks ${traffic.clicks} · Visitors ${traffic.visitors} · Registrations ${traffic.registrations}`}</p>
+        <p className="my-3 text-sm text-gray-400">{zh
+          ? '累计有效链接点击。访客仅按可识别浏览器去重。已核测试订单按币种统计，付费人数按账户去重，全退订单剔除。'
+          : 'All valid link clicks. Visitors count identifiable browsers only. Verified test orders exclude full refunds. Buyers count once per account in each currency.'}</p>
+        {!conversions.length && <p className="text-sm text-gray-400">{empty}</p>}
+        {conversions.map(row => <dl key={row.currency} className="grid grid-cols-2 gap-3 border-t border-white/10 py-3 text-sm md:grid-cols-4">
+          {[[zh ? '付费人数' : 'Buyers', row.buyers], [zh ? '有效订单' : 'Valid orders', row.orders],
+            [zh ? '净额' : 'Net revenue', amount(row.net_minor, row.currency)],
+            [zh ? '佣金' : 'Commission', amount(row.commission_minor, row.currency)]
+          ].map(([label, value]) => <div key={label}><dt className="text-gray-400">{row.currency} · {label}</dt><dd className="tabular-nums">{value}</dd></div>)}
+        </dl>)}
+      </Panel>
+    </div>}
     <Panel title={zh ? '按币种核对' : 'Balances by currency'}>
       {!data.summary.length ? <p className="text-sm text-gray-400">{empty}</p> : <div className="grid gap-3 md:grid-cols-2">{data.summary.map(row => <div key={row.currency} className="rounded-lg border border-white/10 p-4"><p className="mb-3 font-medium text-purple-200">{row.currency}</p><dl className="grid grid-cols-2 gap-x-3 gap-y-3 text-sm">{[[zh ? '已核实佣金' : 'Verified commission', amount(row.verified_minor, row.currency)], [zh ? '成熟净余额' : 'Mature net balance', amount(row.eligible_minor, row.currency)], [zh ? '模拟已付' : 'Simulated paid', amount(row.paid_minor, row.currency)], [zh ? '累计冲回' : 'Total reversals', amount(admin ? row.clawback_minor : -row.clawback_minor, row.currency)], [zh ? '待核订单' : 'Pending orders', String(row.pending_count)]].map(([label, value]) => <div key={label}><dt className="text-gray-400">{label}</dt><dd className="mt-1 break-words font-medium tabular-nums text-white">{value}</dd></div>)}</dl></div>)}</div>}
     </Panel>
     {admin && <Panel title={zh ? '公司留存核对' : 'Company retention reconciliation'}><p className="mb-4 text-sm leading-relaxed text-gray-400">{zh ? '下列金额尚未扣除公司承担的平台汇总提现、银行和达人转账费用；最终到手金额及比例仍待核实，不能将其视为利润。' : 'These amounts exclude aggregate withdrawal, bank and partner transfer costs borne by the company. Final cash retained and its percentage await verification; these amounts are not profit.'}</p>{!data.summary.length ? <p className="text-sm text-gray-400">{empty}</p> : <div className="grid gap-3 md:grid-cols-2">{data.summary.map(row => <dl key={row.currency} className="space-y-3 rounded-lg border border-white/10 p-4 text-sm"><div className="flex justify-between gap-3"><dt className="text-gray-400">{zh ? '已核实净额' : 'Verified net'}</dt><dd className="tabular-nums text-white">{amount(row.net_minor, row.currency)}</dd></div><div className="flex justify-between gap-3"><dt className="text-gray-400">{zh ? '未付佣金余额' : 'Unpaid commission balance'}</dt><dd className="tabular-nums text-white">{amount(row.commission_due_minor, row.currency)}</dd></div><div className="flex justify-between gap-3"><dt className="text-gray-400">{zh ? '汇总费用前留存' : 'Retained before aggregate fees'}</dt><dd className="tabular-nums text-purple-200">{amount(row.company_before_aggregate_minor, row.currency)}</dd></div><div className="flex justify-between gap-3"><dt className="text-gray-400">{zh ? '最终到手' : 'Final cash retained'}</dt><dd className="text-amber-200">{amount(row.final_company_minor, row.currency)}</dd></div></dl>)}</div>}</Panel>}
     <Panel title={zh ? '订单与佣金' : 'Orders and commissions'}>
       <p className="mb-4 text-sm text-gray-400">{zh ? '金额按订单币种分别显示；退款冲回保留记录。客户身份及占卜内容不在此处展示。' : 'Amounts retain their original currency. Refund reversals remain traceable. Customer identity and reading content are private.'}</p>
-      {!admin && data.registration_count != null && data.verified_buyers != null && (
+      {!traffic && !admin && data.registration_count != null && data.verified_buyers != null && (
         <p className="mb-3 text-sm text-purple-200">{zh
           ? `注册人数 ${data.registration_count} · 测试订单已核付费人数 ${data.verified_buyers}`
           : `Registrations ${data.registration_count} · Verified test buyers ${data.verified_buyers}`}</p>

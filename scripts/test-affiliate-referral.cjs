@@ -43,7 +43,7 @@ function setup() {
       : data
     return { ok: true, json: async () => response }
   }
-  const globals = { window, fetch }
+  const globals = { window, fetch, crypto }
   const api = load('nextjs/lib/affiliate-referral.ts', globals)
   return { api, window, calls, globals, setHandler: value => { handler = value } }
 }
@@ -62,6 +62,14 @@ function candidate(token) { return { token, expires_at: new Date(now + 30 * DAY)
     assert.equal(await disabled.prepareAffiliateSignup('LUNA88'), null)
     await disabled.bindStoredAffiliate('session-token')
     assert.equal(fixture.calls.length, 0)
+  })
+  await test('repeat visits share one anonymous browser id', async () => {
+    const f = setup()
+    f.window.location.search = '?partner=luna88'
+    await f.api.captureAffiliateFromUrl()
+    await load('nextjs/lib/affiliate-referral.ts', f.globals).captureAffiliateFromUrl()
+    assert.match(f.calls[0].body.visitor_id, /^[a-f0-9-]{36}$/)
+    assert.equal(f.calls[1].body.visitor_id, f.calls[0].body.visitor_id)
   })
   await test('server validated token persists across reload and expires after server deadline', async () => {
     const f = setup(); f.window.location.search = '?partner=luna88'

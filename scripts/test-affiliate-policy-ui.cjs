@@ -78,6 +78,9 @@ module.exports=async function testUI({a,b,query,db,owner,request,draftBatch,crea
         await page.addScriptTag({content:bundle.outputFiles[0].text})
         await page.getByRole('tab',{name:lang==='zh'?'订单与测试结算':'Orders and test settlements'}).click()
         await page.getByText(lang==='zh'?'原注册时间待核':'Original registration time needs review').first().waitFor()
+        const report=page.getByRole('region',{name:lang==='zh'?'推广转化':'Referral performance'})
+        assert.match(await report.innerText(),lang==='zh'?/点击 .*访客 .*注册 /:/Clicks .*Visitors .*Registrations /)
+        assert.match(await report.innerText(),lang==='zh'?/USD · 有效订单/:/USD · Valid orders/)
         await page.getByRole('tab',{name:lang==='zh'?'佣金规则':'Rules'}).click()
       }
       await load()
