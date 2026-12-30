@@ -57,6 +57,22 @@ async function test(name, run) {
 }
 
 ;(async () => {
+  await test('sends explicit correction with the reviewed order revision', async () => {
+    const { createAffiliateOperations } = load()
+    let sent
+    const operations = createAffiliateOperations({
+      createRequestId: requestIds('review'),
+      transport: async body => {
+        sent = body.payload
+        return commandResponse('review', 'applied', 'NET_VERIFIED')
+      },
+    })
+    await operations.verifyNet({ ...baseInput, correction: true, expectedState: 'verified', expectedVersion: paymentId })
+    assert.equal(sent.correction, true)
+    assert.equal(sent.expected_version, paymentId)
+    assert.equal(sent.expected_state, 'verified')
+  })
+
   await test('normalizes domain values and returns an applied command with one refresh', async () => {
     const { createAffiliateOperations } = load()
     const calls = []

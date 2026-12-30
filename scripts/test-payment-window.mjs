@@ -170,7 +170,7 @@ try {
   try { await db.exec(read('tests/affiliate_payment_fact_inbox.test.sql')) }
   catch(e) { throw Error(e.message+' '+e.where) }
   console.log('Payment fact SQL passed')
-  for (const test of ['admin_settings_command','finance','limited_repeat','maturity']) {
+  for (const test of ['admin_settings_command','finance','fee_review','command_verify_net','limited_repeat','maturity']) {
     try { await db.exec(read('tests/affiliate_'+test+'.test.sql')) }
     catch(e) { throw Error(test+' '+e.message+' '+e.where) }
     console.log(test+' SQL passed')

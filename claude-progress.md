@@ -562,3 +562,12 @@
 - 本地 Chrome 390×844，Next /auth?mode=register&partner=LUNA88 刷新后手填 UNKNOWN，拦截合成来源及 Auth，中文确认提交含令牌、英文取消无令牌，模拟注册 400 后输入恢复。重登和换设备用独立 RPC 请求及客户端会话重载模拟，未连第三方 OAuth、托管库或真实资金。D01–D07 未签；手机原生确认框按钮语言随系统。迁移依赖既有函数文本，锚点变化会中止。
 
 - #7 集成复验（373ef75 + f89762c）：./init.sh、referral 20、operations 29、POLICY_UI=1 顺序迁移 A05/A17/A18/A21、A06/A15/A24 和中英政策面板通过。另在空白 PGlite 合成 Auth 复验 identity、attribution_deadline、partner_access 和同一 bind_signup 请求三次，均保持 LINK77 及 Auth 注册时间。先迁移再发客户端，未连真实 OAuth。
+
+## #10 A07 按单核费和更正（2026-12-30）
+
+- 本地 integration/whatsfate-v3.2 从 fe2a6de 快进至 b9d9984、373ef75，含 #9。原有管理员核净面板显示选单金额、费用和凭证，切单清空输入，已核单显式更正。沿用 verify_net、预期版本、模拟 USD、权限和请求回执。20261229100000 限定无冻结、无冲回且未被批次占用的已核订单，以原费率和到期时间追加佣金差额，审计保存操作者、请求和更正前后凭证与金额。不改注册起按渠道成功时间 [0,720h) 的默认规则。
+- 隔离 TDD 红灯为最新版本更正被 VERSION_CHANGED 拒绝、客户端未发送 correction、面板未显示原凭证。绿灯为合成 USD 100 手续费 6 更正至 5，净额 95，佣金和可付均为 38。未核可付 0，漏费、EUR 混入、越权、旧版和入批后更正被拒，重放仅一条更正审计，达人看不到凭证。
+- 复验用 Node 26、独立安装 @electric-sql/pglite@0.6.4，NODE_PATH=<隔离依赖>/node_modules node scripts/test-payment-window.mjs 含 affiliate_fee_review、command_verify_net、finance、maturity、A06/A17/A21 与政策回归。另跑 node scripts/test-affiliate-operations.cjs 30 项、./init.sh。临时 esbuild + Playwright Chrome 合成接口挂载实际面板、翻译与 CSS，中文 390px、英文 1360px 检查凭证、空值阻止、提交与刷新回调、无横向溢出。刷新数据和权限由 SQL 验证。
+- 未验托管环境或真实资金。已入批、退损、冻结不开放直接更正，凭证沿用引用。迁移依赖既有命令定义锚点，变化时中止。D01–D07 仍待签。
+
+- #10 集成复验（a164b83 + f2dd0cf）：./init.sh、operations 30、POLICY_UI=1 顺序迁移及支付政策、中英面板、fee_review 和 command_verify_net 通过。独立 PGlite 追加断言验证重放后仅一笔 +40 美分佣金差额、一次更正审计，漏费、混币、越权拒绝。#7 重放及三组身份 SQL 再过。限模拟，未签认。

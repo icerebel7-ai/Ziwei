@@ -76,6 +76,7 @@ export interface VerifyNetInput {
   paymentFeeMinor: number | string
   fxFeeMinor: number | string
   evidence: string
+  correction?: boolean
   expectedVersion?: string
   expectedState?: 'pending_net' | 'verified' | 'held'
 }
@@ -252,6 +253,7 @@ function normalizeVerifyNet(input: VerifyNetInput): {
       fx_fee_minor: fxFeeMinor,
       evidence,
       simulation: true,
+      ...(input.correction ? { correction: true } : {}),
       ...(input.expectedVersion ? { expected_version: input.expectedVersion } : {}),
       ...(input.expectedState ? { expected_state: input.expectedState } : {}),
     },
