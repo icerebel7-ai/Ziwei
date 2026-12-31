@@ -46,6 +46,8 @@ export interface AffiliateCommission {
 export type BatchStatus = 'draft' | 'approved' | 'submitted' | 'unknown' | 'failed' | 'paid_simulated'
 export type LookupResult = 'unknown' | 'processing' | 'mismatch' | 'success' | 'not_debited'
 export interface AffiliateBatch {
+  can_reconcile?: boolean
+  reconciliation?: { channel_id: string; receipt_id: string; verifier: string; verified_at: string } | null
   lookup_version?: number
   lookup_result?: LookupResult
   review_digest?: string

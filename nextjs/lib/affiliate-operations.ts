@@ -186,6 +186,9 @@ export interface AffiliateOperations {
   maturePilotScenario(paymentId: string, options?: VerifyNetOptions): Promise<AffiliateCommandResult<AffiliateOverview>>
   batchDetail(batchId: string): Promise<AffiliateCommandResult<AffiliateBatchDetail>>
   exportBatch(batchId: string): Promise<AffiliateCommandResult<{ detail: AffiliateBatchDetail; csv: string }>>
+  reconcileReceipt(input: {
+    batch_id: string; receipt_id: string; channel_id: string; amount_minor: number; currency: string; receipt_reference: string
+  }): Promise<AffiliateCommandResult<{ channel_id: string }>>
   listReceipts(batchId: string): Promise<AffiliateCommandResult<{ receipts: AffiliateReceipt[] }>>
   downloadReceipt(receiptId: string): Promise<AffiliateCommandResult<Blob>>
   uploadReceipt(batchId: string, file: File, refresh?: () => Promise<void>): Promise<AffiliateCommandResult<{ receipt_id: string }>>
@@ -789,6 +792,7 @@ export function createAffiliateOperations(deps: AffiliateOperationsDeps): Affili
       ? submit('pilot_mature', { payment_id: paymentId.toLowerCase() }, options ?? {})
       : Promise.resolve(invalidDraft()),
     batchDetail, exportBatch, uploadReceipt,
+    reconcileReceipt: input => resource('affiliate-receipts', { ...input, action: 'reconcile' }, 'RECONCILED'),
     listReceipts: batchId => resource('affiliate-receipts', { action: 'list', batch_id: batchId }, 'RECEIPTS_LISTED'),
     downloadReceipt: receiptId => resource('affiliate-receipts', { action: 'download', receipt_id: receiptId }, 'RECEIPT_DOWNLOADED'),
     changePolicy: submit, verifyNet, saveFeeDraft, savePartner, saveRule, reviewEvent, releaseHold, createBatch, changeBatchStatus, restoreAccess: () => { blocked.delete(deps.identity?.()) } }

@@ -49,12 +49,19 @@ serve(async req => {
       return data
     }
     if (body.action === 'list') return json(await rpc('list', { batch_id: body.batch_id }))
-    if (body.action === 'download') {
+    if (body.action === 'download' || body.action === 'reconcile') {
       const meta = await rpc('access', { receipt_id: body.receipt_id })
       const { data, error } = await client.storage.from(bucket).download(meta.object_key)
       if (error || !data) return jsonError('Could not retrieve receipt', 500)
       const bytes = new Uint8Array(await data.arrayBuffer())
       if (bytes.length !== meta.size || await sha256(bytes) !== meta.sha256 || !signatureMatches(bytes, meta.mime)) return jsonError('Receipt integrity check failed', 500)
+      if (body.action === 'reconcile') {
+        return json(await rpc('reconcile', {
+          batch_id: body.batch_id, receipt_id: meta.receipt_id, sha256: meta.sha256,
+          channel_id: body.channel_id, amount_minor: body.amount_minor,
+          currency: body.currency, receipt_reference: body.receipt_reference,
+        }))
+      }
       return new Response(bytes, { headers: { ...corsHeaders, 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename="simulation-receipt-${meta.receipt_id}"`, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' } })
     }
     if (body.action === 'upload') {

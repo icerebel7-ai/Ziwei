@@ -689,3 +689,10 @@
 - a5743f8 同步 dc04bb3 得 048b33a，再以 --no-ff 合入。#1、#20 无评论，#19 已合入但票仍 open。两侧基线 init 与 payment-window 通过，同步及合入后 ./init.sh、referral/operations/admin-access 21/30/6、pilot-local --all-sql 23 项及签名回环、ORDER_UI=1 POLICY_UI=1 node scripts/test-payment-window.mjs 通过。
 - A10/A11 中文 390、英文 1360 独立复核、改户、占号后刷新和处理中只查原号，金额差异锁定、匹配回单，HTTP 覆盖重放、过期查款及明确未扣款。达人中英 320/390/820/1360。A23 注册 8，人数/单数/USD 净额/佣金 2/3/275/110 → 2/2/180/72 → 1/1/85/34。
 - 临时 PostgreSQL 18.4 仅 Unix socket，REFUND_PG_BIN 运行 payment-window，A09 双锁序、A19–21 注册起 720 小时按渠道成功时刻含起不含止、逆序通知及 A24 通过。batch-race 与 carry 通过，双提交一胜，A04 原回单不变、仅一笔 2000 分草稿。carry 使用 payment-window 全迁移夹具，补合成 auth.users.email_confirmed_at 和注册建档触发器并解除本地 pilot 限制。仅本地合成，查款凭证真实性依赖人工核实，未签 D01–D07，未触及生产或真实资金。
+
+### 2026-12-31 #21 独立付款核验与财务对账
+- gh 读取 #1 与 #21（无评论），原生依赖 #20 仍 open，代码已在基线及收尾 integration/whatsfate-v3.2 e1a94d1。独立 ./init.sh 通过。首次 smoke 缺 PGlite，临时 npm prefix 安装 @electric-sql/pglite@0.6.4、@electric-sql/pglite-pgvector、esbuild、playwright-core、pg、@embedded-postgres/darwin-x64，NODE_PATH 指向其 node_modules，ZIWEI_PILOT_TEST_DIR 指向 prefix，node scripts/test-payment-window.mjs 基线通过。
+- 红测依次出现未知回单动作、无独立匹配、损坏文件 400 未校验、界面无流水输入。迁移 20261231010000 复用 pilot 授权与私有回单，默认无人获任命。合成管理员须列入 private.affiliate_verifiers，不能为制单人、审批人、操作批次者、收款人或所选回单上传者。查款成功保留 paid_simulated，独立核验另记唯一流水、凭证摘要、人员与时间。旧批次不补造核验。流水在模拟域内去两端空格、统一大写后唯一。同参重放原结果，不重复记账。
+- 停新付款后仍查款及对账 2000 分，核实佣金减模拟已付等于期末未付，核验前后汇总一致。金额、币种、回单编号、摘要、回单 ID 差异拒绝。REFUND_PG_BIN 指向临时 18.4 bin（包内 hydrate-symlinks 后），Unix socket-only payment-window 两个 service_role 会话同步阻塞竞争，仅 TEST-016 成功，OTHER 返回 22023，A09 双锁序、A19–21 注册起 720 小时按渠道成功时刻含起不含止、A22/A24 历史回单通过。
+- 收尾 ./init.sh、operations/admin-access/referral 30/6/21、node scripts/test-affiliate-pilot-local.mjs --all-sql 顺序至 20261231010000、23 SQL 与签名回环 A11 明确未扣款及重放通过。ORDER_UI=1 POLICY_UI=1 node scripts/test-payment-window.mjs 覆盖达人中英 320/390/820/1360，运营中文 390 英文 1360 原号刷新、处理中、差异、查款成功后切 C，跨批 test-016 重复拒绝，TEST-017 对账并重载。真实 Edge handler 合成 Auth 与内存 Storage，下载 200，其他身份和撤管理员后 403，损坏对象 500。
+- 仅本地合成，未操作远程、生产、真实资金或签认 D01–07。先迁移再更新 affiliate-receipts-v2 与前端，函数文本锚点缺失会中止。文件完整性由服务核验，文件内容与渠道真实性仍依赖人工比对，未接银行。沿用管理员和所属达人下载范围，每次重新鉴权。
