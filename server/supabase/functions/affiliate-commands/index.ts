@@ -8,7 +8,8 @@ import { jsonOk, jsonError } from '../_shared/response.ts'
 const pilotActions = new Set(['pilot_scenario', 'pilot_event', 'pilot_mature'])
 const publicActions = new Set(['validate_candidate', 'prepare_signup'])
 const identityActions = new Set(['pilot_access', 'me', 'admin_list', 'admin_upsert', 'bind_signup', ...publicActions])
-const reportActions = new Set(['admin_users', 'batch_detail'])
+const statementActions = new Set(['partner_statement', 'audit_statement'])
+const reportActions = new Set(['admin_users', 'batch_detail', ...statementActions])
 const financeActions = new Set([
   'admin_overview', 'partner_overview', 'save_rules', 'propose_policy', 'approve_policy', 'verify_net',
   'create_batch', 'batch_status', 'save_settings',
@@ -147,6 +148,7 @@ serve(async (req) => {
       return jsonError('Could not confirm the command outcome. Retry the same request.', 500, 'COMMAND_OUTCOME_UNCONFIRMED', commandRequestId)
     }
     const { data, error } = await supabase.rpc(
+      statementActions.has(action) ? 'affiliate_statement' :
       identityActions.has(action) ? 'affiliate_identity' : reportActions.has(action) ? 'affiliate_reports' : 'affiliate_finance',
       { p_actor_id: actorId, p_action: action, p_payload: payload },
     )

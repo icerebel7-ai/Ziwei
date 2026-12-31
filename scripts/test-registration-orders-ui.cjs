@@ -6,15 +6,16 @@ const {resolve}=require('node:path')
 const base=resolve('nextjs')
 const web=require('node:module').createRequire(resolve(base,'package.json'))
 
-module.exports=async (bill,id,legacy,mixed,paused,empty,afterPaid,lastId)=>{
+module.exports=async (bill,id,legacy,mixed,paused,empty,afterPaid,lastId,overview)=>{
   const mocks={
     'next/navigation':'const router={}; export const useRouter=()=>router',
     'next/link':'export default "a"',
     '@/contexts/AuthContext':'export const useAuth=()=>({user:{id:window.actor},isAdmin:window.admin})',
     '@/contexts/LanguageContext':'export const useLanguage=()=>({language:window.lang,t:key=>key})',
     '@/hooks/useAffiliateAccess':'export const useAffiliateAccess=()=>({enabled:true})',
-    '@/api/affiliate-operations':'export const affiliateOperations={restoreAccess(){}}',
-    './client':`export async function invokeFunction(_,body){
+    './client':`export const supabase={auth:{onAuthStateChange:cb=>cb(null,{user:{id:window.actor},access_token:'synthetic'})}}
+    export async function invokeFunction(_,body){
+      if(body.action==='partner_statement')return window.offline?{error:{message:'offline'}}:window.statement(window.actor,body.action)
       if(body.action==='me')return {data:{partner:{id:window.actor,status:'active',code:'WINDOW'}}}
       if(!window.ready)return {error:{message:'offline'}}
       return {data:window.bill}
@@ -41,6 +42,7 @@ module.exports=async (bill,id,legacy,mixed,paused,empty,afterPaid,lastId)=>{
       page.setDefaultTimeout(4000)
       page.on('pageerror',e=>console.error(e.message))
       await page.route('**/*',route=>route.fulfill({contentType:'text/html',body:'<body></body>'}))
+      await page.exposeFunction('statement',async (actor,action)=>({data:await (await overview(actor,action)).json()}))
       await page.goto('http://127.0.0.1/partner')
       await page.evaluate(data=>Object.assign(window,data),{actor:id,bill,lang})
       await page.addStyleTag({content:css})
@@ -65,6 +67,16 @@ module.exports=async (bill,id,legacy,mixed,paused,empty,afterPaid,lastId)=>{
       await page.getByRole('button',{name:lang==='zh'?'刷新':'Refresh'}).click()
       await page.getByText(/SIMULATED-A22/).waitFor()
       assert.match(await page.getByRole('region',{name:lang==='zh'?'推广转化':'Referral performance'}).innerText(),/USD 285\.00/)
+      const button=page.getByRole('button',{name:lang==='zh'?'下载脱敏账单':'Download masked statement'})
+      await page.evaluate(()=>window.offline=true)
+      await button.click()
+      await page.getByRole('alert').waitFor()
+      await page.evaluate(()=>window.offline=false)
+      const [download]=await Promise.all([page.waitForEvent('download'),button.click()])
+      const statement=JSON.parse(require('node:fs').readFileSync(await download.path(),'utf8'))
+      assert.equal(statement.balances[0].closing_minor,'-3800')
+      assert.equal(statement.history,undefined)
+      assert.equal(await page.getByRole('alert').count(),0)
       const paidRow=page.locator('tbody tr').filter({hasText:lastId})
       assert.match(await paidRow.locator('td').nth(4).innerText(),/38[.]00/)
       assert.match(await paidRow.locator('td').nth(5).innerText(),/23:59:59/)
