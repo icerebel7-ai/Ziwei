@@ -72,15 +72,21 @@ export default async function rehearsal(db, a, b) {
   await assert.rejects(step('reconcile',last),{code:'22023'})
   if (db.connect) {
     const other=await db.connect()
-    async function race(first,second,data) {
+    async function race(first,second,data,winner=a) {
       await db.exec('begin')
-      const saved=await step(first,data)
-      const waiting=command(second,data,b,randomUUID(),other).catch(e=>e)
+      const key=randomUUID()
+      const saved=(await command(first,data,winner,key)).data
+      const waiting=command(second,data,winner===a?b:a,randomUUID(),other).catch(e=>e)
       const deadline=Date.now()+4000
       while (!(await db.query('select pg_backend_pid()=any(pg_blocking_pids($1)) blocked',[other.processID])).rows[0].blocked)
         assert.ok(Date.now()<deadline)
+      console.log('blocked',first,second,(await db.query('select pg_backend_pid() pid')).rows[0].pid,other.processID)
       await db.exec('commit')
-      return [saved,await waiting]
+      const result=await waiting
+      const replay=await command(first,data,winner,key)
+      assert.equal(replay.category,'replayed')
+      assert.deepEqual(replay.data,saved)
+      return [saved,result]
     }
     try {
       await other.query("set role service_role; set statement_timeout='8s'")
@@ -91,6 +97,11 @@ export default async function rehearsal(db, a, b) {
       assert.equal(refund.data.attempt_id,reserved.attempt_id)
       assert.equal(refund.data.reversal_minor,2000)
       await assert.rejects(step('pay',disputed),{code:'22023'})
+      const reversed={id:(await step('create',solo)).id}
+      for (const action of ['mature','draft','approve']) await step(action,reversed)
+      const [released,stale]=await race('refund','pay_unknown',reversed)
+      assert.equal(released.batch_minor,null)
+      assert.equal(stale.code,'22023')
       const target={id:(await step('create',solo)).id}
       for (const action of ['mature','draft','approve']) await step(action,target)
       const [unknown,duplicate]=await race('pay_unknown','pay',target)
@@ -100,6 +111,16 @@ export default async function rehearsal(db, a, b) {
       const [carried,duplicateCarry]=await race('append_order','append_order',target)
       assert.equal(carried.offset_minor,2000)
       assert.equal(duplicateCarry.code,'22023')
+      const reverse={id:(await step('create',input)).id}
+      for (const action of ['mature','draft']) await step(action,reverse)
+      await step('approve',reverse,b)
+      const [sent,blocked]=await race('pay','pay_unknown',reverse,b)
+      assert.equal(sent.receipt.amount_minor,4000)
+      assert.equal(blocked.code,'22023')
+      await step('refund',reverse)
+      const [applied,duplicateOffset]=await race('append_order','append_order',reverse,b)
+      assert.equal(applied.offset_minor,2000)
+      assert.equal(duplicateOffset.code,'22023')
       console.log('Rehearsal A02 A04 A10 unique send and carry passed')
     } finally { await db.exec('rollback'); await other.end() }
   }
