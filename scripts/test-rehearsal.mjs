@@ -47,7 +47,19 @@ export default async function rehearsal(db, a, b) {
   const next=await step('append_order',{...solo,id:child.id,gross:12500})
   assert.equal(next.offset_minor,3000)
   await step('mature',{id:next.id})
-  assert.equal((await step('draft',{id:next.id})).batch_minor,2000)
+  const draft=await step('draft',{id:next.id})
+  assert.equal(draft.batch_minor,2000)
+  const zeroSource={id:(await step('create',solo)).id}
+  for(const action of ['mature','draft','approve','pay','chargeback']) await step(action,zeroSource)
+  const zero=await step('append_order',{...solo,...zeroSource})
+  assert.equal(zero.commission_minor,4000)
+  assert.equal(zero.offset_minor,4000)
+  await step('mature',{id:zero.id})
+  await assert.rejects(step('draft',{id:zero.id}),{code:'22023'})
+  console.log('A04 observed',JSON.stringify({
+    parameters:solo, reversal:child.offset_minor, carried:next.offset_minor,
+    batch:draft.batch_minor, zeroBatchAbsent:(await step('list')).find(r=>r.id===zero.id).batch_minor===null
+  }))
   await assert.rejects(step('append_order',source),{code:'22023'})
   const last={id:next.id}
   await step('approve',last)
