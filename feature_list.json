@@ -13,6 +13,7 @@
     "passing": "要求的验证已经通过，并且证据已经记录。"
   },
   "features": [
+    {"id":"wf32-24","status":"passing","description":"A13/A16/A24 本人脱敏账单与只读财务审计导出","evidence":"0009f0d 上 init、双引擎 payment-window、全迁移 23 SQL、签名回环、31/6/21 与 CSV 通过。中英浏览器下载及切身份、审计差异处置与 TEST-017 摘要、按币种期末 11400−15200=−3800 分，详见 claude-progress.md #24。仅本地合成。"},
     {"id":"wf32-21","status":"passing","description":"A11/A16 停付后独立核验私有回单、唯一渠道流水与期末余额复算","evidence":"e1a94d1 上 init、全迁移 23 SQL 和回环、双引擎 payment-window、PG 18.4 双会话竞争、下载撤权、中文 390 英文 1360 重复流水拒绝与重载通过。集成 e1a94d1 + dde2811 复跑通过，含 A11、A16、720 小时及 A22/A24 历史回单。仅本地合成，见 claude-progress.md #21。"},
     {"id":"wf32-20","status":"passing","description":"A10/A11 唯一原号模拟出款、在途查款锁定及明确未扣款关单","evidence":"a5743f8 同步 dc04bb3 得 048b33a，合入后复验 #20 与 #23，init、operations 30、pilot-local --all-sql 23 与回环 HTTP、双引擎 payment-window、中文 390 英文 1360、临时 PostgreSQL batch-race 和 carry 通过。仅本地合成，详见 claude-progress.md。"},
     {"id":"wf32-23","status":"passing","description":"运营与达人按币种核对推广转化、有效订单和退损后收益","evidence":"集成复验 c9a2ce9 + af67400 通过，含旧点击回填和无标识请求，详见 claude-progress.md。c9a2ce9 上 ./init.sh、pilot-local --all-sql、ORDER_UI=1 POLICY_UI=1 node scripts/test-payment-window.mjs 通过。A23 注册恒 8，2/3/275/110 → 2/2/180/72 → 1/1/85/34，访客去重、币种隔离、权限及 A24 中英复验见 claude-progress.md #23，仅本地合成。"},

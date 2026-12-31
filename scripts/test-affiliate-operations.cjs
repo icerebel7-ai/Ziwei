@@ -583,6 +583,23 @@ async function test(name, run) {
     assert.equal(requests.length, 4)
   })
 
+  await test('statement and private receipt responses cannot follow a session switch', async () => {
+    const { createAffiliateOperations } = load()
+    let generation = 0
+    const operations = createAffiliateOperations({
+      identity: () => String(generation),
+      resourceTransport: async () => {
+        generation++
+        return { data: { private: true }, error: null }
+      },
+    })
+    for (const request of [operations.statement(false), operations.statement(true), operations.downloadReceipt(paymentId)]) {
+      const response = await request
+      assert.equal(response.discarded, true)
+      assert.equal(response.data, undefined)
+    }
+  })
+
   await test('CSV export reauthorizes and does not export a denied or stale detail', async () => {
     const { createAffiliateOperations } = load()
     let scope = 'actor'

@@ -63,6 +63,10 @@ globalThis.localDb = {
   },
   async rpc(name, params) {
     if(name==='affiliate_identity') return query('select affiliate_identity($1,$2,$3) data',Object.values(params))
+    if(name==='affiliate_statement') {
+      try { return await query('select affiliate_statement($1,$2,$3) data',Object.values(params)) }
+      catch(error) { return {error} }
+    }
     if(name==='affiliate_finance') {
       try { return await query('select affiliate_finance($1,$2,$3) data',Object.values(params)) }
       catch(error) { return {error} }
@@ -82,11 +86,13 @@ await import(new URL('functions/payment-webhook/index.ts', root))
 const webhook=handler
 await import(new URL('functions/affiliate/index.ts',root))
 const affiliate=handler
+await import(new URL('functions/affiliate-commands/index.ts?statement',root))
+const commands=handler
 globalThis.handler=webhook
 const server = createServer(async (req,res)=>{
   let body=''
   for await (const chunk of req) body+=chunk
-  const response=await (req.url==='/affiliate'?affiliate:webhook)(new Request('http://localhost/',{method:'POST',headers:req.headers,body}))
+  const response=await (req.url==='/affiliate'?affiliate:req.url==='/commands'?commands:webhook)(new Request('http://localhost/',{method:'POST',headers:req.headers,body}))
   res.writeHead(response.status).end(await response.text())
 }).listen(0,'127.0.0.1')
 await once(server,'listening')
@@ -451,7 +457,7 @@ try {
     assert.ok((await response.json()).token)
   }
   const bill=await statement(creator)
-  const overview=(actor,action='partner_overview')=>fetch('http://127.0.0.1:'+server.address().port+'/affiliate',{
+  const overview=(actor,action='partner_overview')=>fetch('http://127.0.0.1:'+server.address().port+(action.endsWith('_statement')?'/commands':'/affiliate'),{
     method:'POST', headers:actor?{Authorization:'Bearer '+actor}:{},
     body:JSON.stringify({action,partner_id:owner})
   })
@@ -460,6 +466,16 @@ try {
   const online=await (await overview(creator)).json()
   assert.deepEqual(online.traffic,{clicks:3,visitors:2,registrations:2})
   assert.deepEqual(online,bill)
+  const download=await overview(creator,'partner_statement')
+  assert.equal(download.status,200)
+  const file=await download.json()
+  assert.deepEqual(file.balances,[{currency:'USD',ledger_minor:'15200',paid_minor:'0',closing_minor:'15200'}])
+  assert.equal(file.entries.length,4)
+  assert.equal(file.timezone,'UTC')
+  assert.equal(file.entries[0].window_hours,720)
+  assert.doesNotMatch(JSON.stringify(file),/[a-f0-9]{8}-[a-f0-9]{4}-|@|receipt|evidence|partner_id/)
+  assert.equal((await overview(late.user,'partner_statement')).status,403)
+  assert.deepEqual(await statement(creator),bill)
   await db.query('delete from private.affiliate_candidates where partner_id=$1',[creator])
   assert.deepEqual((await statement(creator)).traffic,online.traffic)
   assert.equal(online.membership?.code,'W'.repeat(64))
@@ -545,6 +561,28 @@ try {
   assert.equal(paidBill.batches[0].amount_minor,15200)
   await reverse(purchases[3],creator,3800)
   const afterPaid=await statement(creator)
+  assert.equal((await overview(creator,'audit_statement')).status,403)
+  await db.exec('begin read only')
+  const adjusted=await (await overview(creator,'partner_statement')).json()
+  assert.deepEqual(adjusted.balances,[{currency:'USD',ledger_minor:'11400',paid_minor:'15200',closing_minor:'-3800'}])
+  const audit=await (await overview(admin,'audit_statement')).json()
+  const paid=audit.batches.find(row=>row.receipt_reference==='SIMULATED-A22')
+  assert.equal(paid.approved_by,reviewer)
+  assert.equal(paid.created_by,admin)
+  assert.equal(paid.lookup_result,'success')
+  assert.equal(paid.ledger_ids.length,4)
+  assert.ok(audit.history.some(row=>row.details.batch_id===paid.id && row.details.lookup?.result==='success'))
+  const entries=audit.entries.filter(row=>row.partner_id===creator)
+  assert.equal(entries.length,5)
+  assert.ok(entries.every(row=>row.rule_id))
+  assert.equal(entries.reduce((sum,row)=>sum+BigInt(row.delta_minor),0n)-BigInt(paid.amount_minor),-3800n)
+  for(const balance of audit.balances) {
+    const sum=audit.entries.filter(e=>e.currency===balance.currency).reduce((n,e)=>n+BigInt(e.delta_minor),0n)
+    const paidSum=audit.batches.filter(b=>b.currency===balance.currency && b.status==='paid_simulated').reduce((n,b)=>n+BigInt(b.amount_minor),0n)
+    assert.equal(sum-paidSum,BigInt(balance.closing_minor))
+  }
+  await db.exec('rollback')
+  console.log('A16 masked statement and audit trace, USD 11400 - 15200 = -3800 passed')
   assert.deepEqual(afterPaid.batches,paidBill.batches)
   assert.equal(afterPaid.summary[0].eligible_minor,-3800)
   await db.query("update affiliate_partners set status='suspended' where id=$1",[creator])
@@ -552,7 +590,7 @@ try {
   assert.deepEqual(paused.membership,{id:creator,status:'suspended',can_share:false,code:null})
   assert.equal(paused.summary[0].eligible_minor,-3800)
   await db.query("update affiliate_partners set status='active' where id=$1",[creator])
-  if (process.env.ORDER_UI) await createRequire(import.meta.url)('./test-registration-orders-ui.cjs')(online,creator,legacy,mixed,paused,empty,afterPaid,purchases[3].id)
+  if (process.env.ORDER_UI) await createRequire(import.meta.url)('./test-registration-orders-ui.cjs')(online,creator,legacy,mixed,paused,empty,afterPaid,purchases[3].id,overview)
   const unpaid=await order('2025-01-30T23:59:59Z',null,null,creator)
   assert.deepEqual(await unpaid.send(),ok)
   assert.equal(await verify(unpaid),'applied')
@@ -655,6 +693,12 @@ try {
     create function seed_profile() returns trigger language plpgsql as $$
     begin insert into profiles(id) values(new.id); return new; end $$;
     create trigger seed_profile after insert on auth.users for each row execute function seed_profile()`)
+  await db.exec('set role authenticated')
+  await assert.rejects(query("select affiliate_statement($1,'audit_statement','{}')",[admin]),{code:'42501'})
+  await db.exec('reset role; set role service_role')
+  const report=await query("select affiliate_statement($1,'audit_statement','{}') data",[admin])
+  assert.ok(report.data.history.length)
+  await db.exec('reset role')
   try { await db.exec(read('tests/affiliate_payment_fact_inbox.test.sql')) }
   catch(e) { throw Error(e.message+' '+e.where) }
   console.log('Payment fact SQL passed')

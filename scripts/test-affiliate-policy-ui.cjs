@@ -22,6 +22,7 @@ module.exports=async function testUI({a,b,c,query,db,owner,request,draftBatch,cr
         affiliate_batch_command:'select affiliate_batch_command($1,$2,$3,$4) data',
         affiliate_admin_settings_command:'select affiliate_admin_settings_command($1,$2,$3,$4) data',
         affiliate_finance:'select affiliate_finance($1,$2,$3) data',
+        affiliate_statement:'select affiliate_statement($1,$2,$3) data',
         affiliate_reports:'select affiliate_reports($1,$2,$3) data',
         affiliate_receipts:'select affiliate_receipts($1,$2,$3) data',
         affiliate_identity:'select affiliate_identity($1,$2,$3) data',
@@ -64,7 +65,7 @@ module.exports=async function testUI({a,b,c,query,db,owner,request,draftBatch,cr
   assert.equal((await send(a,{unreviewed:true})).status,409)
   console.log('Settlement HTTP access, replay and conflict passed')
   const mocks={
-    '@/contexts/AuthContext':'export const useAuth=()=>({user:{id:window.actor}})',
+    '@/contexts/AuthContext':'export const useAuth=()=>({user:window.actor?{id:window.actor}:null})',
     '@/contexts/LanguageContext':'export const useLanguage=()=>({language:window.lang,t:key=>key})',
     './client':`export const supabase={auth:{onAuthStateChange:cb=>cb(null,{user:{id:window.actor},access_token:'synthetic'})}}
       export const invokeFunction=(route,body)=>window.request(body,route)`
@@ -72,7 +73,9 @@ module.exports=async function testUI({a,b,c,query,db,owner,request,draftBatch,cr
   const bundle=await build({absWorkingDir:base,stdin:{contents:`
     import {createRoot} from 'react-dom/client'
     import Tab from './components/admin/AffiliatesTab'
-    createRoot(document.body).render(<Tab />)`,resolveDir:base,loader:'tsx'},
+    const root=createRoot(document.body)
+    window.render=()=>root.render(<Tab />)
+    window.render()`,resolveDir:base,loader:'tsx'},
     bundle:true,write:false,jsx:'automatic',define:{'process.env.NEXT_PUBLIC_AFFILIATE_ENABLED':'"true"',
       'process.env.NEXT_PUBLIC_AFFILIATE_PILOT_ONLY':'"false"'},
     plugins:[{name:'synthetic',setup(build){
@@ -189,6 +192,9 @@ module.exports=async function testUI({a,b,c,query,db,owner,request,draftBatch,cr
         assert.equal(await review.locator('option[value=submitted]').count(),0)
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
         await review.getByText(lang==='zh'?'处理中':'Processing',{exact:true}).filter({visible:true}).first().waitFor()
+        await review.locator('[name=lookup_result]').selectOption('mismatch')
+        await confirm()
+        await review.getByText(original,{exact:true}).waitFor()
         await review.locator('[name=lookup_result]').selectOption('success')
         await review.locator('[name=proof_reference]').fill(id)
         await review.locator('[name=proof_currency]').fill('USD')
@@ -235,7 +241,21 @@ module.exports=async function testUI({a,b,c,query,db,owner,request,draftBatch,cr
         await open()
         await row.getByText(/TEST-017/).waitFor()
         assert.equal(await row.locator('[name=channel_id]').count(),0)
-        console.log(lang,width,'A16 independent reconciliation, duplicate blocked and reload passed')
+        const [download]=await Promise.all([page.waitForEvent('download'),
+          page.getByRole('button',{name:lang==='zh'?'下载财务审计':'Download financial audit'}).click()])
+        const audit=JSON.parse(readFileSync(await download.path(),'utf8'))
+        const batch=audit.batches.find(item=>item.id===id)
+        assert.equal(batch.reconciliation.channel_id,'TEST-017')
+        assert.equal(batch.receipts[0].sha256,batch.reconciliation.sha256)
+        assert.equal(batch.reconciliation.verifier,c)
+        assert.equal(batch.account_version,1)
+        assert.deepEqual(audit.history.filter(item=>item.details.batch_id===id && item.details.lookup)
+          .map(item=>item.details.lookup.result),['processing','mismatch','success'])
+        assert.doesNotMatch(JSON.stringify(audit),/object_key|simulation\//)
+        await page.evaluate(()=>{window.actor=null;window.render()})
+        await row.waitFor({state:'detached'})
+        assert.equal(await page.getByRole('button',{name:/下载回执|Download receipt|下载财务审计|Download financial audit/}).count(),0)
+        console.log(lang,width,'A16 independent reconciliation, duplicate blocked, reload, audit and sign-out passed')
         actor=previous
         await db.exec('rollback to payout')
         await reloadBatch()

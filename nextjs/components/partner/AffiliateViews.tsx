@@ -1,6 +1,8 @@
 'use client'
 
-import { cloneElement, isValidElement, type ReactNode } from 'react'
+import { affiliateOperations } from '@/api/affiliate-operations'
+import { Button } from '@/components/ui/button'
+import { useEffect, useRef, useState, cloneElement, isValidElement, type ReactNode } from 'react'
 import { useLanguage } from '@/contexts/LanguageContext'
 import type { AffiliateOverview } from '@/types/affiliate'
 import AffiliateBatchDetails from './AffiliateBatchDetails'
@@ -43,6 +45,41 @@ function utc(value: string) {
   return new Date(value).toISOString().replace('T', ' ').replace(/(\.000)?Z$/, ' UTC')
 }
 
+function StatementDownload({ admin, zh }: { admin: boolean; zh: boolean }) {
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const generation = useRef(0)
+  useEffect(() => () => { generation.current++ }, [admin])
+  const download = async () => {
+    const version = generation.current
+    setBusy(true)
+    setFailed(false)
+    try {
+      const result = await affiliateOperations.statement(admin)
+      if (version !== generation.current || result.discarded) return
+      if (!result.data) return setFailed(true)
+      const url = URL.createObjectURL(new Blob([JSON.stringify(result.data, null, 2)], { type: 'application/json' }))
+      const link = document.createElement('a')
+      link.href = url
+      link.download = admin ? 'simulation-audit.json' : 'simulation-statement.json'
+      try { link.click() } finally { setTimeout(() => URL.revokeObjectURL(url), 1000) }
+    } catch {
+      if (version === generation.current) setFailed(true)
+    } finally {
+      if (version === generation.current) setBusy(false)
+    }
+  }
+  return <div className="space-y-2">
+    <Button type="button" disabled={busy} onClick={download}>{admin
+      ? (zh ? '下载财务审计' : 'Download financial audit')
+      : (zh ? '下载脱敏账单' : 'Download masked statement')}</Button>
+    <p className="text-sm text-gray-400">{zh
+      ? '只读 JSON · UTC · 按币种使用最小货币单位。期末余额 = 分录净额 − 模拟已付。可审核不代表到账。'
+      : 'Read-only JSON · UTC · Minor units by currency. Closing balance = net ledger entries − simulated payments. Review eligibility does not guarantee payment.'}</p>
+    {failed && <p role="alert">{zh ? '下载失败，请核对权限后重试。' : 'Download failed. Check access and retry.'}</p>}
+  </div>
+}
+
 export function FinanceLists({ data, admin = false, partnerLabels = {} }: { data: AffiliateOverview; admin?: boolean; partnerLabels?: Record<string, string> }) {
   const { language } = useLanguage()
   const zh = language === 'zh'
@@ -52,6 +89,7 @@ export function FinanceLists({ data, admin = false, partnerLabels = {} }: { data
   const performance = zh ? '推广转化' : 'Referral performance'
   const empty = zh ? '暂无记录' : 'No records yet'
   return <div className="space-y-5">
+    <StatementDownload key={String(admin)} admin={admin} zh={zh} />
     {traffic && conversions && <div role="region" aria-label={performance}>
       <Panel title={performance}>
         <p className="text-purple-200">{zh

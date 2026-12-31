@@ -701,3 +701,10 @@
 - 干净 e1a94d1 与远端一致，#1/#21 无评论，依赖 #20 仍 open 但已合入。基线 ./init.sh 与临时 PGlite payment-window 通过，dde2811 已含基线，--no-ff 合入后按上节临时依赖与命令重跑，init、30/6/21、迁移至 20261231010000、23 SQL 与签名 HTTP 通过。
 - ORDER_UI=1 POLICY_UI=1 达人中英 320/390/820/1360、运营中 390 英 1360 通过。A11 原号占用一次、刷新、处理中、差异锁定、成功匹配，回环明确未扣款及重放。A16 跨批重复拒绝、独立对账重载、停付后 2000 分余额复算、下载撤权及损坏拒绝通过。
 - REFUND_PG_BIN 临时 PG 18.4 双连接仅 TEST-016 成功，OTHER 22023。A09 两锁序、A19–21 注册起 720 小时按渠道成功时刻含起不含止、逆序 30 积分与 7600 分通过。A22 退款后 15200 分原批次含回单不变，A24 升级前已付及两次改规后旧单按 20% 退款通过。仅本地合成，未签认、未接真实资金或远程业务环境。历史核验不补造，渠道真实性仍需人工核实。
+
+### 2026-12-31 #24 达人脱敏账单与财务审计
+- gh 已读 #1、#24，原生依赖 #21、#22 仍 open，四票均无评论，两个依赖的代码已在 integration/whatsfate-v3.2 0009f0d。起点干净，./init.sh 与 node scripts/test-payment-window.mjs 基线通过。临时 npm prefix 安装 @electric-sql/pglite@0.6.4、@electric-sql/pglite-pgvector、esbuild、playwright-core、pg、@embedded-postgres/darwin-x64，NODE_PATH 指向 prefix/node_modules，ZIWEI_PILOT_TEST_DIR 指向 prefix。
+- 逐步红绿见 partner_statement 未识别 400、audit_statement 越权未正确拒绝、中文按钮缺失、审计收款版本缺失。独立迁移 20261231020000 后再部署 affiliate-commands 与前端，未改写共享函数。每次下载按当前会话鉴权，复用现有管理员审计权限，未新增角色。模拟 JSON 按 UTC 和币种以最小单位整数字符串导出，达人仅本人分录与批次白名单，无 UUID、凭证、客户信息或链接。管理端保留审批快照中的收款版本，缺失的历史信息不补造。回单仍走私有接口，文件仅列摘要及核验关联。
+- HTTP 强传其他达人编号无效，非达人及达人越权审计 403，authenticated 直接 RPC 42501，service_role 合法审计成功。只读事务中四单合计 15200 分，已付后冲回一单 3800 分，USD 净分录 11400 减模拟已付 15200 得期末 -3800，审计逐币重算一致。临时 PostgreSQL 18.4 包内 hydrate-symlinks 后 REFUND_PG_BIN 指向 native/bin，Unix socket-only payment-window 通过 A09 双锁序、A16 停付查款和并发仅一个流水、A19–21 注册起 720 小时按渠道成功时刻含起不含止、A24 旧单两次改规后按 20% 退款。
+- node scripts/test-affiliate-pilot-local.mjs --all-sql 至本迁移，23 SQL 及签名 HTTP 通过。operations/admin-access/referral 31/6/21 与 batch-csv 通过，包含身份切换后丢弃账单及回单响应。仅本地合成，未签 D01–D07、未操作生产或真实资金。全量 JSON 一次读取，仅验证演练规模，渠道真实性仍需人工核实。
+- 收尾 git merge --ff-only integration/whatsfate-v3.2 已是最新 0009f0d，./init.sh 与 ORDER_UI=1 POLICY_UI=1 node scripts/test-payment-window.mjs 通过。达人中英 320/390/820/1360 下载、断网重试、刷新、长链接手动复制、FAQ、切账号，管理端中 390 英 1360 原号处理→凭证差异→成功、重复流水拒绝、重载后审计 TEST-017 与回单摘要相等、登出删除回单及审计入口通过。回单合成存储损坏 500、他人和撤权 403。
