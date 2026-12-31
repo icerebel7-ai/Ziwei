@@ -702,9 +702,25 @@
 - ORDER_UI=1 POLICY_UI=1 达人中英 320/390/820/1360、运营中 390 英 1360 通过。A11 原号占用一次、刷新、处理中、差异锁定、成功匹配，回环明确未扣款及重放。A16 跨批重复拒绝、独立对账重载、停付后 2000 分余额复算、下载撤权及损坏拒绝通过。
 - REFUND_PG_BIN 临时 PG 18.4 双连接仅 TEST-016 成功，OTHER 22023。A09 两锁序、A19–21 注册起 720 小时按渠道成功时刻含起不含止、逆序 30 积分与 7600 分通过。A22 退款后 15200 分原批次含回单不变，A24 升级前已付及两次改规后旧单按 20% 退款通过。仅本地合成，未签认、未接真实资金或远程业务环境。历史核验不补造，渠道真实性仍需人工核实。
 
+### 2026-12-31 #25 自定义演练及异常场景
+- gh 读取 #1、#25，均无评论，原生依赖 #17、#21 仍 open，已合入。起点及收尾本地 integration/whatsfate-v3.2 均 0009f0d，git merge --ff-only 无新增。前后 ./init.sh 和 payment-window 通过。按 #1 确认入口，红测固定 3600 而非 4000、改户动作无效、无结转、无异常查款、界面缺输入、空延时被接受和无演练时钟后逐项修复。
+- 20261231030000 只改演练表和演练函数。注册 UTC 零点，渠道成功偏移秒，模拟到期跳到冻结终点。只读正式 current_affiliate_policy(NULL,paid) 全局规则，默认 720 小时含起不含止，40%，不导入真实达人身份、凭证和订单。部分退款为净额折半的合成比例样例，拒付为累计全损。已分配冲回的来源锁定，明确未扣款终止该演练。先迁移再更新管理界面，沿用现有开关和成员权限。
+- 临时 npm prefix 安装 @electric-sql/pglite@0.6.4、@electric-sql/pglite-pgvector、pg、esbuild、playwright-core、@embedded-postgres/darwin-x64，NODE_PATH 指向该 node_modules，ZIWEI_PILOT_TEST_DIR 指向 prefix。node scripts/test-affiliate-pilot-local.mjs --all-sql 及追加 --production-baseline（只读本地 git 历史）分别通过 23 SQL、签名回环、旧回执重放。REHEARSAL_UI=1 node scripts/test-payment-window.mjs 以 Chrome 中文 390 英文 1360 实测组件接本地 RPC，拒权、费用错误后恢复、100−5 佣金 38、原号处理中重载通过。
+- 包内 hydrate-symlinks 后 REFUND_PG_BIN 指向 native/bin，node scripts/test-payment-window.mjs 临时 PG 18.4 仅 Unix socket，A02 提交先占号后退款仍锁原号、重复退款和旧版本拒绝，A04 −40+10→−30 再加 50 制单 20、双会话仅抵一次，A09 消费受理两锁序与签名乱序、A10 改户撤批、自审拒绝、独立审批和双提交一胜，A11 处理中、差异、查到成功或明确未扣款通过。仅本地合成，未签 D01–07、未接真实资金或远程业务环境，Staging 另验。
+
+### 2026-12-31 #25 集成复验
+- 干净 0009f0d 与 origin 一致，gh #1/#25 无评论，#17/#21 open 且已合入。基线 ./init.sh、payment-window 通过。a8e5cac 已含起点，--no-ff 合入，按上节临时依赖复跑 init、全量及本地历史基线各 23 SQL、签名 HTTP 和历史写入回放通过。
+- PGlite 演练界面中 390 英 1360 拒权、纠错、佣金 38 和处理中刷新通过。临时 PG 18.4 双连接 A02 先提交后退款保留原号、拒重复和旧版，A04 −40+10→−30 再加 50 制单 20、单次抵扣及原回单不变，A09 双锁序及乱序重放，A10 自审拒绝、独立审批、改户撤批和单次提交，A11 处理中、差异、成功和明确未扣款通过。注册后 2591999 秒计 4000 分，2592000 秒为零，A19–21 逆序 30 积分和 7600 分通过。
+- 仅本地合成，未操作远程业务环境、真实资金或签认。沿用上节全局规则和退款样例限制，Staging 待验，#24 单独集成。
+
 ### 2026-12-31 #24 达人脱敏账单与财务审计
 - gh 已读 #1、#24，原生依赖 #21、#22 仍 open，四票均无评论，两个依赖的代码已在 integration/whatsfate-v3.2 0009f0d。起点干净，./init.sh 与 node scripts/test-payment-window.mjs 基线通过。临时 npm prefix 安装 @electric-sql/pglite@0.6.4、@electric-sql/pglite-pgvector、esbuild、playwright-core、pg、@embedded-postgres/darwin-x64，NODE_PATH 指向 prefix/node_modules，ZIWEI_PILOT_TEST_DIR 指向 prefix。
 - 逐步红绿见 partner_statement 未识别 400、audit_statement 越权未正确拒绝、中文按钮缺失、审计收款版本缺失。独立迁移 20261231020000 后再部署 affiliate-commands 与前端，未改写共享函数。每次下载按当前会话鉴权，复用现有管理员审计权限，未新增角色。模拟 JSON 按 UTC 和币种以最小单位整数字符串导出，达人仅本人分录与批次白名单，无 UUID、凭证、客户信息或链接。管理端保留审批快照中的收款版本，缺失的历史信息不补造。回单仍走私有接口，文件仅列摘要及核验关联。
 - HTTP 强传其他达人编号无效，非达人及达人越权审计 403，authenticated 直接 RPC 42501，service_role 合法审计成功。只读事务中四单合计 15200 分，已付后冲回一单 3800 分，USD 净分录 11400 减模拟已付 15200 得期末 -3800，审计逐币重算一致。临时 PostgreSQL 18.4 包内 hydrate-symlinks 后 REFUND_PG_BIN 指向 native/bin，Unix socket-only payment-window 通过 A09 双锁序、A16 停付查款和并发仅一个流水、A19–21 注册起 720 小时按渠道成功时刻含起不含止、A24 旧单两次改规后按 20% 退款。
 - node scripts/test-affiliate-pilot-local.mjs --all-sql 至本迁移，23 SQL 及签名 HTTP 通过。operations/admin-access/referral 31/6/21 与 batch-csv 通过，包含身份切换后丢弃账单及回单响应。仅本地合成，未签 D01–D07、未操作生产或真实资金。全量 JSON 一次读取，仅验证演练规模，渠道真实性仍需人工核实。
 - 收尾 git merge --ff-only integration/whatsfate-v3.2 已是最新 0009f0d，./init.sh 与 ORDER_UI=1 POLICY_UI=1 node scripts/test-payment-window.mjs 通过。达人中英 320/390/820/1360 下载、断网重试、刷新、长链接手动复制、FAQ、切账号，管理端中 390 英 1360 原号处理→凭证差异→成功、重复流水拒绝、重载后审计 TEST-017 与回单摘要相等、登出删除回单及审计入口通过。回单合成存储损坏 500、他人和撤权 403。
+
+### 2026-12-31 #24 同步 #25 集成
+- 94e901f 起点 ./init.sh 和 payment-window 通过，合并本地 integration/whatsfate-v3.2 1240d86。仅进度及清单冲突，核对双方记录保留，payment-window 自动合并保留演练及账单测试。沿用 #24 临时依赖，合并后 ./init.sh、operations/admin-access/referral 31/6/21、batch-csv 通过。
+- node scripts/test-affiliate-pilot-local.mjs --all-sql 及追加 --production-baseline 两轮均按序执行 20261231020000 账单、20261231030000 演练，各 23 SQL 和签名 HTTP 通过，本地历史写入回放通过。REFUND_PG_BIN 临时 PG 18.4 payment-window 通过 A02/A04/A10 单次提交与抵扣、A09 双锁序、A16 单流水及期末 11400−15200=−3800 分，A19–21 注册起 720 小时按渠道成功时刻和 A24 旧规回归通过。
+- ORDER_UI=1 POLICY_UI=1 REHEARSAL_UI=1 node scripts/test-payment-window.mjs 一次通过中英演练、达人 320/390/820/1360、管理中 390 英 1360，含差异处置、审计下载、刷新和登出清除入口。仅本地合成，未签认、未接真实资金或生产，沿用双方演练规模和数据限制。
