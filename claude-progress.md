@@ -729,3 +729,8 @@
 - 干净 1240d86 与 origin 一致，gh #1/#24 无评论，依赖 #21/#22 open 且已合入。基线 ./init.sh 和 payment-window 通过。5e67dbc 已包含该 tip，--no-ff 合入后沿用上节临时依赖，init、operations/admin-access/referral 31/6/21 和 batch-csv 通过。
 - --all-sql 及追加 --production-baseline 本地历史两轮均先 20261231020000 账单后 20261231030000 演练，各 23 SQL、签名 HTTP 通过，历史写入回放通过。临时 PG 18.4 双连接 A02/A04/A10 单次提交和抵扣、A09 两锁序、A16 单流水通过。强传他人编号仍仅本人脱敏账单，非达人下载与达人审计 403，authenticated RPC 42501，service_role 管理审计重算 USD 11400−15200=−3800 分。A19–21 注册起 720 小时按渠道成功含起不含止，逆序 30 积分与 7600 分，A24 两次改规后旧单按 20% 退款通过。
 - ORDER_UI、POLICY_UI、REHEARSAL_UI 同开通过中英演练、达人 320/390/820/1360、运营中 390 英 1360，覆盖断网恢复、刷新、差异、重复流水、审计和登出，私有回单撤权与损坏拒绝通过。仅本地合成，未操作远程业务环境、资金或签认。全量 JSON 仅验演练规模，渠道真实性和 Staging 待验。
+
+### 2026-12-31 #26 测试员差异导出与本地验收
+- 新工作树与本地 integration/whatsfate-v3.2 同为 4efec13。gh 读 #1、#26（无评论），原生依赖 #23/#24/#25 open、无评论，代码已含。基线 ./init.sh、PGlite payment-window 通过。TDD 经协调确认接口，逐次红绿覆盖 38→37、漏项/跳过、整轮重跑及多出付款。补 A04 恰好抵清拒绝制单及测量输出。
+- 第一轮本地 PG、UI、辅助契约通过，pilot-local 因漏设临时 ZIWEI_PILOT_TEST_DIR 中止，未算通过；设置后两基线各 23 SQL 及签名 HTTP 通过。同步集成仍为 4efec13。19c6687 完整复跑 init、checkout-consent/credit-trace/checkout-ui、referral 21、operations 31、admin 6、batch CSV、PG 18.4、四 UI 开关、双基线 SQL 各 23 及回环签名、报告器 4/4 通过。A04 实测 4000→3000→2000 分，零额无批次；A19–21 按渠道成功时间注册起含首不含尾 720 小时。空模板退出 1，24 项 untested。
+- docs/affiliate-acceptance.md 含重跑与 #27 空模板，affiliate-acceptance-local.json 逐项实测本地 24 passed，输出节选见同名 txt。A04 直接取回执测量，其余由测试员按断言登记。CLI 不鉴定证据真实性。组件使用模拟身份，本轮不证明托管权限、真实渠道或资金；#27 需最终 SHA 独立托管复验，D01–07 未签，未部署。
