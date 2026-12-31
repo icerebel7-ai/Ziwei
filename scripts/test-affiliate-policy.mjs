@@ -120,10 +120,55 @@ export async function testPolicy({db, query, owner, order, reverse}) {
   await assert.rejects(transition('submitted'),/Invalid batch transition/)
   await db.exec('rollback')
   await transition('submitted')
+  await db.query('update private.affiliate_policies set payout_enabled=false where id=$1',[next.id])
   await query("select affiliate_finance($1,'batch_status',$2)",[b,{
     batch_id:created.id,status:'paid_simulated',receipt_reference:'SIMULATED-ONLY',
     lookup:{reference:created.id,version:0,result:'success',currency:'USD',amount_minor:2000},
   }])
+  const receiptRpc=async(actor,action,data)=>(await query('select affiliate_receipts($1,$2,$3) result',[actor,action,data])).result
+  const batch_id=created.id
+  const {receipt_id}=await receiptRpc(b,'reserve',{batch_id,request_id:randomUUID(),mime:'application/pdf',size:5,sha256:'a'.repeat(64)})
+  await receiptRpc(b,'complete',{receipt_id})
+  const match={batch_id,receipt_id,sha256:'a'.repeat(64),channel_id:'TEST-016',amount_minor:2000,currency:'USD',receipt_reference:'SIMULATED-ONLY'}
+  await assert.rejects(receiptRpc(b,'reconcile',match),{code:'42501'})
+  const c=randomUUID()
+  await db.query("insert into profiles(id,role) values ($1,'admin')",[c])
+  await assert.rejects(receiptRpc(c,'reconcile',match),{code:'42501'})
+  await db.exec(`insert into private.affiliate_verifiers values ('${a}'),('${b}'),('${c}')`)
+  for(const actor of [a,b,owner]) await assert.rejects(receiptRpc(actor,'reconcile',match),{code:'42501'})
+  for(const diff of [{sha256:'b'.repeat(64)},{amount_minor:2001},{currency:'EUR'},{receipt_reference:'wrong'},{receipt_id:randomUUID()}])
+    await assert.rejects(receiptRpc(c,'reconcile',{...match,...diff}),{code:'22023'})
+  const before=(await overview(owner)).summary[0]
+  assert.equal(before.paid_minor,2000)
+  assert.equal((await overview(c)).batches.find(row=>row.id===batch_id).reconciliation,null)
+  await db.exec('grant select on profiles to service_role; set role service_role')
+  let result
+  if (db.connect) {
+    const other=await db.connect()
+    try {
+      await db.exec('begin')
+      result=await receiptRpc(c,'reconcile',match)
+      await other.query("set role service_role; set statement_timeout='8s'")
+      const conflict=other.query("select affiliate_receipts($1,'reconcile',$2)",[c,{...match,channel_id:'OTHER'}]).catch(error=>error)
+      const deadline=Date.now()+4000
+      while (!(await query('select pg_backend_pid()=any(pg_blocking_pids($1)) blocked',[other.processID])).blocked) {
+        assert.ok(Date.now()<deadline,'second reconciliation should wait for the first')
+      }
+      await db.exec('commit')
+      assert.equal((await conflict).code,'22023')
+      console.log('A16 competing PostgreSQL verifications recorded one channel')
+    } finally { await other.end() }
+  } else result=await receiptRpc(c,'reconcile',match)
+  await db.exec('reset role')
+  assert.equal(result.channel_id,'TEST-016')
+  assert.deepEqual(await receiptRpc(c,'reconcile',match),result)
+  await assert.rejects(receiptRpc(c,'reconcile',{...match,channel_id:'OTHER'}),{code:'22023'})
+  assert.deepEqual((await overview(owner)).summary[0],before)
+  assert.equal(before.verified_minor-before.paid_minor,before.commission_due_minor)
+  assert.equal((await overview(c)).batches.find(row=>row.id===batch_id).reconciliation.channel_id,'TEST-016')
+  assert.equal((await overview(owner)).batches[0].reconciliation,undefined)
+  console.log('A16 independent matching while stopped, immutable replay and closing balance passed')
+  await db.query('update private.affiliate_policies set payout_enabled=true where id=$1',[next.id])
   await verify(inside,2000)
   await assert.rejects(batch(),/cycle still open/)
   await db.exec(`update affiliate_batches set created_at=now()-interval '31 days' where id='${created.id}'`)
@@ -138,6 +183,6 @@ export async function testPolicy({db, query, owner, order, reverse}) {
   assert.equal((await overview(owner)).commissions.find(c=>c.payment_id===repeat.id).commission_minor,1999)
   console.log('A24 legacy refund at 20% after two policy changes passed')
   if (process.env.POLICY_UI) {
-    await (await import('./test-affiliate-policy-ui.cjs')).default({a,b,query,db,owner,request,draftBatch,created,held:another.id})
+    await (await import('./test-affiliate-policy-ui.cjs')).default({a,b,c,query,db,owner,request,draftBatch,created,held:another.id})
   }
 }

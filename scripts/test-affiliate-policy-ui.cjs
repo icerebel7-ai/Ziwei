@@ -8,14 +8,22 @@ const {readFileSync}=require('node:fs')
 const base=resolve('nextjs')
 const web=createRequire(resolve(base,'package.json'))
 
-module.exports=async function testUI({a,b,query,db,owner,request,draftBatch,created,held}) {
+module.exports=async function testUI({a,b,c,query,db,owner,request,draftBatch,created,held}) {
+  const files=new Map()
+  async function keyUpload(key,bytes){ if(!files.has(key)) files.set(key,new Blob([bytes])) }
   globalThis.localDb={
+    storage:{from:()=>({
+      upload:keyUpload,
+      download:async key=>({data:files.get(key)}),
+    })},
     auth:{getUser:async token=>({data:{user:{id:token}}})},
     async rpc(name,{p_actor_id,p_request_id,p_action,p_payload}) {
       const calls={
         affiliate_batch_command:'select affiliate_batch_command($1,$2,$3,$4) data',
         affiliate_admin_settings_command:'select affiliate_admin_settings_command($1,$2,$3,$4) data',
         affiliate_finance:'select affiliate_finance($1,$2,$3) data',
+        affiliate_reports:'select affiliate_reports($1,$2,$3) data',
+        affiliate_receipts:'select affiliate_receipts($1,$2,$3) data',
         affiliate_identity:'select affiliate_identity($1,$2,$3) data',
       }
       try { return await query(calls[name],p_request_id
@@ -23,6 +31,22 @@ module.exports=async function testUI({a,b,query,db,owner,request,draftBatch,crea
       catch(error) { return {error} }
     }
   }
+  await import('../server/supabase/functions/affiliate-receipts-v2/index.ts')
+  const receipts=handler
+  const post=(actor,body)=>receipts(new Request('http://127.0.0.1/',{
+    method:'POST',headers:{Authorization:'Bearer '+actor},body:JSON.stringify(body)}))
+  const upload=async(actor,batch_id)=>(await (await post(actor,{action:'upload',requestId:crypto.randomUUID(),
+    payload:{batch_id,mime:'application/pdf',content:btoa('%PDF-'+batch_id)}})).json()).data.receipt_id
+  const receipt_id=await upload(b,created.id)
+  const download={action:'download',receipt_id}
+  assert.equal((await post(c,download)).status,200)
+  assert.equal((await post(crypto.randomUUID(),download)).status,403)
+  await db.query("update profiles set role='user' where id=$1",[c])
+  assert.equal((await post(c,download)).status,403)
+  await db.query("update profiles set role='admin' where id=$1",[c])
+  files.set('simulation/'+receipt_id,new Blob(['%PDF-different']))
+  assert.equal((await post(c,{action:'reconcile',receipt_id,batch_id:created.id})).status,500)
+  console.log('A16 private download, revocation and storage corruption passed')
   await import('../server/supabase/functions/affiliate-commands/index.ts')
   const send=(actor,changes={},requestId=request)=>handler(new Request('http://127.0.0.1/',{
     method:'POST',headers:{Authorization:'Bearer '+actor},
@@ -43,7 +67,7 @@ module.exports=async function testUI({a,b,query,db,owner,request,draftBatch,crea
     '@/contexts/AuthContext':'export const useAuth=()=>({user:{id:window.actor}})',
     '@/contexts/LanguageContext':'export const useLanguage=()=>({language:window.lang,t:key=>key})',
     './client':`export const supabase={auth:{onAuthStateChange:cb=>cb(null,{user:{id:window.actor},access_token:'synthetic'})}}
-      export const invokeFunction=(_,body)=>window.request(body)`
+      export const invokeFunction=(route,body)=>window.request(body,route)`
   }
   const bundle=await build({absWorkingDir:base,stdin:{contents:`
     import {createRoot} from 'react-dom/client'
@@ -64,8 +88,8 @@ module.exports=async function testUI({a,b,query,db,owner,request,draftBatch,crea
       page.setDefaultTimeout(3500)
       page.on('pageerror',e=>console.error(e.message))
       await page.route('**/*',route=>route.fulfill({contentType:'text/html',body:'<body></body>'}))
-      await page.exposeFunction('request',async body=>{
-        const response=await handler(new Request('http://127.0.0.1/',{
+      await page.exposeFunction('request',async (body,route)=>{
+        const response=route==='affiliate-receipts-v2'?await post(actor,body):await handler(new Request('http://127.0.0.1/',{
           method:'POST',headers:{Authorization:'Bearer '+actor},body:JSON.stringify(body),
         }))
         const data=await response.json()
@@ -182,6 +206,37 @@ module.exports=async function testUI({a,b,query,db,owner,request,draftBatch,crea
         assert.equal(await review.locator('[name=lookup_result]').count(),0)
         await page.getByTestId('affiliate-batch-'+id).getByText('Synthetic receipt '+lang,{exact:false}).waitFor()
         console.log(lang,width,'A11 reserve once, refresh, processing, mismatch and matched receipt passed')
+        const row=page.getByTestId('affiliate-batch-'+id)
+        const open=async()=>{
+          await load()
+          await finance()
+          await row.getByRole('button',{name:lang==='zh'?'查看明细':'View details'}).click()
+          await row.getByText(lang==='zh'?'下载回执':'Download receipt',{exact:true}).waitFor()
+        }
+        await upload(actor,id)
+        await open()
+        assert.equal(await row.locator('[name=channel_id]').count(),0)
+        const previous=actor
+        actor=c
+        await open()
+        const formC=row.locator('form')
+        await formC.locator('[name=channel_id]').fill('test-016')
+        await formC.locator('[name=amount_minor]').fill(String(current.amount_minor))
+        await formC.locator('[name=currency]').fill('USD')
+        await formC.locator('[name=receipt_reference]').fill('Synthetic receipt '+lang)
+        await db.exec('savepoint duplicate_channel')
+        await formC.locator('button').click()
+        await row.getByRole('alert').waitFor()
+        await db.exec('rollback to duplicate_channel')
+        await formC.locator('[name=channel_id]').fill('TEST-017')
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
+        await formC.locator('button').click()
+        await row.getByText(/TEST-017/).waitFor()
+        await open()
+        await row.getByText(/TEST-017/).waitFor()
+        assert.equal(await row.locator('[name=channel_id]').count(),0)
+        console.log(lang,width,'A16 independent reconciliation, duplicate blocked and reload passed')
+        actor=previous
         await db.exec('rollback to payout')
         await reloadBatch()
         await review.locator('[name=status]').selectOption('failed')

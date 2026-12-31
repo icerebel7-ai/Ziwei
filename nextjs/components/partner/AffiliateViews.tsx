@@ -104,7 +104,7 @@ export function FinanceLists({ data, admin = false, partnerLabels = {} }: { data
           {zh ? '截止' : 'Cutoff'} {new Date(row.cutoff_at).toISOString()} · {zh ? '门槛' : 'Minimum'} {formatExactMinor(String(row.minimum_minor), row.currency)}
           <p>{zh ? '公司到账凭证' : 'Company deposit reference'} <span>{row.arrival_evidence}</span></p>
         </div>}
-        {row.receipt_reference && <p className="mt-1 break-all text-xs text-gray-400">{zh ? '模拟回执' : 'Test reference'}: {row.receipt_reference}</p>}</div><p className="font-medium tabular-nums text-white">{formatExactMinor(String(row.amount_minor), row.currency)}</p></div><AffiliateBatchDetails batchId={row.id} language={language} admin={admin} /></div>)}</div>}
+        {row.receipt_reference && <p className="mt-1 break-all text-xs text-gray-400">{zh ? '模拟回执' : 'Test reference'}: {row.receipt_reference}</p>}</div><p className="font-medium tabular-nums text-white">{formatExactMinor(String(row.amount_minor), row.currency)}</p></div><AffiliateBatchDetails batch={row} language={language} admin={admin} /></div>)}</div>}
     </Panel>
   </div>
 }
