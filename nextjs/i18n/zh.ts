@@ -2,6 +2,19 @@ import type { Translations } from './types'
 
 export const zh: Translations = {
   rehearsal: {
+    gross: "实付（美分）",
+    fee: "费用（美分）",
+    registered: "注册日（UTC 零点）",
+    delay: "注册至渠道成功（秒）",
+    timeline: "注册 / 支付 / 到期 / 演练时间",
+    change_account: "模拟改户撤批",
+    chargeback: "模拟全额拒付",
+    processing: "原号查款处理中",
+    mismatch: "模拟回单不符",
+    not_debited: "模拟确认未扣款",
+    state_closed: "已确认未扣款，原号关闭",
+    lookup: "最近查款",
+    account: "收款版本",
     title: "分销结算演练",
     intro: "所有订单、资金和回执均为合成数据。双人模式需要两个获授权的管理员账号。",
     mode: "批次模式",

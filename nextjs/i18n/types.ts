@@ -2,6 +2,19 @@ export type Language = 'zh' | 'en'
 
 export interface Translations {
   rehearsal: {
+    gross: string
+    fee: string
+    registered: string
+    delay: string
+    timeline: string
+    change_account: string
+    chargeback: string
+    processing: string
+    mismatch: string
+    not_debited: string
+    state_closed: string
+    lookup: string
+    account: string
     title: string
     intro: string
     mode: string

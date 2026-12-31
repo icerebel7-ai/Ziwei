@@ -2,6 +2,19 @@ import type { Translations } from './types'
 
 export const en: Translations = {
   rehearsal: {
+    gross: "Gross (USD cents)",
+    fee: "Fee (USD cents)",
+    registered: "Registration (midnight UTC)",
+    delay: "Seconds to channel success",
+    timeline: "Registration / paid / maturity / simulation time",
+    change_account: "Change account and void batch",
+    chargeback: "Simulate full chargeback",
+    processing: "Processing on original reference",
+    mismatch: "Simulate receipt mismatch",
+    not_debited: "Confirm simulated non-debit",
+    state_closed: "Closed without debit",
+    lookup: "Last lookup",
+    account: "Account version",
     title: "Affiliate settlement rehearsal",
     intro: "All orders, funds and receipts are synthetic. Dual mode requires two authorized administrator accounts.",
     mode: "Batch mode",
