@@ -168,6 +168,7 @@ try {
   assert.equal(historical.commissions[0].rule_snapshot.mode,'first_only')
   assert.equal(historical.batches[0].receipt_reference,'SIMULATED-A24')
   await migrate(true)
+  await (await import("./test-rehearsal.mjs")).default(db,admin,reviewer)
   const upgraded=await statement(legacy)
   assert.deepEqual(upgraded.batches,historical.batches)
   assert.deepEqual(upgraded.commissions,historical.commissions)

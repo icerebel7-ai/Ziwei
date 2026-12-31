@@ -701,3 +701,9 @@
 - 干净 e1a94d1 与远端一致，#1/#21 无评论，依赖 #20 仍 open 但已合入。基线 ./init.sh 与临时 PGlite payment-window 通过，dde2811 已含基线，--no-ff 合入后按上节临时依赖与命令重跑，init、30/6/21、迁移至 20261231010000、23 SQL 与签名 HTTP 通过。
 - ORDER_UI=1 POLICY_UI=1 达人中英 320/390/820/1360、运营中 390 英 1360 通过。A11 原号占用一次、刷新、处理中、差异锁定、成功匹配，回环明确未扣款及重放。A16 跨批重复拒绝、独立对账重载、停付后 2000 分余额复算、下载撤权及损坏拒绝通过。
 - REFUND_PG_BIN 临时 PG 18.4 双连接仅 TEST-016 成功，OTHER 22023。A09 两锁序、A19–21 注册起 720 小时按渠道成功时刻含起不含止、逆序 30 积分与 7600 分通过。A22 退款后 15200 分原批次含回单不变，A24 升级前已付及两次改规后旧单按 20% 退款通过。仅本地合成，未签认、未接真实资金或远程业务环境。历史核验不补造，渠道真实性仍需人工核实。
+
+### 2026-12-31 #25 自定义演练及异常场景
+- gh 读取 #1、#25，均无评论，原生依赖 #17、#21 仍 open，已合入。起点及收尾本地 integration/whatsfate-v3.2 均 0009f0d，git merge --ff-only 无新增。前后 ./init.sh 和 payment-window 通过。按 #1 确认入口，红测固定 3600 而非 4000、改户动作无效、无结转、无异常查款、界面缺输入、空延时被接受和无演练时钟后逐项修复。
+- 20261231030000 只改演练表和演练函数。注册 UTC 零点，渠道成功偏移秒，模拟到期跳到冻结终点。只读正式 current_affiliate_policy(NULL,paid) 全局规则，默认 720 小时含起不含止，40%，不导入真实达人身份、凭证和订单。部分退款为净额折半的合成比例样例，拒付为累计全损。已分配冲回的来源锁定，明确未扣款终止该演练。先迁移再更新管理界面，沿用现有开关和成员权限。
+- 临时 npm prefix 安装 @electric-sql/pglite@0.6.4、@electric-sql/pglite-pgvector、pg、esbuild、playwright-core、@embedded-postgres/darwin-x64，NODE_PATH 指向该 node_modules，ZIWEI_PILOT_TEST_DIR 指向 prefix。node scripts/test-affiliate-pilot-local.mjs --all-sql 及追加 --production-baseline（只读本地 git 历史）分别通过 23 SQL、签名回环、旧回执重放。REHEARSAL_UI=1 node scripts/test-payment-window.mjs 以 Chrome 中文 390 英文 1360 实测组件接本地 RPC，拒权、费用错误后恢复、100−5 佣金 38、原号处理中重载通过。
+- 包内 hydrate-symlinks 后 REFUND_PG_BIN 指向 native/bin，node scripts/test-payment-window.mjs 临时 PG 18.4 仅 Unix socket，A02 提交先占号后退款仍锁原号、重复退款和旧版本拒绝，A04 −40+10→−30 再加 50 制单 20、双会话仅抵一次，A09 消费受理两锁序与签名乱序、A10 改户撤批、自审拒绝、独立审批和双提交一胜，A11 处理中、差异、查到成功或明确未扣款通过。仅本地合成，未签 D01–07、未接真实资金或远程业务环境，Staging 另验。
