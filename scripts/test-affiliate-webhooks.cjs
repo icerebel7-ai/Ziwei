@@ -96,7 +96,8 @@ async function run() {
   await rpc('batch_status', { batch_id: batch.id, status: 'unknown' })
   await assert.rejects(rpc('create_batch', { cutoff_at: new Date().toISOString(), arrival_evidence: 'Synthetic deposit', min_amount: 0, partner_id: cfg.fixtures.partnerB, currency: 'USD', simulation: true }))
   await assert.rejects(rpc('batch_status', { batch_id: batch.id, status: 'failed' }))
-  await rpc('batch_status', { batch_id: batch.id, status: 'paid_simulated', receipt_reference: 'SYNTHETIC-RECEIPT' })
+  await rpc('batch_status', { batch_id: batch.id, status: 'paid_simulated', receipt_reference: 'SYNTHETIC-RECEIPT',
+    lookup: { reference: batch.id, version: 1, result: 'success', currency: 'USD', amount_minor: Number(batch.amount_minor) } })
   pass('concurrent batches reserve once; unknown results stay locked; simulated receipt required')
   const refundId = `synthetic_refund_${crypto.randomUUID()}`
   const refundEvent = crypto.randomUUID()

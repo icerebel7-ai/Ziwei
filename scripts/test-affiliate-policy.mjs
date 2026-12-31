@@ -122,6 +122,7 @@ export async function testPolicy({db, query, owner, order, reverse}) {
   await transition('submitted')
   await query("select affiliate_finance($1,'batch_status',$2)",[b,{
     batch_id:created.id,status:'paid_simulated',receipt_reference:'SIMULATED-ONLY',
+    lookup:{reference:created.id,version:0,result:'success',currency:'USD',amount_minor:2000},
   }])
   await verify(inside,2000)
   await assert.rejects(batch(),/cycle still open/)

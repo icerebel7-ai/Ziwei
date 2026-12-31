@@ -8,7 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useAuth } from '@/contexts/AuthContext'
 import { useLanguage } from '@/contexts/LanguageContext'
 import * as api from '@/api/affiliate'
-import type { AffiliateOverview, AffiliatePartner, BatchStatus, PartnerStatus } from '@/types/affiliate'
+import type { AffiliateOverview, AffiliatePartner, BatchStatus, LookupResult, PartnerStatus } from '@/types/affiliate'
 import { Field, FinanceLists, Panel, selectClass, SimulationNotice, statusLabel } from '@/components/partner/AffiliateViews'
 import PaymentProcessingStatus from './PaymentProcessingStatus'
 import AffiliateUserSearch from './AffiliateUserSearch'
@@ -22,7 +22,7 @@ import AffiliateVerifyNetPanel from './AffiliateVerifyNetPanel'
 const statuses: PartnerStatus[] = ['pending', 'active', 'suspended', 'terminated']
 const transitions: Record<BatchStatus, BatchStatus[]> = {
   draft: ['approved', 'failed'], approved: ['submitted', 'failed'],
-  submitted: ['unknown', 'paid_simulated', 'failed'], unknown: ['paid_simulated', 'failed'],
+  submitted: ['unknown', 'paid_simulated', 'failed'], unknown: ['unknown', 'paid_simulated', 'failed'],
   paid_simulated: [], failed: [],
 }
 
@@ -51,12 +51,21 @@ function AffiliateWorkspace({ actor }: { actor: string }) {
   const [arrivalEvidence, setArrivalEvidence] = useState('')
   const [minimum, setMinimum] = useState('')
   const [batchId, setBatchId] = useState('')
+  const [instruction, setInstruction] = useState<string>()
   const [choice, setChoice] = useState<BatchStatus>()
   const [changeAccount, setChangeAccount] = useState(false)
   const reviewed = data?.batches.find(batch => batch.id === batchId)
   const unsent = reviewed?.status === 'draft' || reviewed?.status === 'approved'
   const actions = reviewed ? transitions[reviewed.status].filter(item => !unsent || reviewed.review_digest || item === 'failed') : []
-  const batchStatus = choice && actions.includes(choice) ? choice : actions[0]
+  const checking = reviewed?.status === 'submitted' || reviewed?.status === 'unknown'
+  const [result, setResult] = useState<LookupResult>('unknown')
+  const labels = {
+    unknown: zh ? '结果未知' : 'Unknown', processing: zh ? '处理中' : 'Processing',
+    mismatch: zh ? '凭证不符，保持锁定' : 'Evidence mismatch, keep locked',
+    success: zh ? '查到成功，核对回单' : 'Successful, match receipt',
+    not_debited: zh ? '已确认未扣款，关闭' : 'Confirmed no debit, close',
+  }
+  const batchStatus = checking ? (result === 'success' ? 'paid_simulated' : result === 'not_debited' ? 'failed' : 'unknown') : choice && actions.includes(choice) ? choice : actions[0]
   const selfReview = unsent && batchStatus !== 'submitted' && reviewed.review?.creator === actor
   const returning = unsent && batchStatus === 'failed'
   const [receipt, setReceipt] = useState('')
@@ -67,6 +76,7 @@ function AffiliateWorkspace({ actor }: { actor: string }) {
   const [holdEvidence, setHoldEvidence] = useState('')
 
   const load = useCallback(async (throwOnFailure = false) => {
+    setInstruction(undefined)
     const request = ++sequence.current
     setLoading(true)
     setError('')
@@ -101,12 +111,15 @@ function AffiliateWorkspace({ actor }: { actor: string }) {
   const submitCommand = async (event: FormEvent | null, action: () => Promise<AffiliateCommandResult>) => {
     event?.preventDefault()
     if (busy) return
+    setInstruction(undefined)
     setBusy(true)
     setError('')
     setNotice('')
     try {
       const result = await action()
       if (result.discarded) return
+      if (result.category === 'applied' && !result.refreshFailed && result.data && typeof result.data === 'object'
+        && 'paymentReference' in result.data && result.data.paymentReference === batchId) setInstruction(batchId)
       const message = t(affiliateOperationMessageKey(result))
       if (result.category === 'unauthenticated' || result.category === 'forbidden') clearAffiliateScope(message)
       else if (result.category === 'applied' || result.category === 'replayed') {
@@ -162,15 +175,27 @@ function AffiliateWorkspace({ actor }: { actor: string }) {
             </Field>
             <Field label={zh ? '本批次最低金额（最小单位）' : 'Minimum amount for this batch (minor units)'} hint={zh ? '按本次输入和已生效政策中较高的门槛执行，不足则结转。' : 'Amounts below the higher of this minimum and the active policy minimum carry forward.'}><Input required type="number" min="0" step="1" max={Number.MAX_SAFE_INTEGER} value={minimum} onChange={event => setMinimum(event.target.value)} /></Field><div className="flex items-end"><Button type="submit">{zh ? '生成模拟批次' : 'Create simulated batch'}</Button></div></form></Panel>
           <Panel title={zh ? '独立复核与模拟付款' : 'Independent review and simulated payment'}>
-            <form className="grid gap-4 md:grid-cols-2" onSubmit={event => submitCommand(event, () =>
-              affiliateOperations.changeBatchStatus({
-                batchId, status: batchStatus, receiptReference: receipt, changeAccount: returning && changeAccount,
+            <form className="grid gap-4 md:grid-cols-2" onSubmit={event => submitCommand(event, () => {
+              const proof = new FormData(event.currentTarget)
+              return affiliateOperations.changeBatchStatus({
+                batchId, status: batchStatus, receiptReference: receipt,
+                lookup: checking ? {
+                  reference: batchStatus === 'unknown' ? batchId : String(proof.get('proof_reference')).trim(),
+                  version: reviewed.lookup_version ?? 0, result,
+                  ...(batchStatus !== 'unknown' && {
+                    amount_minor: Number(proof.get('proof_amount')),
+                    currency: String(proof.get('proof_currency')),
+                  }),
+                } : undefined,
+                changeAccount: returning && changeAccount,
                 expectedDigest: reviewed?.review_digest, expectedStatus: reviewed?.status ?? '',
                 expectedAmountMinor: reviewed?.amount_minor ?? -1,
               }, { refresh: () => load(true) })
-            )}>
+            })}>
               <Field label={zh ? '测试批次' : 'Test batch'}>
                 <select name="batch_id" required className={selectClass} value={batchId} onChange={event => {
+                  setInstruction(undefined)
+                  setResult('unknown')
                   setBatchId(event.target.value)
                   setChoice(undefined)
                   setReceipt('')
@@ -194,17 +219,39 @@ function AffiliateWorkspace({ actor }: { actor: string }) {
                 {reviewed.return_reason && <p>{reviewed.return_reason}</p>}
               </div>}
               {batchStatus && <>
-                <Field label={zh ? '操作' : 'Action'}>
+                {checking ? <>
+                  <div className="break-all text-sm text-amber-200 md:col-span-2">
+                    <p>{zh ? '原付款参考号 ' : 'Original payment reference '}{batchId}</p>
+                    {instruction === batchId && reviewed.status === 'submitted'
+                      ? <strong>{zh ? '仅限一次人工出款演练' : 'One manual payout simulation only'}</strong>
+                      : <p>{zh ? '仅按原号查款，禁止重复送款。' : 'Look up this reference only. Do not send again.'}</p>}
+                    {reviewed.lookup_result && <strong>{labels[reviewed.lookup_result]}</strong>}
+                  </div>
+                  <Field label={zh ? '原号查款结果' : 'Lookup result'}>
+                    <select name="lookup_result" className={selectClass} value={result} onChange={event => {
+                      setInstruction(undefined)
+                      setResult(event.target.value as LookupResult)
+                      setReceipt('')
+                    }}>
+                      {Object.entries(labels).map(([key,label]) => <option key={key} value={key}>{label}</option>)}
+                    </select>
+                  </Field>
+                  {batchStatus !== 'unknown' && <div className="space-y-2" key={batchId + result}>
+                    <Field label={zh ? '凭证上的付款参考号' : 'Payment reference on evidence'}><Input required name="proof_reference" /></Field>
+                    <Field label={zh ? '凭证金额（分）' : 'Evidence amount (minor units)'}><Input required name="proof_amount" type="number" min="1" /></Field>
+                    <Field label={zh ? '凭证币种' : 'Evidence currency'}><Input required name="proof_currency" pattern="[A-Z]{3}" /></Field>
+                  </div>}
+                </> : <Field label={zh ? '操作' : 'Action'}>
                   <select name="status" className={selectClass} value={batchStatus} onChange={event => {
                     setChoice(event.target.value as BatchStatus)
                     setChangeAccount(false)
                     setReceipt('')
                   }}>
-                    {actions.map(item => <option key={item} value={item}>{unsent && item === 'failed' ? (zh ? '退回' : 'Return') : statusLabel(item, language)}</option>)}
+                    {actions.map(item => <option key={item} value={item}>{item === 'submitted' ? (zh ? '占用付款参考号，再按原号模拟出款' : 'Reserve payment reference before manual simulation') : unsent && item === 'failed' ? (zh ? '退回' : 'Return') : statusLabel(item, language)}</option>)}
                   </select>
-                </Field>
-                {(batchStatus === 'paid_simulated' || batchStatus === 'failed') && <Field label={returning ? (zh ? '退回原因' : 'Reason for return') : (zh ? '回执 / 明确失败核对编号' : 'Receipt / confirmed failure evidence')}>
-                  <Input type="text" required minLength={3} maxLength={500} value={receipt} onChange={event => setReceipt(event.target.value)} />
+                </Field>}
+                {(batchStatus === 'paid_simulated' || batchStatus === 'failed') && <Field label={returning ? (zh ? '退回原因' : 'Reason for return') : (zh ? '回单或明确未扣款凭证编号' : 'Receipt or confirmed non-debit evidence ID')}>
+                  <Input name="receipt_reference" type="text" required minLength={3} maxLength={500} value={receipt} onChange={event => setReceipt(event.target.value)} />
                 </Field>}
                 {returning && <label><input type="checkbox" name="change_account" checked={changeAccount} onChange={event => setChangeAccount(event.target.checked)} /> {zh ? '更换模拟收款账户并撤批' : 'Change simulated payout account and cancel batch'}</label>}
                 {selfReview && <p>{zh ? '请由另一位管理员独立复核。' : 'Another administrator must review this batch.'}</p>}

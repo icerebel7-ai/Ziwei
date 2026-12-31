@@ -44,7 +44,10 @@ export interface AffiliateCommission {
 }
 
 export type BatchStatus = 'draft' | 'approved' | 'submitted' | 'unknown' | 'failed' | 'paid_simulated'
+export type LookupResult = 'unknown' | 'processing' | 'mismatch' | 'success' | 'not_debited'
 export interface AffiliateBatch {
+  lookup_version?: number
+  lookup_result?: LookupResult
   review_digest?: string
   review?: {
     creator: string
