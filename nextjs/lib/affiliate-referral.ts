@@ -26,6 +26,20 @@ let lastObservedVisit: string | null = null
 let lastVisitSucceeded = false
 const pendingCaptures = new Map<string, Promise<AffiliateCandidate | null>>()
 
+function browserVisitorId() {
+  const key = 'whatsfate_affiliate_visitor'
+  try {
+    const saved = window.localStorage.getItem(key)
+    if (saved && UUID.test(saved)) return saved
+    const id = crypto.randomUUID()
+    window.localStorage.setItem(key, id)
+    return id
+  } catch {
+    // Storage or secure randomness unavailable. Still accept the link.
+    return undefined
+  }
+}
+
 function normalizeCode(value: string | null | undefined): string | null {
   const code = value?.trim().toUpperCase()
   return code && /^[A-Z0-9_-]{4,64}$/.test(code) ? code : null
@@ -97,7 +111,7 @@ export function captureAffiliateFromUrl(): Promise<AffiliateCandidate | null> {
   const generation = captureGeneration
   const observedAt = Date.now()
   const promise = (async () => {
-    const result = await request<{ token: string | null; expires_at: string | null }>({ action: 'validate_candidate', code })
+    const result = await request<{ token: string | null; expires_at: string | null }>({ action: 'validate_candidate', code, visitor_id: browserVisitorId() })
     if (result && generation === captureGeneration && sequence === captureSequence && lastObservedVisit === visit) lastVisitSucceeded = true
     if (!result?.token || !result.expires_at || generation !== captureGeneration || sequence < acceptedSequence) return getStoredAffiliate()
     const candidate = { token: result.token, expires_at: result.expires_at, code, captured_at: observedAt }

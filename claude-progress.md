@@ -677,3 +677,10 @@
 - 临时 socket-only PostgreSQL 18，REFUND_PG_BIN 指向本地 bin 跑 node scripts/test-payment-window.mjs，注册起 720h 按渠道成功时刻、截止不计、A09 两锁序通过。node scripts/test-affiliate-batch-race.cjs 和 test-affiliate-carry.cjs（临时 socket 目录及端口）双提交一胜，退款和改户竞态、A04 原回单及 2000 分重制通过。
 - 仅本地合成，人工查款结论与凭证编号由获授权管理员录入，未连接银行核验真实性。未代签 D01–D07，未操作真实资金、远程环境或发布。旧调用端提交终态须升级补充查款字段。
 - 最新集成 c9a2ce9 收尾 ./init.sh、POLICY_UI=1 node scripts/test-payment-window.mjs 通过。中文 390、英文 1360 真实管理组件与样式、合成会话，首次占号，刷新只查原号，处理中重载，凭证金额不符报错仍锁定，录入正确原号、金额、币种和凭证后回单可见且不再允许送款。
+### 2026-12-30 #23 推广转化
+- 基线及收尾 integration/whatsfate-v3.2 c9a2ce9 已含 #22。真实 ?partner= → validate_candidate，签发成功写私有点击，浏览器随机 UUID 只落摘要。运营订单与测试结算及 /partner 共用 affiliate_finance 的角色范围和 FinanceLists。已核测试订单按币种、账户去重，部分退损取已核剩余净额，缺依据时净额待核，全退移出有效统计。未改变归属、佣金快照和付款规则。
+- Node 26，临时 npm prefix 安装 @electric-sql/pglite@0.6.4、@electric-sql/pglite-pgvector、esbuild、playwright-core，NODE_PATH 指向其 node_modules，ZIWEI_PILOT_TEST_DIR 指向 prefix。先 ./init.sh 和 node scripts/test-payment-window.mjs。红测见 HTTP 无 traffic、浏览器无访客标识、RPC 无 conversions、界面无统计区域及候选清理后点击 3→0。最终 ./init.sh，node scripts/test-{affiliate-referral,affiliate-operations,admin-affiliate-access}.cjs 各自运行 21/30/6 通过，node scripts/test-affiliate-pilot-local.mjs --all-sql 顺序到 110000、23 SQL 与回环通过。
+- ORDER_UI=1 POLICY_UI=1 node scripts/test-payment-window.mjs 通过。签名通知、复购全退重放 A23 注册恒 8，人数/单数/USD 净额/佣金 2/3/275/110 → 2/2/180/72 → 1/1/85/34。事务内 EUR 85/34 与 USD 190/76 分列。3 点击 2 访客清理后保留。回环 401/403 及伪造范围、达人中英 320/390/820/1360 错误重试、刷新净额 380→285、切号，运营中 390 英 1360 重载通过。A19–21 注册起 720 小时按渠道付款成功时刻含起不含止，A24 保留旧单规则。
+- 仅本地合成 Auth、PGlite 及浏览器，未接远程、生产、真实资金，未签 D01–D07。先迁移再部署前端，函数文本锚点变化会中止。仅回填尚存候选，已清理历史不可恢复。无标识只计点击，清存储或换设备会分作新访客，访客数不是实名人数。
+
+- #23 集成复验（c9a2ce9 + af67400）。合并前后 ./init.sh、隔离 PGlite payment-window 通过。合并后 referral/operations/admin-access 21/30/6，pilot-local --all-sql 顺序至 110000、23 SQL 与签名回环通过。ORDER_UI=1 POLICY_UI=1 中英达人 320/390/820/1360，运营中 390 英 1360，A23 注册恒 8，2/3/275/110 → 2/2/180/72 → 1/1/85/34，EUR/USD 分列，401/403、伪造范围、A24 旧单及复购通过。3 点击 2 访客清理后保留。另在 migrate(true) 前签发无 visitor_id 的 TEST 候选，临时断言升级后点击数等于存量候选且访客摘要数零，再签发旧请求只增一次点击。仅合成，历史已删除候选无法恢复，先迁移后部署。

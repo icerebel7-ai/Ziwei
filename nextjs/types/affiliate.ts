@@ -105,6 +105,8 @@ export interface AffiliatePolicy {
 }
 
 export interface AffiliateOverview {
+  traffic?: { clicks: number; visitors: number; registrations: number }
+  conversions?: { currency: string; buyers: number; orders: number; net_minor: number | null; commission_minor: number }[]
   membership?: { id: string; status: PartnerStatus; can_share: boolean; code: string | null }
   registration_count?: number
   verified_buyers?: number
