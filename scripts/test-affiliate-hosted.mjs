@@ -13,7 +13,7 @@ test('offline plan refuses unprotected aliases, wrong database, shared identitie
     const file=join(dir,'plan.json')
     const plan={sha:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),ref:'nxugldclbeeuhkwoyewg',
       preview:'https://wf27-abc.vercel.app',deployment:'dpl_test',project:'prj_test',team:'team_test',
-      ids:Array.from({length:5},()=>crypto.randomUUID()),migration:'20261231030000',
+      ids:Array.from({length:5},()=>crypto.randomUUID()),migration:'20261231050000',
       edge:Object.fromEntries(['affiliate','affiliate-commands','affiliate-pilot-events','affiliate-pilot-events-v2','affiliate-rehearsal','affiliate-receipts','affiliate-receipts-v2'].map(x=>[x,1]))}
     function check(diff) {
       writeFileSync(file,JSON.stringify({...plan,...diff}))

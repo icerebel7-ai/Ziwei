@@ -5,6 +5,7 @@ import { createServiceClient } from '../_shared/client.ts'
 import { getAuthenticatedUser } from '../_shared/auth.ts'
 import { jsonOk, jsonError } from '../_shared/response.ts'
 
+const commandErrors = new Set(['22023', '22003', '22007', '22008', '22P02', '23514', '23505', '23503', 'P0001'])
 const pilotActions = new Set(['pilot_scenario', 'pilot_event', 'pilot_mature'])
 const publicActions = new Set(['validate_candidate', 'prepare_signup'])
 const identityActions = new Set(['pilot_access', 'me', 'admin_list', 'admin_upsert', 'bind_signup', ...publicActions])
@@ -117,7 +118,7 @@ serve(async (req) => {
         console.error('affiliate command failed', { action, code: command.error.code })
         if (command.error.code === '42501') return jsonError('Access denied', 403, 'FORBIDDEN', commandRequestId)
         if (command.error.code === '53000') return jsonError('Too many requests. Please try again later.', 429, 'RATE_LIMITED', commandRequestId)
-        if (['22023', '22003', '22007', '22008', '22P02', '23514', '23505', '23503', 'P0001'].includes(command.error.code)) {
+        if (commandErrors.has(command.error.code)) {
           return jsonError('Request could not be applied. Check the values and current status.', 400, 'INVALID_COMMAND', commandRequestId)
         }
         return jsonError('Could not confirm the command outcome. Retry the same request.', 500, 'COMMAND_OUTCOME_UNCONFIRMED', commandRequestId)
@@ -157,7 +158,7 @@ serve(async (req) => {
       console.error('affiliate operation failed', { action, code: error.code })
       if (error.code === '42501') return jsonError('Access denied', 403)
       if (error.code === '53000') return jsonError('Too many requests. Please try again later.', 429)
-      if (['22023', '22003', '22007', '22008', '22P02', '23514', '23505', '23503', 'P0001'].includes(error.code)) {
+      if (commandErrors.has(error.code)) {
         return jsonError('Request could not be applied. Check the values and current status.', 400)
       }
       return jsonError('Could not complete the operation. Please retry.', 500)

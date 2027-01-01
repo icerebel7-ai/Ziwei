@@ -1,4 +1,5 @@
 'use client'
+import { affiliateText } from '@/i18n'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { affiliateOperations } from '@/api/affiliate-operations'
 import { affiliateOperationMessageKey, type AffiliateReceipt } from '@/lib/affiliate-operations'
@@ -78,31 +79,31 @@ export default function AffiliateReceipts({ batchId, admin, zh, onScopeLost, onR
       const url = URL.createObjectURL(result.data); const link = document.createElement('a'); link.href = url
       link.download = `simulation-receipt-${item.id}.${item.mime === 'application/pdf' ? 'pdf' : item.mime === 'image/png' ? 'png' : 'jpg'}`
       document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000)
-    } catch { if (generation.current === version) setMessage(zh ? '下载失败或访问权限已变化。' : 'Download failed or access has changed.') }
+    } catch { if (generation.current === version) setMessage(affiliateText(zh, 'downloadFailedOrAccessHasChanged')) }
     finally { if (generation.current === version) setBusy(false) }
   }
-  return <section className="space-y-3 border-t border-white/10 pt-3"><h4 className="text-sm font-medium text-white">{zh ? '私有模拟回执' : 'Private test receipts'}</h4>
-    <p className="text-sm text-gray-400">{zh ? '仅供测试；上传和下载不会确认付款或改变批次状态。' : 'For testing only; upload and download do not confirm payment or change the batch status.'}</p>
-    {admin && <div className="space-y-2"><label className="block text-sm text-gray-300">{zh ? '选择模拟回执（PDF、PNG、JPEG，最多 5 MB）' : 'Choose a test receipt (PDF, PNG or JPEG, up to 5 MB)'}<input ref={fileInput} disabled={busy} className="mt-2 block w-full text-sm" type="file" accept="application/pdf,image/png,image/jpeg" onChange={event => setFile(event.target.files?.[0] || null)} /></label><Button type="button" variant="secondary" disabled={!file || busy} onClick={() => void upload()}>{zh ? '上传模拟回执' : 'Upload test receipt'}</Button></div>}
+  return <section className="space-y-3 border-t border-white/10 pt-3"><h4 className="text-sm font-medium text-white">{affiliateText(zh, 'privateTestReceipts')}</h4>
+    <p className="text-sm text-gray-400">{affiliateText(zh, 'forTestingOnlyUploadAndDownload')}</p>
+    {admin && <div className="space-y-2"><label className="block text-sm text-gray-300">{affiliateText(zh, 'chooseATestReceiptPDFPNG')}<input ref={fileInput} disabled={busy} className="mt-2 block w-full text-sm" type="file" accept="application/pdf,image/png,image/jpeg" onChange={event => setFile(event.target.files?.[0] || null)} /></label><Button type="button" variant="secondary" disabled={!file || busy} onClick={() => void upload()}>{affiliateText(zh, 'uploadTestReceipt')}</Button></div>}
     {message && <p role="status" className="text-sm text-gray-300">{message}</p>}
-    {!items.length ? <p className="text-sm text-gray-400">{zh ? '暂无私有回执。' : 'No private receipts yet.'}</p> : <ul className="space-y-2">{items.map(item => <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 text-sm text-gray-300"><span className="break-all">{item.id} · {new Date(item.created_at).toISOString()} · {item.mime} · {Math.ceil(item.size / 1024)} KB</span><Button type="button" variant="secondary" disabled={busy} onClick={() => void download(item)}>{zh ? '下载回执' : 'Download receipt'}</Button></li>)}</ul>}
+    {!items.length ? <p className="text-sm text-gray-400">{affiliateText(zh, 'noPrivateReceiptsYet')}</p> : <ul className="space-y-2">{items.map(item => <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 text-sm text-gray-300"><span className="break-all">{item.id} · {new Date(item.created_at).toISOString()} · {item.mime} · {Math.ceil(item.size / 1024)} KB</span><Button type="button" variant="secondary" disabled={busy} onClick={() => void download(item)}>{affiliateText(zh, 'downloadReceipt')}</Button></li>)}</ul>}
     {onReconciled && items.length > 0 && <form className="grid min-w-0 gap-3 text-sm text-gray-200" onSubmit={reconcile}>
-      <p>{zh ? '下载核对私有回单，按渠道流水独立录入。' : 'Download and check the receipt. Enter the channel record independently.'}</p>
-      <label className="min-w-0">{zh ? '私有回单' : 'Private receipt'}
+      <p>{affiliateText(zh, 'downloadAndCheckTheReceiptEnter')}</p>
+      <label className="min-w-0">{affiliateText(zh, 'privateReceipt')}
         <select className="block w-full bg-gray-900 p-2" name="receipt_id" required>
           {items.map(item => <option key={item.id} value={item.id}>{item.id}</option>)}
         </select>
       </label>
       {Object.entries({
-        channel_id: zh ? '唯一渠道流水号' : 'Unique channel transaction ID',
-        amount_minor: zh ? '流水金额（最小单位）' : 'Amount in minor units',
-        currency: zh ? '币种' : 'Currency',
-        receipt_reference: zh ? '回单编号' : 'Receipt reference',
+        channel_id: affiliateText(zh, 'uniqueChannelTransactionID'),
+        amount_minor: affiliateText(zh, 'amountInMinorUnits'),
+        currency: affiliateText(zh, 'currency'),
+        receipt_reference: affiliateText(zh, 'receiptReference'),
       }).map(([name, label]) => <label key={name} className="min-w-0">{label}
         <input className="block w-full rounded bg-gray-900 p-2" required name={name} type={name === 'amount_minor' ? 'number' : 'text'} />
       </label>)}
-      {mismatch && <p role="alert">{zh ? '对账未确认，请刷新后核查重复流水或凭证差异。' : 'Reconciliation unconfirmed. Refresh and check for duplicate transactions or mismatched evidence.'}</p>}
-      <Button type="submit" disabled={busy}>{zh ? '独立核验并对账' : 'Verify and reconcile'}</Button>
+      {mismatch && <p role="alert">{affiliateText(zh, 'reconciliationUnconfirmedRefreshAndCheckFor')}</p>}
+      <Button type="submit" disabled={busy}>{affiliateText(zh, 'verifyAndReconcile')}</Button>
     </form>}
   </section>
 }

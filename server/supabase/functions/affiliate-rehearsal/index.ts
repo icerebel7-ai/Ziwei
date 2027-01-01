@@ -30,7 +30,7 @@ serve(async req => {
     return jsonError('Rehearsal action denied', 403, error.details === 'INDEPENDENT_REVIEW_REQUIRED'
       ? 'INDEPENDENT_REVIEW_REQUIRED' : 'FORBIDDEN', requestId)
   }
-  if (error?.code === '22023' || error?.code === '22P02') {
+  if (error?.code === '22023' || error?.code === '22P02' || error?.code === 'P0001') {
     return jsonError('Invalid rehearsal command or state', 409, 'INVALID_COMMAND', requestId)
   }
   if (error) {

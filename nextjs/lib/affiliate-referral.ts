@@ -1,3 +1,4 @@
+import { affiliateText } from '@/i18n'
 import { bindAffiliateSignup, type AffiliateCommandEnvelopeResponse } from './affiliate-operations'
 
 // These are candidates only. The server decides eligibility and fixes attribution at registration.
@@ -169,9 +170,8 @@ export async function prepareAffiliateSignup(manualCode?: string, language: 'zh'
   const code = normalizeCode(result.code)
   if (!code || (result.source !== 'manual' && result.source !== 'link')) return null
   const link = result.source === 'link'
-  const message = language === 'zh'
-    ? `新账号将永久绑定${link ? '推广链接' : '手填推广码'} ${code}。确定绑定吗？取消将继续注册，不绑定来源。`
-    : `Bind your new account to ${link ? 'referral link' : 'partner code'} ${code}? This cannot be changed. Cancel to continue without a referral.`
+  const source = link ? affiliateText(language === 'zh', 'referralLink') : affiliateText(language === 'zh', 'manualPartnerCode')
+  const message = affiliateText(language === 'zh', 'confirmReferral', source, code)
   if (!window.confirm(message)) return null
   const intent = { token: result.intent_token, expires_at: Date.now() + 30 * 60 * 1000 }
   memoryIntent = intent

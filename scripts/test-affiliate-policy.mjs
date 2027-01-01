@@ -58,6 +58,55 @@ export async function testPolicy({db, query, owner, order, reverse}) {
   await verify(repeat,5002)
   assert.equal((await overview(owner)).summary[0].eligible_minor,1999)
   await assert.rejects(batch(),/below threshold/)
+  // Give the synthetic workspace the same reviewed terms for this transaction only.
+  await db.exec('begin')
+  try {
+    await db.query('update private.affiliate_policies set partner_id=null where id=$1',[pending.id])
+    await db.query('insert into private.affiliate_rehearsal_members values ($1,$2)',[a,randomUUID()])
+    const step=async (action,payload)=>(await query('select affiliate_rehearsal_command($1,$2,$3,$4) result',
+      [a,action,randomUUID(),payload])).result.data
+    const solo={mode:'solo',registered:'2026-01-01',fee:0}
+    async function ready(gross,parent={}) {
+      const {id}=await step(parent.id?'append_order':'create',{...solo,...parent,gross,delay:0})
+      await step('mature',{id})
+      return {id}
+    }
+    async function rejected(action,target,message) {
+      await db.exec('savepoint denied')
+      await assert.rejects(step(action,target),message)
+      await db.exec('rollback to denied')
+    }
+    const historical=await ready(4998,{registered:'2023-01-01'})
+    await rejected('draft',historical,/below threshold/)
+    await rejected('draft',await ready(4998),/below threshold/)
+    await rejected('draft',await ready(12503),/limit exceeded/)
+    const stopped=await ready(5000)
+    const active=await ready(5000)
+    for(const target of [active,stopped]){
+      assert.equal((await step('draft',target)).batch_minor,2000)
+      await step('approve',target)
+    }
+    await rejected('pay',stopped,/submission disabled/)
+    await db.query('update private.affiliate_policies set payout_enabled=true where id=$1',[pending.id])
+    await db.query('update private.affiliate_policies set minimum_minor=2001 where id=$1',[pending.id])
+    await rejected('pay',active,/outside approved bounds/)
+    await db.query('update private.affiliate_policies set minimum_minor=2000 where id=$1',[pending.id])
+    const unknown=await step('pay_unknown',active)
+    await db.query('update private.affiliate_policies set payout_enabled=false where id=$1',[pending.id])
+    for(const action of ['pay','pay_unknown']) await rejected(action,stopped,/submission disabled/)
+    for(const action of ['processing','mismatch','reconcile']){
+      const lookup=await step(action,active)
+      assert.equal(lookup.attempt_id,unknown.attempt_id)
+      assert.equal(lookup.status,action==='reconcile'?'paid':'unknown')
+    }
+    await step('chargeback',active)
+    await db.exec('savepoint same_cycle')
+    await rejected('draft',await ready(10000,active),/cycle still open/)
+    await db.exec('rollback to same_cycle')
+    const nextCycle=await ready(10000,{...active,registered:'2026-01-31'})
+    assert.equal((await step('draft',nextCycle)).batch_minor,2000)
+    console.log('A15 rehearsal 1999 held, 2000 drafted, cap and cycle enforced; stopped sends, A11 original lookup passed')
+  } finally { await db.exec('rollback') }
   const extra=await order('2025-01-03T00:00:00Z',old.user)
   assert.equal((await extra.send())[0],200)
   await verify(extra,9998)
@@ -96,7 +145,7 @@ export async function testPolicy({db, query, owner, order, reverse}) {
   const transition=status=>query("select affiliate_finance($1,'batch_status',$2)",[b,{batch_id:created.id,status,expected_digest}])
   await transition('approved')
   await assert.rejects(transition('submitted'),/disabled/)
-  console.log('A15 1999 held, 2000 batched, payout disabled')
+  console.log('A15 freeze 719:59:59 held, 720:00:00 eligible; 1999 held, 2000 batched, payout disabled')
   await command(a,'propose_policy',{...draft,window_hours:744,rate_bps:3500,freeze_hours:24,payout_enabled:true,limit_minor:3000,
     effective_at:new Date(Date.now()+120000).toISOString()})
   const next=(await overview()).policies[0]

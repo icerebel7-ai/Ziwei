@@ -12,7 +12,7 @@ node scripts/test-affiliate-access.mjs
 node scripts/test-affiliate-upgrade.mjs
 ```
 
-- 最后一条新建两个无 TCP 的临时集群。共享基线只取 20261225120000 回执与 claim 前置段、20261225142538；专用基线取 0403baa 的 20261225143852。每库用旧 RPC 下单至付款，克隆 fallback，装 20261227110000、策略表和 current_affiliate_policy 依赖段、20261231030000。检查历史 create/pay 回放、异参、并发退款、service_role SQL，再用旧库旧函数读完整回单。此处只装演练依赖，完整增量顺序另由两轮 --all-sql 验证。
+- 最后一条新建两个无 TCP 的临时集群。共享基线只取 20261225120000 回执与 claim 前置段、20261225142538；专用基线取 0403baa 的 20261225143852。每库用旧 RPC 下单至付款，克隆 fallback，装 20261227110000、策略表和 current_affiliate_policy 依赖段、20261231030000、20261231040000。检查历史 create/pay 回放、异参、并发退款、service_role SQL，再用旧库旧函数读完整回单。此处只装演练依赖，完整增量顺序另由两轮 --all-sql 验证。
 - 两轮都在新命令前后用 ef42ba1 的 Web 契约写入与重放。历史专用库保留旧 pilot RPC，跳过重复基线；两库不能串装。记录两个 PID、阻塞方、放锁后结果、原号、抵扣及终值。不可把 TEMPLATE 克隆当成生产备份。
 - ORDER_UI 打开两个独立 Chrome 上下文，在不同 visitor 和模拟登录令牌下重新点击、刷新和改绑。A17 在合成库消费真实意图后回拨注册时钟，核对推广码创建时间及两个截止点。模拟 Auth 和合成时钟不证明托管登录或自然等待时长。
 
@@ -31,7 +31,7 @@ node scripts/test-affiliate-upgrade.mjs
 
 |字段|内容|
 |---|---|
-|ref、sha、migration|固定项目 ref、git rev-parse HEAD、字符串 20261231030000|
+|ref、sha、migration|固定项目 ref、git rev-parse HEAD、字符串 20261231050000|
 |preview、deployment、team、project|无路径的 https 部署域名、dpl_、team_、prj_ ID|
 |edge|对象，键为 affiliate 及带 -commands、-rehearsal、-receipts、-receipts-v2、-pilot-events、-pilot-events-v2 的七个完整名称，值为整数版本|
 |ids、payment、legacy、batch、occurred|按上文顺序的 UUID 数组、v2 和旧订单 ID、批次 ID、UTC ISO 渠道成功时刻|

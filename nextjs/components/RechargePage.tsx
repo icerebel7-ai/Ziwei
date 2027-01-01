@@ -1,5 +1,6 @@
 'use client'
 
+import { affiliateText } from '@/i18n'
 import { useRef, useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
@@ -83,7 +84,7 @@ export default function RechargePage() {
       <div className="flex min-h-screen items-center justify-center px-4" role="status" aria-live="polite">
         <div className="flex items-center gap-3 rounded-xl border border-purple-500/20 bg-gray-900/80 px-5 py-4 text-gray-300">
           <Loader2 className="h-5 w-5 animate-spin text-purple-400" aria-hidden="true" />
-          <span>{language === 'zh' ? '正在恢复账户状态…' : 'Restoring your account…'}</span>
+          <span>{affiliateText(language === 'zh', 'restoringYourAccount')}</span>
         </div>
       </div>
     )
@@ -110,9 +111,7 @@ export default function RechargePage() {
         </div>
 
         <p className="text-center text-gray-400 mb-8">
-          {language === 'zh'
-            ? '每次完整占卜消耗 10 积分，积分永久有效'
-            : 'Each full reading uses 10 credits. Credits never expire.'}
+          {affiliateText(language === 'zh', 'eachFullReadingUses10Credits')}
         </p>
 
         <RefundOrders key={'refund-' + user.id} zh={language === 'zh'} refreshProfile={refreshProfile} />
@@ -133,26 +132,26 @@ export default function RechargePage() {
               <div>
                 <p className="font-medium">
                   {reconciliation.state === 'checking'
-                    ? (language === 'zh' ? '正在确认支付结果' : 'Confirming payment')
+                    ? affiliateText(language === 'zh', 'confirmingPayment')
                     : reconciliation.state === 'paid_syncing'
-                      ? (language === 'zh' ? '付款成功，积分正在入账' : 'Payment received, adding credits')
+                      ? affiliateText(language === 'zh', 'paymentReceivedAddingCredits')
                     : reconciliation.state === 'failed'
-                      ? (language === 'zh' ? '这笔支付未完成' : 'This payment was not completed')
-                      : (language === 'zh' ? '支付确认时间较长' : 'Payment confirmation is taking longer')}
+                      ? affiliateText(language === 'zh', 'thisPaymentWasNotCompleted')
+                      : affiliateText(language === 'zh', 'paymentConfirmationIsTakingLonger')}
                 </p>
                 <p className="mt-1 text-yellow-100/70">
                   {reconciliation.offline
-                    ? (language === 'zh' ? '当前网络不可用，联网后会自动继续确认。' : 'You are offline. Confirmation will resume automatically.')
+                    ? affiliateText(language === 'zh', 'youAreOfflineConfirmationWillResume')
                     : reconciliation.state === 'delayed'
-                    ? (language === 'zh' ? '确认时间较长，无需重复付款；系统仍会自动更新。' : 'Confirmation is taking longer. Do not pay again; updates will continue automatically.')
-                    : (language === 'zh' ? '你可以继续浏览当前页面。' : 'You can continue using this page.')}
+                    ? affiliateText(language === 'zh', 'confirmationIsTakingLongerDoNot')
+                    : affiliateText(language === 'zh', 'youCanContinueUsingThisPage')}
                 </p>
               </div>
             </div>
             {reconciliation.paymentId && reconciliation.state === 'delayed' && (
               <Button variant="secondary" className="min-h-11 shrink-0" onClick={reconciliation.retry}>
                 <RefreshCw className="mr-2 h-4 w-4" />
-                {language === 'zh' ? '再次检查' : 'Check again'}
+                {affiliateText(language === 'zh', 'checkAgain')}
               </Button>
             )}
           </div>
@@ -160,7 +159,7 @@ export default function RechargePage() {
 
         {termsChanged && (
           <p role="alert" className="mb-6 text-center text-yellow-300">
-            {language === 'zh' ? '套餐或条款已更新，请刷新页面并重新确认。' : 'The offer or terms changed. Please refresh and confirm again.'}
+            {affiliateText(language === 'zh', 'theOfferOrTermsChangedPlease')}
           </p>
         )}
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6">
@@ -205,19 +204,19 @@ export default function RechargePage() {
                   }`}>
                     {pkg.credits / 10}
                     <span className="text-sm font-normal ml-1">
-                      {language === 'zh' ? '次占卜' : 'readings'}
+                      {affiliateText(language === 'zh', 'readings')}
                     </span>
                   </div>
 
                   <p className={`text-sm ${pkg.popular ? 'text-gray-600' : 'text-gray-400'}`}>
-                    {language === 'zh' ? '每次约' : 'About'} ${(pkg.price / (pkg.credits / 10)).toFixed(2)}
+                    {affiliateText(language === 'zh', 'about')} ${(pkg.price / (pkg.credits / 10)).toFixed(2)}
                   </p>
 
                   <div className={`mt-4 text-left text-sm ${pkg.popular ? 'text-gray-800' : 'text-gray-200'}`}>
                     <p>
-                      <a className="underline" href="/terms" target="_blank" rel="noopener">{language === 'zh' ? '服务条款' : 'Terms of Service'}</a>
+                      <a className="underline" href="/terms" target="_blank" rel="noopener">{affiliateText(language === 'zh', 'termsOfService')}</a>
                       {' · '}
-                      <a className="underline" href="/refund" target="_blank" rel="noopener">{language === 'zh' ? '退款政策' : 'Refund Policy'}</a>
+                      <a className="underline" href="/refund" target="_blank" rel="noopener">{affiliateText(language === 'zh', 'refundPolicy')}</a>
                     </p>
                     <label className="flex min-h-11 items-center gap-2 py-2">
                       <input type="checkbox" className="size-5 shrink-0"
@@ -228,9 +227,7 @@ export default function RechargePage() {
                           checkoutAttempt.current = null
                         }}
                       />
-                      {language === 'zh'
-                        ? `我确认购买 ${pkg.credits} 积分并同意以上条款和退款政策。`
-                        : `I confirm this ${pkg.credits}-credit purchase and agree to the terms and refund policy.`}
+                      {affiliateText(language === 'zh', 'confirmCreditPurchase', pkg.credits)}
                     </label>
                   </div>
 
@@ -242,7 +239,7 @@ export default function RechargePage() {
                     aria-busy={loadingPackageId === pkg.id}
                   >
                     {loadingPackageId === pkg.id ? (
-                      <><Loader2 className="mr-2 h-4 w-4 animate-spin" />{language === 'zh' ? '正在跳转支付' : 'Opening checkout'}</>
+                      <><Loader2 className="mr-2 h-4 w-4 animate-spin" />{affiliateText(language === 'zh', 'openingCheckout')}</>
                     ) : (
                       <>
                         <CreditCard className="h-4 w-4 mr-2" />
@@ -262,12 +259,10 @@ export default function RechargePage() {
               <Sparkles className="h-6 w-6 text-purple-400" />
             </div>
             <h4 className="text-white font-medium mb-1">
-              {language === 'zh' ? '即时到账' : 'Instant Credit'}
+              {affiliateText(language === 'zh', 'instantCredit')}
             </h4>
             <p className="text-gray-400 text-sm">
-              {language === 'zh'
-                ? '支付成功并确认后积分自动到账'
-                : 'Credits are added after payment confirmation'}
+              {affiliateText(language === 'zh', 'creditsAreAddedAfterPaymentConfirmation')}
             </p>
           </div>
           <div className="text-center">
@@ -275,12 +270,10 @@ export default function RechargePage() {
               <Check className="h-6 w-6 text-yellow-400" />
             </div>
             <h4 className="text-white font-medium mb-1">
-              {language === 'zh' ? '安全支付' : 'Secure Payment'}
+              {affiliateText(language === 'zh', 'securePayment')}
             </h4>
             <p className="text-gray-400 text-sm">
-              {language === 'zh'
-                ? '由 Dodo Payments 提供托管支付服务'
-                : 'Hosted securely by Dodo Payments'}
+              {affiliateText(language === 'zh', 'hostedSecurelyByDodoPayments')}
             </p>
           </div>
           <div className="text-center">
@@ -288,20 +281,16 @@ export default function RechargePage() {
               <Zap className="h-6 w-6 text-green-400" />
             </div>
             <h4 className="text-white font-medium mb-1">
-              {language === 'zh' ? '永久有效' : 'Permanent Credits'}
+              {affiliateText(language === 'zh', 'permanentCredits')}
             </h4>
             <p className="text-gray-400 text-sm">
-              {language === 'zh'
-                ? '积分永不过期，可随时使用'
-                : 'Credits never expire, use anytime'}
+              {affiliateText(language === 'zh', 'creditsNeverExpireUseAnytime')}
             </p>
           </div>
         </div>
 
         <p className="text-center text-gray-500 text-sm mt-8">
-          {language === 'zh'
-            ? '支付问题？请联系 whatsfate@yeah.net'
-            : 'Payment issues? Contact whatsfate@yeah.net'}
+          {affiliateText(language === 'zh', 'paymentIssuesContactWhatsfateYeahNet')}
         </p>
 
       </div>
