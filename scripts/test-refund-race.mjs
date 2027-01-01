@@ -16,8 +16,8 @@ export async function isolatedPostgres(bin) {
     rmSync(dir,{recursive:true,force:true})
   }
   process.once('exit',stop)
-  const connect = async () => {
-    const client = new Client({host:dir,port:54914,database:'postgres',user:'postgres',ssl:false})
+  const connect = async (database='postgres') => {
+    const client = new Client({host:dir,port:54914,database,user:'postgres',ssl:false})
     await client.connect()
     return client
   }
@@ -42,6 +42,7 @@ export async function race(db,recent) {
       while (!(await db.query('select pg_backend_pid()=any(pg_blocking_pids($1)) blocked',[second.processID])).rows[0].blocked) {
         assert.ok(Date.now()<deadline,'second transaction did not wait on the first')
       }
+      console.log('A09 blocked',freezeFirst?'freeze':'spend',(await db.query('select pg_backend_pid() pid')).rows[0].pid,second.processID)
       await db.exec('commit')
       assert.match((await loser).message,freezeFirst?/Insufficient credits/:/Order ineligible/)
       assert.deepEqual((await db.query("select kind,balance_after from credit_ledger where user_id=$1 and delta<0",[sale.user])).rows,

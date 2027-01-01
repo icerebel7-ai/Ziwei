@@ -45,8 +45,15 @@ console.log('A05 signup source and A18 fixed registration passed')
 // Replace only Deno's listener and Supabase transport. Execute the actual Edge handler and SQL.
 const secret = btoa(randomUUID())
 globalThis.Deno = {env:{get:key=>({DODO_PAYMENTS_WEBHOOK_KEY:secret,AFFILIATE_ENABLED:'true'})[key]}}
+const logins=new Map()
+function login(user) {
+  logins.clear()
+  const token=randomUUID()
+  logins.set(token,user)
+  return token
+}
 globalThis.localDb = {
-  auth:{getUser:async id=>({data:{user:{id}}})},
+  auth:{getUser:async id=>({data:{user:{id:logins.get(id)??id}}})},
   from(table) {
     assert.equal(table,'payment_logs')
     const filters={}
@@ -63,6 +70,7 @@ globalThis.localDb = {
   },
   async rpc(name, params) {
     if(name==='affiliate_identity') return query('select affiliate_identity($1,$2,$3) data',Object.values(params))
+    if(name==='affiliate_bind_signup_command') return query('select affiliate_bind_signup_command($1,$2,$3) data',Object.values(params))
     if(name==='affiliate_statement') {
       try { return await query('select affiliate_statement($1,$2,$3) data',Object.values(params)) }
       catch(error) { return {error} }
@@ -378,11 +386,22 @@ try {
   await assert.rejects(review(await query('select id from affiliate_provider_events where webhook_id=$1',[loss])),/overlap|reconciliation|conflict/i)
   assert.deepEqual(await query('select c.reversed_minor::int,sum(l.delta_minor)::int net from affiliate_commissions c join affiliate_ledger l on l.commission_id=c.id where c.payment_id=$1 group by c.id',[full.id]),{reversed_minor:3800,net:0})
   console.log('A08 boundary, hold, release, full refund and A09 provider replay passed')
-  for (const [registered,count] of [['2025-01-01',0],['2025-02-02',1]]) {
+  const referred=new Set()
+  for (const [registered,count,cutoff] of [['2025-01-01',0,'2025-01-31'],['2025-02-02',1,'2025-03-04']]) {
     const linked=await order('2025-02-03T00:00:00Z',registered)
     assert.deepEqual(await linked.send(),[200,'Payment recorded'])
     await linked.check(count)
+    referred.add(linked.user)
+    const source=await query(`select a.code_snapshot code, a.partner_id partner,
+      (u.created_at+interval '720 hours')::date::text cutoff,
+      (u.created_at>p.created_at+interval '720 hours') old
+      from affiliate_attributions a join auth.users u on a.user_id=u.id
+      join affiliate_partners p on p.id=a.partner_id where u.id=$1`,[linked.user])
+    assert.deepEqual(source,{code:'TEST',partner:owner,cutoff,old:true})
+    console.log('A17 registered',registered,'exclusive UTC cutoff',source.cutoff)
+    if (process.env.ORDER_UI && count===1) await createRequire(import.meta.url)("./test-affiliate-devices.cjs")("http://127.0.0.1:"+server.address().port,linked.user,query,login)
   }
+  assert.equal(referred.size,2)
   console.log('A17 same link, separate registration windows passed')
   const outside=await order('2025-01-31T00:00:00Z')
   assert.deepEqual(await outside.send(),[200,'Payment recorded'])

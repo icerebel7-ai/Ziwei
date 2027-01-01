@@ -234,7 +234,7 @@ await p.exec('UPDATE private.affiliate_pilot_settings SET restricted=true')
 for (const route of ['affiliate-commands', 'affiliate-pilot-events-v2']) {
   loadEdge(resolve(root, 'functions', route, 'index.ts'), '/functions/v1/' + route)
 }
-if (productionBaseline) for (const route of ['affiliate', 'affiliate-pilot-events']) {
+for (const route of ['affiliate', 'affiliate-pilot-events']) {
   const path = `functions/${route}/index.ts`
   loadEdge(resolve(root, path), '/functions/v1/' + route, legacySource(path))
 }
@@ -296,7 +296,14 @@ async function checkLegacyWrite() {
 }
 
 try {
-  if (productionBaseline) await checkLegacyWrite()
+  await checkLegacyWrite()
+  const probe=await command('pilot_scenario',{partner_id:partner})
+  await (await import('./affiliate-signed.mjs')).exercise(origin,token,'local',secret,probe.data.payment_id,probe.data.occurred_at)
+  await assertNoCreditsGranted(probe.data.payment_id)
+  const settings=(await command('admin_overview',{})).settings
+  assert.equal(settings.payoutsEnabled,false)
+  assert.equal(settings.simulationOnly,true)
+  console.log('Live payout default off, simulation only')
   const scenarioId = randomUUID()
   const scenario = await command('pilot_scenario', { partner_id: partner }, scenarioId)
   const payment = scenario.data.payment_id
@@ -326,6 +333,9 @@ try {
   assert.equal((await command('pilot_mature', { payment_id: payment }, maturityId)).category, 'replayed')
   const draft = { partner_id: partner, currency: 'USD', min_amount: 1, simulation: true }
   await command('create_batch', draft, randomUUID(), 400)
+  await command('create_batch',{...draft,simulation:false,cutoff_at:new Date().toISOString(),arrival_evidence:'Local refusal check'},randomUUID(),400)
+  assert.equal((await command('admin_overview',{})).batches.length,0)
+  console.log('Live batch refused with no batch created')
   await command('create_batch', { ...draft, cutoff_at: new Date().toISOString(), arrival_evidence: 'Synthetic deposit' })
   const batch = (await command('admin_overview', {}, randomUUID(), 200, reviewerToken)).batches.find(row=>row.partner_id===partner)
   assert.match(batch.review_digest,/^[a-f0-9]{64}$/)
@@ -384,10 +394,8 @@ try {
     provider_event_id: 'pilot_sim_dispute_' + payment }
   assert.equal((await command('pilot_event', dispute)).category, 'applied')
   await assertNoCreditsGranted(payment)
-  if (productionBaseline) {
-    await checkLegacyWrite()
-    console.log('PASS original Web signed writes before and after command route and on Web rollback')
-  }
+  await checkLegacyWrite()
+  console.log('PASS original Web signed writes before and after command route and on Web rollback')
   console.log('PASS loopback signed HTTP scenario, conflict, replay, net, maturity, batch, refund, dispute and no credit grant')
 } finally {
   await new Promise(resolve => server.close(resolve))

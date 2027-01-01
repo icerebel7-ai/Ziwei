@@ -50,7 +50,7 @@ module.exports = async (command,actor) => {
       await page.locator('input[name=fee]').fill('500')
       await create.click()
       const card=page.locator('article').first()
-      await card.getByText(/USD 38.00/).waitFor()
+      await card.getByText('USD 100.00 / USD 95.00 / USD 38.00',{exact:true}).waitFor()
       for(const name of [/模拟到期|Simulate maturity/,/^制单$|Draft batch/,/复核通过|Approve batch/,/模拟付款结果未知|Simulate unknown/,/处理中|Processing/])
         await card.getByRole('button',{name}).click()
       await card.locator('button:enabled').first().waitFor()

@@ -39,3 +39,5 @@ node scripts/test-affiliate-acceptance.mjs
 ```
 
 PG 与 UI 引用 scripts/test-payment-window.mjs 及它调用的 scripts/test-*.mjs、*.cjs。SQL 名称对应 server/supabase/tests/affiliate_名称.test.sql。HTTP 为本地签名回环。浏览器语言、宽度以日志为准。
+
+#27 的隔离环境守卫、逐项附件、权限恢复和不放行条件见[放行与回退清单](affiliate-release-checklist.md)。
