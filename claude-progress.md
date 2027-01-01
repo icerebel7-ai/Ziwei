@@ -812,3 +812,9 @@
 - bullhead 与远端集成起点 e9926d0 一致，保留外部 CLI 缓存。init、payment-window smoke 通过后 --no-ff 合入 285aec1，合并后 init 通过。
 - A24 网络及拒权提示请求中与结束后双向切换、撤权与换号通过。operations 31、admin 6、CSV、四 UI 同开通过。720h 左闭右开，截止通知先到或后到均 30 积分、7600 分。报告测试 7/7，已有样例重导逐字节一致。
 - PG 并发冻结、消费、付款及追加订单通过。共享与专用升级阻塞退款分别 49177/49180、49231/49244，旧 create/pay 重放、冲突、仅退一次与回退通过。两基线各 23 SQL，回环签名 HTTP、旧 Web 写入与回退通过。仅隔离本地合成，#27 blocked，托管 A01–24 仍未测，未部署、未签认、未接生产资金。
+
+### 2027-01-01 #27 独立 Preview 与受限本地准备
+
+- afd7706 离线 init 首次缺缓存，复制同基线 node_modules 后通过。NODE_PATH=/tmp/merge27.ajyOSK/node_modules，payment-window 回环 HTTP 和 SQL 通过。--restricted-only 在公开分享拒绝时先复现空 token，再以事务临时函数限定模拟达人，五身份两次绑定、打断回滚、重放、一笔佣金和零积分通过。未改云端或迁移。
+- 新 ref zctxvxmrscfmghtwbcpv。旧目标及冲突部署证明先红后绿。hosted + acceptance 13 项通过，包括本地 Chrome 五账号登录页，四端仍需实际成员手验。构建与入口见 docs/affiliate-release-checklist.md。保留独立分支与集成工作区已有 CLI 缓存变更。
+- #27 blocked。A01–24 托管全未测，CLI 来源、成员保护、自然注册、非消费履约账本、双基线托管回退和 D01–07 签认未证。未推送、部署或接触业务环境。

@@ -6,11 +6,12 @@ import {lstatSync,readFileSync,writeFileSync} from 'node:fs'
 import {isDeepStrictEqual} from 'node:util'
 import {createRequire} from 'node:module'
 import {createInterface} from 'node:readline/promises'
-import {verify} from './affiliate-preview.mjs'
+import {verify,openWorkspace} from './affiliate-preview.mjs'
 import {grant,restore,snapshot} from './affiliate-access.mjs'
 import {authenticate,contracts,requests} from './affiliate-hosted-checks.mjs'
 
-const ref='nxugldclbeeuhkwoyewg'
+import targetConfig from './affiliate-target.cjs'
+const {ref}=targetConfig
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8'}).trim()
 const edges=['affiliate','affiliate-commands','affiliate-pilot-events','affiliate-pilot-events-v2','affiliate-rehearsal','affiliate-receipts','affiliate-receipts-v2']
 const read=file=>JSON.parse(readFileSync(file,'utf8'))
@@ -123,16 +124,20 @@ async function recover(s) {
   } finally { await check.end() }
 }
 
-async function run(attempt,s) {
+async function run(attempt,s,browser) {
   const p=attempt.plan
   validate(p)
   assert.equal(process.env.WF27_AUTHORIZED,p.deployment)
   assert.ok(process.stdin.isTTY && git('status','--porcelain')==='')
-  assert.ok(s.signing && s.anon && s.management && s.vercel && p.legacy!==p.payment)
+  assert.ok(s.signing && s.anon && s.management && p.legacy!==p.payment)
   assert.equal(attempt.sha,p.sha)
   assert.equal(attempt.environment,ref)
   assert.equal(new Date(attempt.at).toISOString(),attempt.at)
-  await verify(p,s)
+  const claims=JSON.parse(Buffer.from(s.anon.split('.')[1],'base64url'))
+  assert.equal(claims.ref,ref)
+  assert.equal(claims.role,'anon')
+  const context=await browser.newContext({serviceWorkers:'block'})
+  const page=await verify(p,s,context)
   const prompt=createInterface({input:process.stdin,output:process.stderr})
   try {
     const answer=await prompt.question('Confirm authorized isolated Preview, staging-only runtime, no live integrations. Type deployment ID: ')
@@ -144,8 +149,8 @@ async function run(attempt,s) {
   let recorded=false
   try {
     const privileges=await acl(db)
-    assert.equal((await db.query(`select not exists(select from auth.users where email is null or
-      email not like '%@example.invalid') isolated`)).rows[0].isolated,true)
+    assert.equal((await db.query(`select count(*)=5 and bool_and(id=any($1::uuid[]) and email is not null and
+      email='wf27-'||id::text||'@example.invalid') isolated`,[p.ids])).rows[0].isolated,true)
     assert.ok(privileges.some(r=>r.name.startsWith('affiliate_rehearsal_command(') && r.service && !r.signed_in && !r.anonymous))
     assert.equal((await db.query('select max(version) v from supabase_migrations.schema_migrations')).rows[0].v,p.migration)
     assert.equal((await db.query("select public from storage.buckets where id='affiliate-simulation-receipts'")).rows[0].public,false)
@@ -164,12 +169,13 @@ async function run(attempt,s) {
       recorded=true
     })
     await contracts(db,p,s,recheck)
+    await openWorkspace(page,p,s)
     const tty=createInterface({input:process.stdin,output:process.stderr})
     try {
       const answer=await tty.question('Complete protected browser checks, sign out, then type DONE within 20 minutes: ',{signal:AbortSignal.timeout(1200000)})
       assert.equal(answer,'DONE')
     } finally { tty.close() }
-    await verify(p,s)
+    await verify(p,s,context)
     assert.equal((await db.query('select max(version) v from supabase_migrations.schema_migrations')).rows[0].v,p.migration)
     validate(p)
   } finally {
@@ -192,7 +198,10 @@ async function main() {
     }
     return
   }
-  if (mode==='run') return run(read(file),privateFile(secrets))
+  if (mode==='run') {
+    const browser=await createRequire(import.meta.url)('playwright-core').chromium.launch({channel:'chrome',headless:false})
+    try { return await run(read(file),privateFile(secrets),browser) } finally { await browser.close() }
+  }
   if (mode==='report') return report(read(file))
   const p=read(file)
   validate(p)

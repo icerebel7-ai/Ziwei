@@ -16,9 +16,15 @@ node scripts/test-affiliate-upgrade.mjs
 - 两轮都在新命令前后用 ef42ba1 的 Web 契约写入与重放。历史专用库保留旧 pilot RPC，跳过重复基线；两库不能串装。记录两个 PID、阻塞方、放锁后结果、原号、抵扣及终值。不可把 TEMPLATE 克隆当成生产备份。
 - ORDER_UI 打开两个独立 Chrome 上下文，在不同 visitor 和模拟登录令牌下重新点击、刷新和改绑。A17 在合成库消费真实意图后回拨注册时钟，核对推广码创建时间及两个截止点。模拟 Auth 和合成时钟不证明托管登录或自然等待时长。
 
+## 独立构建和验证
+
+使用同一 NODE_PATH 下的 esbuild、playwright-core、PGlite 和本机 Chrome。干净提交执行 `node scripts/run-affiliate-staging.cjs --build /tmp/wf27-new-directory`，目录必须不存在。仅输出静态文件，不上传。禁用原站构建、变量继承、整站转写及任何部署后注入。只接受同库 anon JWT。成员浏览器仅在 HTTP 契约和五身份授权通过后加载登录表单，逐一手动登录、切换中英、检查四宽、退出。不得测试真实邮件。首次核验在正常 Vercel 登录后关闭登录标签。必须有 ownerId 和 team.id 同时匹配，teamId 若存在也须一致。gitSource.sha 和 meta.githubCommitSha 均须匹配。匿名 302 仅允许精确 https://vercel.com/sso-api，单一 nonce 和唯一部署根 url，且成员在同域无重定向读取匹配构建。实际登录路径、成员权限及平台注入未验证，任何不符均停止。
+
+`node scripts/test-payment-window.mjs --restricted-only` 仅在临时 PGlite 事务内复制候选与绑定函数，限定单一模拟达人，调用模拟支付 v2，最后回滚。未新增迁移或线上 RPC。五个已注册账号无法证明两次自然新注册。真实履约待核及不可消费发分账本仍缺，禁止据此签认。
+
 ## 托管前逐项核准
 
-- [ ] 负责人确认专用隔离窗口、执行人与复核人、保护团队、项目、唯一部署地址和最终干净 SHA。只允许 nxugldclbeeuhkwoyewg。核对 Preview 构建和运行期的 Supabase URL、匿名 key 所属项目、七个 Edge 的源码与版本、迁移历史及私桶策略。禁止生产继承、外部邮件、真实支付、真实退款、第三方分析和自动跳转。保持登录保护，匿名应返回 Vercel 401，成员正常登录。若保护采用别的响应，先复核，禁止使用绕过参数。
+- [ ] 负责人确认专用隔离窗口、执行人与复核人、保护团队、项目、唯一部署地址和最终干净 SHA。只允许 zctxvxmrscfmghtwbcpv。核对 Preview 构建和运行期的 Supabase URL、匿名 key 所属项目、七个 Edge 的源码与版本、迁移历史及私桶策略。禁止生产继承、外部邮件、真实支付、真实退款、第三方分析和自动跳转。保持登录保护，匿名应返回 Vercel 401，成员正常登录。若保护采用别的响应，先复核，禁止使用绕过参数。
 - [ ] 浏览器在独立空白配置中先核对网络，只允许批准的 Preview、正常 Vercel 登录和上述 Staging。核实项目构建设置和域名归属，不向未知站点输入凭据。备份仅合成库，核对恢复点、原 ACL、有效权限和临时成员清单。禁止 linked、push、reset、全局改 restricted、清空数据或复用其他测试员的账号。
 - [ ] 只接受全库 Auth 邮箱均为 @example.invalid 的隔离数据。五个短期主体依次为财务 A、财务 B、消费者、达人、运营客服，初始 role=user，邮箱 wf27-<各自小写 UUID>@example.invalid。A/B 同一新演练工作区，运营管理员独立工作区。平台目前三者均需 admin，不能推断细粒度岗位隔离。合成成员不参与发布签认。权限与账号由负责人预先审核，禁止在共享库为通过检查而改名或删人。
 - [ ] 准备两笔不同的消费者未支付合成订单，绑定该活跃达人，package_id=pilot-simulation、dodo/test_mode、pilot_sim_ 前缀、USD 100、零积分、无正式事实要求，另有该达人的独立模拟批次。发生时刻必须位于注册起 720 小时内且不晚于当前时间。保留原名单和测试数据生命周期记录。不要在此轮创建额外 pilot_scenario 身份。
@@ -36,7 +42,7 @@ node scripts/test-affiliate-upgrade.mjs
 |edge|对象，键为 affiliate 及带 -commands、-rehearsal、-receipts、-receipts-v2、-pilot-events、-pilot-events-v2 的七个完整名称，值为整数版本|
 |ids、payment、legacy、batch、occurred|按上文顺序的 UUID 数组、v2 和旧订单 ID、批次 ID、UTC ISO 渠道成功时刻|
 
-独立 0600 secrets.json 只读自本轮私密目录，字段为 vercel、management（只读元数据令牌）、anon、signing（专用模拟密钥）、password、ca（固定直连数据库密码与 CA PEM）、tokens（与 ids 顺序一致）。不得改共享配置。若直连 TLS、保护元数据、权限或版本无法验证，停止。命令均在仓库根执行，D 指向私密目录。
+独立 0600 secrets.json 只读自本轮私密目录，字段为 vercel（可省略以使用已登录的 vercel api 只读 GET）、management（只读元数据令牌）、anon、signing（专用模拟密钥）、password、ca（固定直连数据库密码与 CA PEM）、tokens（与 ids 顺序一致）。不得改共享配置。若直连 TLS、保护元数据、权限或版本无法验证，停止。命令均在仓库根执行，D 指向私密目录。
 
 ```sh
 set -eu

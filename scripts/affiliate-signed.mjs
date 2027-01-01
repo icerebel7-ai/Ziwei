@@ -1,8 +1,9 @@
 import {createHmac,randomUUID} from 'node:crypto'
+import targetConfig from './affiliate-target.cjs'
 import assert from 'node:assert/strict'
 
 export async function exercise(origin,token,apikey,secret,payment_id,occurred_at) {
-  assert.ok(origin==='https://nxugldclbeeuhkwoyewg.supabase.co'||/^http:\/\/127\.0\.0\.1:\d+$/.test(origin))
+  assert.ok(/^http:\/\/127\.0\.0\.1:\d+$/.test(origin)||origin===targetConfig.origin)
   const success={action:'succeeded',payment_id,occurred_at,currency:'USD',amount_minor:10000}
   const id='pilot_sim_'+randomUUID()
   async function post(event,status,delivery=id,invalid=false) {

@@ -2,11 +2,12 @@ import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {exercise} from './affiliate-signed.mjs'
 
-const origin='https://nxugldclbeeuhkwoyewg.supabase.co'
+import targetConfig from './affiliate-target.cjs'
+
 export async function authenticate(p,s) {
   assert.equal(s.tokens.length,p.ids.length)
   for(const [i,id] of p.ids.entries()) {
-    const r=await fetch(origin+'/auth/v1/user',{headers:{apikey:s.anon,authorization:'Bearer '+s.tokens[i]},
+    const r=await fetch(targetConfig.origin+'/auth/v1/user',{headers:{apikey:s.anon,authorization:'Bearer '+s.tokens[i]},
       redirect:'error',signal:AbortSignal.timeout(10000)})
     assert.equal(r.status,200)
     const user=await r.json()
@@ -17,7 +18,7 @@ export async function authenticate(p,s) {
 
 export function requests(s) {
   return async (route,i,body,status=200)=>{
-    const r=await fetch(origin+'/functions/v1/affiliate'+route,{method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),
+    const r=await fetch(targetConfig.origin+'/functions/v1/affiliate'+route,{method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),
       headers:{apikey:s.anon,'content-type':'application/json',...(i===null?{}:{authorization:'Bearer '+s.tokens[i]})},
       body:JSON.stringify(body)})
     console.log(route||'legacy',body.action,i,r.status)
@@ -54,7 +55,7 @@ export async function contracts(db,p,s,recheck) {
   await step('approve',4,403)
   assert.equal((await step('approve',1)).data.status,'approved')
   const before=await db.query('select credits from profiles where id=$1',[p.ids[2]])
-  await exercise(origin,s.tokens[0],s.anon,s.signing,p.payment,p.occurred)
+  await exercise(targetConfig.origin,s.tokens[0],s.anon,s.signing,p.payment,p.occurred)
   const old={action:'pilot_event',request_id:randomUUID(),payment_id:p.legacy,event_action:'succeeded',
     amount_minor:10000,occurred_at:p.occurred}
   assert.equal((await post('',0,old)).credits_granted,false)

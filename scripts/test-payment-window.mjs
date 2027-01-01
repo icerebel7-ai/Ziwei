@@ -31,6 +31,13 @@ async function migrate(upgrade) {
   }
 }
 await migrate(false)
+if (process.argv.includes("--restricted-only")) {
+  assert.ok(!pg)
+  await migrate(true)
+  await import("./test-restricted-signup.mjs").then(m=>m.exercise(db))
+  await db.close()
+  process.exit(0)
+}
 const query = async (sql, args=[]) => (await db.query(sql,args)).rows[0]
 const owner = randomUUID()
 await db.exec(`
