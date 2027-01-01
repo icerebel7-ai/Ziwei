@@ -2,6 +2,7 @@
 import {readFileSync} from 'node:fs'
 
 const runs = JSON.parse(readFileSync(0,'utf8'))
+const template = JSON.parse(readFileSync(new URL('../docs/affiliate-acceptance-local.json',import.meta.url))).at(-1).cases
 const ids = Array.from({length:24},(_,i)=> 'A'+String(i+1).padStart(2,'0'))
 const text = value => typeof value==='string' && value.trim().length>0
 const record = value => value && typeof value==='object' && !Array.isArray(value)
@@ -14,16 +15,23 @@ for (const run of runs) {
     if (!record(row)) throw Error(id)
     row.status = 'untested'
     row.differences = Object.create(null)
-    if (!text(run.environment) || !/^[a-f0-9]{40}$/.test(run.sha) || !text(run.at) || !Number.isFinite(Date.parse(run.at)) ||
-        row.skipped || !text(row.parameters) || !text(row.evidence) ||
-        !record(row.expected) || !record(row.actual) || !Object.keys(row.expected).length ||
-        !Object.entries(row.expected).every(([key,value])=>text(key) && observed(value) && observed(row.actual[key]))) continue
-    for (const key of new Set([...Object.keys(row.expected),...Object.keys(row.actual)])) {
-      const expected = Object.hasOwn(row.expected,key) ? row.expected[key] : null
-      const actual = row.actual[key]
-      if (expected!==actual || !Object.hasOwn(row.expected,key)) row.differences[key]={expected,actual}
+    const required = template[id].expected
+    const expected = record(row.expected) ? row.expected : {}
+    const actual = record(row.actual) ? row.actual : {}
+    row.missing = []
+    for (const key of new Set([...Object.keys(required),...Object.keys(expected),...Object.keys(actual)])) {
+      const extra = !Object.hasOwn(required,key) && !Object.hasOwn(expected,key)
+      if (!text(key) || !observed(actual[key]) || (!extra && !observed(expected[key]))) {
+        row.missing.push(key)
+      } else if (extra || expected[key]!==actual[key]) {
+        row.differences[key]={expected:extra ? null : expected[key],actual:actual[key]}
+      }
     }
-    row.status = Object.keys(row.differences).length ? 'failed' : 'passed'
+    if (row.skipped || !text(run.environment) || !/^[a-f0-9]{40}$/.test(run.sha) ||
+        !text(run.at) || !Number.isFinite(Date.parse(run.at)) || !text(row.parameters) ||
+        !text(row.evidence) || /^(pending|todo|待测|待验)$/i.test(row.evidence.trim())) continue
+    if (Object.keys(row.differences).length) row.status='failed'
+    else if (!row.missing.length) row.status='passed'
   }
 }
 console.log(JSON.stringify(runs,null,2))
