@@ -3,7 +3,11 @@ const {chromium}=require('playwright-core')
 const {build}=require('esbuild')
 
 module.exports=async (base,user,query,login)=>{
-  const bundle=await build({entryPoints:['nextjs/lib/affiliate-referral.ts'],bundle:true,write:false,globalName:'referral',
+  const bundle=await build({stdin:{resolveDir:process.cwd(),contents:`
+    import {prepareAffiliateSignup} from './nextjs/lib/affiliate-referral'
+    import {t} from './nextjs/i18n'
+    export {bindStoredAffiliate} from './nextjs/lib/affiliate-referral'
+    export const prepare=()=>prepareAffiliateSignup(undefined,key=>t('zh',key))`},bundle:true,write:false,globalName:'referral',
     define:{'process.env':JSON.stringify({NEXT_PUBLIC_AFFILIATE_ENABLED:'true',NEXT_PUBLIC_SUPABASE_URL:base,NEXT_PUBLIC_SUPABASE_ANON_KEY:'anon'})}})
   const browser=await chromium.launch({channel:'chrome'})
   const visitors=new Set(), sessions=new Set()
@@ -24,7 +28,7 @@ module.exports=async (base,user,query,login)=>{
       })
       await page.goto(base+'/?partner=LEGACY')
       await page.addScriptTag({content:bundle.outputFiles[0].text})
-      assert.ok(await page.evaluate(()=>referral.prepareAffiliateSignup()))
+      assert.ok(await page.evaluate(()=>referral.prepare()))
       visitors.add(await page.evaluate(()=>localStorage.getItem('whatsfate_affiliate_visitor')))
       await page.reload()
       await page.addScriptTag({content:bundle.outputFiles[0].text})

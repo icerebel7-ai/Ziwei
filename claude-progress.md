@@ -788,3 +788,15 @@
 - 两基线各 23 SQL，签名 v2 401、缺时刻与先退 400、成功退款重放、冲突 409、零发分，旧 Web 前后写及回退，默认停付仅模拟。upgrade 共享 40666/40667、专用 40705/40709 阻塞退款一次、旧 create/pay 回放、冲突与克隆回退读通过。hosted 3/3，access 原权限恢复、并发变化及非受限库拒绝。
 - acceptance 7/7，重导逐字节一致，旧轮 7 通过 17 缺测，末轮 24 通过。逐个同时删除预期和实际的 122 个键均 untested。A07 缺 mixed 且 38→37 保留差异并 failed。反例：两边同改 37 仍退出 0。CLI 只核字段与一致性，无法鉴真或独立推导预期。附件多为人工摘录，A17 用伙伴创建时间与模拟注册，A18 模拟令牌，均不能证明真实链接签发和托管登录。#27 blocked，最终受保护 SHA、隔离与五主体、受限注册履约、托管全轮和权限还原待验。未部署、未签认、未接生产资金。
 - 四开关同开退出 0，演练中英、客服中英 390、达人中英四宽、运营财务中 390 英 1360，含刷新、切号、损坏凭证和权限。
+
+### 2027-01-01 PR #28 翻译入口复审
+
+- 5cb6f8c 干净起步，init 和 payment-window 通过。读复核报告及 CLAUDE.md:89，快进至已提交集成 c73a895 后复验。移除 affiliateText 布尔语种分支，所有 359 个 affiliate 词条通过 useLanguage 的 t 读取，非组件状态、金额、邮件注册和 OAuth 确认由调用方传 t。formatTranslation 只对译文做插值。两份词表键、非空值与占位符核对通过。
+- 红绿证据：checkout-ui 首轮找不到 hook 注入的 Test catalog，referral 中文手填确认误显示英文，客服移除外传 zh 后找不到订单号。修正后 checkout-ui 中 390 英 1360 同页往返切换，检查替换标题、消费记录、冻结 10 积分及重载。另用临时本地 Chrome 390、实际 LanguageProvider、模拟用户及订单，验证 zh→en→zh 的 URL、消费记录和已展开待退订单数量。referral 21、operations 31、admin 6、CSV、checkout-consent、credit-trace 通过。
+- 同步后 init、PGlite payment-window 及 SUPPORT_UI=1 ORDER_UI=1 POLICY_UI=1 REHEARSAL_UI=1 同开退出 0。演练中英、客服 390 中英、达人 320/390/820/1360、运营财务中 390 英 1360，含双设备重绑拒绝、切号、拒权、重试、回单与刷新。仅本地合成，未部署、未推送、未接生产与资金，#27 仍 blocked，托管与签认缺口不变。
+
+### 2027-01-01 独立集成复验 c73a895 + 207619a
+
+- 暂存工作区原有 CLI 版本缓存到临时目录，干净基线与 origin 一致。init、PGlite payment-window 通过后 --no-ff 合入 review tip，合并后 init 再通过。
+- 两语言 359 键集合、非空值、占位符和 t 逐键一致。临时 Chrome 390、真实 LanguageProvider、模拟未登录，zh→en→zh 每轮 359 项、URL 和 localStorage 均匹配。checkout-consent、credit-trace、checkout-ui 中 390 英 1360 往返切换、referral 21、operations 31、admin 6 和 CSV 通过。
+- SUPPORT_UI、ORDER_UI、POLICY_UI、REHEARSAL_UI 同开 payment-window 退出 0。演练中英、客服 390 中英、达人双语四宽、运营财务中 390 英 1360 通过。注册起 720h 左闭右开，截止通知先到或后到均履约 30 积分、计佣 7600 分。仅隔离本地合成数据，#27 托管仍 blocked，未部署、未签认、未接生产资金。

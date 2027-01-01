@@ -1,5 +1,4 @@
 'use client'
-import { affiliateText } from '@/i18n'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { affiliateOperations } from '@/api/affiliate-operations'
 import { affiliateOperationMessageKey, type AffiliateReceipt } from '@/lib/affiliate-operations'
@@ -7,7 +6,7 @@ import { useLanguage } from '@/contexts/LanguageContext'
 import { useAuth } from '@/contexts/AuthContext'
 import { Button } from '@/components/ui/button'
 
-export default function AffiliateReceipts({ batchId, admin, zh, onScopeLost, onReconciled }: { onReconciled?: (channel: string) => void; batchId: string; admin: boolean; zh: boolean; onScopeLost: () => void }) {
+export default function AffiliateReceipts({ batchId, admin, onScopeLost, onReconciled }: { onReconciled?: (channel: string) => void; batchId: string; admin: boolean; onScopeLost: () => void }) {
   const { t } = useLanguage(); const { user } = useAuth(); const identity = user?.id; const generation = useRef(0)
   const [items, setItems] = useState<AffiliateReceipt[]>([]); const [file, setFile] = useState<File | null>(null)
   const [busy, setBusy] = useState(false); const [message, setMessage] = useState(''); const fileInput = useRef<HTMLInputElement>(null)
@@ -79,31 +78,31 @@ export default function AffiliateReceipts({ batchId, admin, zh, onScopeLost, onR
       const url = URL.createObjectURL(result.data); const link = document.createElement('a'); link.href = url
       link.download = `simulation-receipt-${item.id}.${item.mime === 'application/pdf' ? 'pdf' : item.mime === 'image/png' ? 'png' : 'jpg'}`
       document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000)
-    } catch { if (generation.current === version) setMessage(affiliateText(zh, 'downloadFailedOrAccessHasChanged')) }
+    } catch { if (generation.current === version) setMessage(t('affiliate.downloadFailedOrAccessHasChanged')) }
     finally { if (generation.current === version) setBusy(false) }
   }
-  return <section className="space-y-3 border-t border-white/10 pt-3"><h4 className="text-sm font-medium text-white">{affiliateText(zh, 'privateTestReceipts')}</h4>
-    <p className="text-sm text-gray-400">{affiliateText(zh, 'forTestingOnlyUploadAndDownload')}</p>
-    {admin && <div className="space-y-2"><label className="block text-sm text-gray-300">{affiliateText(zh, 'chooseATestReceiptPDFPNG')}<input ref={fileInput} disabled={busy} className="mt-2 block w-full text-sm" type="file" accept="application/pdf,image/png,image/jpeg" onChange={event => setFile(event.target.files?.[0] || null)} /></label><Button type="button" variant="secondary" disabled={!file || busy} onClick={() => void upload()}>{affiliateText(zh, 'uploadTestReceipt')}</Button></div>}
+  return <section className="space-y-3 border-t border-white/10 pt-3"><h4 className="text-sm font-medium text-white">{t('affiliate.privateTestReceipts')}</h4>
+    <p className="text-sm text-gray-400">{t('affiliate.forTestingOnlyUploadAndDownload')}</p>
+    {admin && <div className="space-y-2"><label className="block text-sm text-gray-300">{t('affiliate.chooseATestReceiptPDFPNG')}<input ref={fileInput} disabled={busy} className="mt-2 block w-full text-sm" type="file" accept="application/pdf,image/png,image/jpeg" onChange={event => setFile(event.target.files?.[0] || null)} /></label><Button type="button" variant="secondary" disabled={!file || busy} onClick={() => void upload()}>{t('affiliate.uploadTestReceipt')}</Button></div>}
     {message && <p role="status" className="text-sm text-gray-300">{message}</p>}
-    {!items.length ? <p className="text-sm text-gray-400">{affiliateText(zh, 'noPrivateReceiptsYet')}</p> : <ul className="space-y-2">{items.map(item => <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 text-sm text-gray-300"><span className="break-all">{item.id} · {new Date(item.created_at).toISOString()} · {item.mime} · {Math.ceil(item.size / 1024)} KB</span><Button type="button" variant="secondary" disabled={busy} onClick={() => void download(item)}>{affiliateText(zh, 'downloadReceipt')}</Button></li>)}</ul>}
+    {!items.length ? <p className="text-sm text-gray-400">{t('affiliate.noPrivateReceiptsYet')}</p> : <ul className="space-y-2">{items.map(item => <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 text-sm text-gray-300"><span className="break-all">{item.id} · {new Date(item.created_at).toISOString()} · {item.mime} · {Math.ceil(item.size / 1024)} KB</span><Button type="button" variant="secondary" disabled={busy} onClick={() => void download(item)}>{t('affiliate.downloadReceipt')}</Button></li>)}</ul>}
     {onReconciled && items.length > 0 && <form className="grid min-w-0 gap-3 text-sm text-gray-200" onSubmit={reconcile}>
-      <p>{affiliateText(zh, 'downloadAndCheckTheReceiptEnter')}</p>
-      <label className="min-w-0">{affiliateText(zh, 'privateReceipt')}
+      <p>{t('affiliate.downloadAndCheckTheReceiptEnter')}</p>
+      <label className="min-w-0">{t('affiliate.privateReceipt')}
         <select className="block w-full bg-gray-900 p-2" name="receipt_id" required>
           {items.map(item => <option key={item.id} value={item.id}>{item.id}</option>)}
         </select>
       </label>
       {Object.entries({
-        channel_id: affiliateText(zh, 'uniqueChannelTransactionID'),
-        amount_minor: affiliateText(zh, 'amountInMinorUnits'),
-        currency: affiliateText(zh, 'currency'),
-        receipt_reference: affiliateText(zh, 'receiptReference'),
+        channel_id: t('affiliate.uniqueChannelTransactionID'),
+        amount_minor: t('affiliate.amountInMinorUnits'),
+        currency: t('affiliate.currency'),
+        receipt_reference: t('affiliate.receiptReference'),
       }).map(([name, label]) => <label key={name} className="min-w-0">{label}
         <input className="block w-full rounded bg-gray-900 p-2" required name={name} type={name === 'amount_minor' ? 'number' : 'text'} />
       </label>)}
-      {mismatch && <p role="alert">{affiliateText(zh, 'reconciliationUnconfirmedRefreshAndCheckFor')}</p>}
-      <Button type="submit" disabled={busy}>{affiliateText(zh, 'verifyAndReconcile')}</Button>
+      {mismatch && <p role="alert">{t('affiliate.reconciliationUnconfirmedRefreshAndCheckFor')}</p>}
+      <Button type="submit" disabled={busy}>{t('affiliate.verifyAndReconcile')}</Button>
     </form>}
   </section>
 }

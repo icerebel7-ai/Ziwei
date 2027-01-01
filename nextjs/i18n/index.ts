@@ -27,6 +27,8 @@ export const t = (language: Language, path: TranslationKey): string => {
   return typeof result === 'string' ? result : path
 }
 
-export function affiliateText(zh: boolean, key: keyof Translations['affiliate'], ...values: (string | number)[]) {
-  return t(zh ? 'zh' : 'en', `affiliate.${key}`).replace(/\{(\d+)\}/g, (_, index) => String(values[index]))
+export type Translator = (key: TranslationKey) => string
+
+export function formatTranslation(text: string, ...values: (string | number)[]) {
+  return text.replace(/\{(\d+)\}/g, (_, index) => String(values[index]))
 }

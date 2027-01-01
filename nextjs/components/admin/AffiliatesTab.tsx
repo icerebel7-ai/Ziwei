@@ -1,6 +1,5 @@
 'use client'
 
-import { affiliateText } from '@/i18n'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -34,7 +33,6 @@ export default function AffiliatesTab() {
 
 function AffiliateWorkspace({ actor }: { actor: string }) {
   const { language, t } = useLanguage()
-  const zh = language === 'zh'
   const [data, setData] = useState<AffiliateOverview | null>(null)
   const [partners, setPartners] = useState<AffiliatePartner[]>([])
   const [loading, setLoading] = useState(true)
@@ -61,10 +59,10 @@ function AffiliateWorkspace({ actor }: { actor: string }) {
   const checking = reviewed?.status === 'submitted' || reviewed?.status === 'unknown'
   const [result, setResult] = useState<LookupResult>('unknown')
   const labels = {
-    unknown: affiliateText(zh, 'unknown'), processing: affiliateText(zh, 'processing'),
-    mismatch: affiliateText(zh, 'evidenceMismatchKeepLocked'),
-    success: affiliateText(zh, 'successfulMatchReceipt'),
-    not_debited: affiliateText(zh, 'confirmedNoDebitClose'),
+    unknown: t('affiliate.unknown'), processing: t('affiliate.processing'),
+    mismatch: t('affiliate.evidenceMismatchKeepLocked'),
+    success: t('affiliate.successfulMatchReceipt'),
+    not_debited: t('affiliate.confirmedNoDebitClose'),
   }
   const batchStatus = checking ? (result === 'success' ? 'paid_simulated' : result === 'not_debited' ? 'failed' : 'unknown') : choice && actions.includes(choice) ? choice : actions[0]
   const selfReview = unsent && batchStatus !== 'submitted' && reviewed.review?.creator === actor
@@ -76,6 +74,7 @@ function AffiliateWorkspace({ actor }: { actor: string }) {
   const [holdPayment, setHoldPayment] = useState('')
   const [holdEvidence, setHoldEvidence] = useState('')
 
+  const loadError = t('affiliate.affiliateDataCouldNotBeLoaded')
   const load = useCallback(async (throwOnFailure = false) => {
     setInstruction(undefined)
     const request = ++sequence.current
@@ -87,7 +86,7 @@ function AffiliateWorkspace({ actor }: { actor: string }) {
     if (overview.error || listing.error || !overview.data || !listing.data) {
       setData(null)
       setPartners([])
-      const message = overview.error?.message || listing.error?.message || affiliateText(language === 'zh', 'affiliateDataCouldNotBeLoaded')
+      const message = overview.error?.message || listing.error?.message || loadError
       setError(message)
       if (throwOnFailure) throw new Error(message)
       return
@@ -97,7 +96,7 @@ function AffiliateWorkspace({ actor }: { actor: string }) {
     setPartners(listing.data.partners)
     const feePolicy = overview.data.settings.feePolicy
     setPolicy(Object.fromEntries(['withdrawal', 'bank', 'partner_transfer'].map(key => [key, ['company', 'partner'].includes(String(feePolicy[key])) ? String(feePolicy[key]) : 'unconfirmed'])))
-  }, [language])
+  }, [loadError])
 
   useEffect(() => { void load(); return () => { sequence.current++ } }, [load])
   const clearAffiliateScope = (message = '') => {
@@ -135,47 +134,47 @@ function AffiliateWorkspace({ actor }: { actor: string }) {
   const partnerOptions = partners.map(row => <option key={row.id} value={row.id}>{row.code}</option>)
 
   return <div className="space-y-5">
-    <header className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-semibold text-white">{affiliateText(zh, 'affiliatePartners')}</h2><p className="mt-1 text-sm text-gray-400">{affiliateText(zh, 'managePartnerAccessCommissionRulesAnd')}</p></div><Button variant="secondary" disabled={loading || busy} onClick={() => void load()}><RefreshCw aria-hidden="true" className="mr-2 h-4 w-4" />{affiliateText(zh, 'refresh')}</Button></header>
+    <header className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-semibold text-white">{t('affiliate.affiliatePartners')}</h2><p className="mt-1 text-sm text-gray-400">{t('affiliate.managePartnerAccessCommissionRulesAnd')}</p></div><Button variant="secondary" disabled={loading || busy} onClick={() => void load()}><RefreshCw aria-hidden="true" className="mr-2 h-4 w-4" />{t('affiliate.refresh')}</Button></header>
     <SimulationNotice />
     {data && process.env.NEXT_PUBLIC_AFFILIATE_PILOT_ONLY === 'true' && <AffiliatePilotScenario partners={partners} onChange={() => load(true)} onScopeLost={clearAffiliateScope} />}
-    {error && <div role="alert" className="rounded-lg border border-rose-400/30 bg-rose-400/10 p-4 text-sm text-rose-100">{error}{!data && <Button className="ml-3" variant="secondary" disabled={loading} onClick={() => void load()}>{affiliateText(zh, 'retry')}</Button>}</div>}
+    {error && <div role="alert" className="rounded-lg border border-rose-400/30 bg-rose-400/10 p-4 text-sm text-rose-100">{error}{!data && <Button className="ml-3" variant="secondary" disabled={loading} onClick={() => void load()}>{t('affiliate.retry')}</Button>}</div>}
     {notice && <p role="status" className="text-sm text-emerald-300">{notice}</p>}
-    {loading && <p role="status" className="text-sm text-gray-400">{affiliateText(zh, 'loadingAffiliateData')}</p>}
+    {loading && <p role="status" className="text-sm text-gray-400">{t('affiliate.loadingAffiliateData')}</p>}
     {data && <fieldset disabled={loading || busy} className="min-w-0 space-y-5 disabled:opacity-70">
       <Tabs defaultValue="partners">
-        <TabsList className="h-auto flex-wrap justify-start"><TabsTrigger value="partners">{affiliateText(zh, 'partners')}</TabsTrigger><TabsTrigger value="rules">{affiliateText(zh, 'rules')}</TabsTrigger><TabsTrigger value="finance">{affiliateText(zh, 'ordersAndTestSettlements')}</TabsTrigger></TabsList>
+        <TabsList className="h-auto flex-wrap justify-start"><TabsTrigger value="partners">{t('affiliate.partners')}</TabsTrigger><TabsTrigger value="rules">{t('affiliate.rules')}</TabsTrigger><TabsTrigger value="finance">{t('affiliate.ordersAndTestSettlements')}</TabsTrigger></TabsList>
         <TabsContent value="partners" className="space-y-5">
-          <Panel title={affiliateText(zh, 'partnerDirectory')}>{!partners.length ? <p className="text-sm text-gray-400">{affiliateText(zh, 'noPartnersYetAddOneUsing')}</p> : <div className="grid gap-3 md:grid-cols-2">{partners.map(row => <div key={row.id} className="min-w-0 rounded-lg border border-white/10 p-4"><div className="flex flex-wrap items-center justify-between gap-2"><span className="break-all font-medium text-white">{row.code}</span><span className="text-xs text-purple-200">{statusLabel(row.status, language)}</span></div><p className="mt-2 break-all text-sm text-gray-400">{row.email || row.user_id}</p>
+          <Panel title={t('affiliate.partnerDirectory')}>{!partners.length ? <p className="text-sm text-gray-400">{t('affiliate.noPartnersYetAddOneUsing')}</p> : <div className="grid gap-3 md:grid-cols-2">{partners.map(row => <div key={row.id} className="min-w-0 rounded-lg border border-white/10 p-4"><div className="flex flex-wrap items-center justify-between gap-2"><span className="break-all font-medium text-white">{row.code}</span><span className="text-xs text-purple-200">{statusLabel(row.status, t)}</span></div><p className="mt-2 break-all text-sm text-gray-400">{row.email || row.user_id}</p>
             <details className="mt-2 text-sm text-gray-300">
-              <summary className="cursor-pointer py-3 text-purple-200">{affiliateText(zh, 'previewPartnerAccess')}</summary>
-              <p className="break-all">{affiliateText(zh, 'partnerID')} · {row.id}</p>
+              <summary className="cursor-pointer py-3 text-purple-200">{t('affiliate.previewPartnerAccess')}</summary>
+              <p className="break-all">{t('affiliate.partnerID')} · {row.id}</p>
               {row.status === 'active' && row.can_share === true && process.env.NEXT_PUBLIC_AFFILIATE_PILOT_ONLY !== 'true'
-                ? <><p>{affiliateText(zh, 'sharingIsAvailableWhileActive')}</p><code className="break-all">{window.location.origin}/?partner={row.code}</code></>
-                : <p>{affiliateText(zh, 'publicSharingIsUnavailableHistoryIs')}</p>}
+                ? <><p>{t('affiliate.sharingIsAvailableWhileActive')}</p><code className="break-all">{window.location.origin}/?partner={row.code}</code></>
+                : <p>{t('affiliate.publicSharingIsUnavailableHistoryIs')}</p>}
             </details>
-            <Button variant="ghost" className="mt-2 min-h-11" onClick={() => choosePartner(row)}>{affiliateText(zh, 'editAccess')}</Button></div>)}</div>}</Panel>
-          <Panel title={affiliateText(zh, 'createOrUpdatePartnerAccess')}><AffiliateUserSearch language={language} onSelect={selected => setUserId(selected.id)} /><form onSubmit={event => submitCommand(event, () => affiliateOperations.savePartner({ userId, code, status }, { refresh: () => load(true) }))} className="grid gap-4 md:grid-cols-2"><Field label={affiliateText(zh, 'websiteUserID')}><Input required value={userId} onChange={event => setUserId(event.target.value)} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" pattern="[0-9a-fA-F-]{36}" /></Field><Field label={affiliateText(zh, 'partnerCode')} hint={affiliateText(zh, 'value464LettersDigitsUnderscoresOr')}><Input required minLength={4} maxLength={64} pattern="[A-Za-z0-9_-]{4,64}" value={code} onChange={event => setCode(event.target.value)} /></Field><Field label={affiliateText(zh, 'partnerStatus')}><select className={selectClass} value={status} onChange={event => setStatus(event.target.value as PartnerStatus)}>{statuses.map(item => <option key={item} value={item}>{statusLabel(item, language)}</option>)}</select></Field><div className="flex items-end"><Button type="submit">{busy ? affiliateText(zh, 'saving') : affiliateText(zh, 'saveAccess')}</Button></div></form></Panel>
+            <Button variant="ghost" className="mt-2 min-h-11" onClick={() => choosePartner(row)}>{t('affiliate.editAccess')}</Button></div>)}</div>}</Panel>
+          <Panel title={t('affiliate.createOrUpdatePartnerAccess')}><AffiliateUserSearch language={language} onSelect={selected => setUserId(selected.id)} /><form onSubmit={event => submitCommand(event, () => affiliateOperations.savePartner({ userId, code, status }, { refresh: () => load(true) }))} className="grid gap-4 md:grid-cols-2"><Field label={t('affiliate.websiteUserID')}><Input required value={userId} onChange={event => setUserId(event.target.value)} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" pattern="[0-9a-fA-F-]{36}" /></Field><Field label={t('affiliate.partnerCode')} hint={t('affiliate.value464LettersDigitsUnderscoresOr')}><Input required minLength={4} maxLength={64} pattern="[A-Za-z0-9_-]{4,64}" value={code} onChange={event => setCode(event.target.value)} /></Field><Field label={t('affiliate.partnerStatus')}><select className={selectClass} value={status} onChange={event => setStatus(event.target.value as PartnerStatus)}>{statuses.map(item => <option key={item} value={item}>{statusLabel(item, t)}</option>)}</select></Field><div className="flex items-end"><Button type="submit">{busy ? t('affiliate.saving') : t('affiliate.saveAccess')}</Button></div></form></Panel>
         </TabsContent>
         <TabsContent value="rules" className="space-y-5">
-          <AffiliatePolicyPanel zh={zh} partners={partners} policies={data.policies ?? []}
+          <AffiliatePolicyPanel partners={partners} policies={data.policies ?? []}
             submit={(action, payload) => submitCommand(null, () =>
               affiliateOperations.changePolicy(action, payload, { refresh: () => load(true) }))} />
-          <Panel title={affiliateText(zh, 'draftFeePolicy')}><p className="mb-4 text-sm text-gray-400">{affiliateText(zh, 'theseDraftSettingsDoNotEnable')}</p><form className="grid gap-4 md:grid-cols-2" onSubmit={event => submitCommand(event, () => affiliateOperations.saveFeeDraft(policy, { refresh: () => load(true) }))}>{([['withdrawal', affiliateText(zh, 'platformWithdrawalFee')], ['bank', affiliateText(zh, 'bankReceivingFee')], ['partner_transfer', affiliateText(zh, 'partnerTransferFee')]] as const).map(([key, label]) => <Field key={key} label={label}><select className={selectClass} value={policy[key]} onChange={event => setPolicy(current => ({ ...current, [key]: event.target.value }))}><option value="unconfirmed">{affiliateText(zh, 'unconfirmed')}</option><option value="company">{affiliateText(zh, 'companyPaysDraft')}</option><option value="partner">{affiliateText(zh, 'partnerPaysDraft')}</option></select></Field>)}<div className="flex items-end"><Button type="submit">{affiliateText(zh, 'saveDraftFeePolicy')}</Button></div></form></Panel>
+          <Panel title={t('affiliate.draftFeePolicy')}><p className="mb-4 text-sm text-gray-400">{t('affiliate.theseDraftSettingsDoNotEnable')}</p><form className="grid gap-4 md:grid-cols-2" onSubmit={event => submitCommand(event, () => affiliateOperations.saveFeeDraft(policy, { refresh: () => load(true) }))}>{([['withdrawal', t('affiliate.platformWithdrawalFee')], ['bank', t('affiliate.bankReceivingFee')], ['partner_transfer', t('affiliate.partnerTransferFee')]] as const).map(([key, label]) => <Field key={key} label={label}><select className={selectClass} value={policy[key]} onChange={event => setPolicy(current => ({ ...current, [key]: event.target.value }))}><option value="unconfirmed">{t('affiliate.unconfirmed')}</option><option value="company">{t('affiliate.companyPaysDraft')}</option><option value="partner">{t('affiliate.partnerPaysDraft')}</option></select></Field>)}<div className="flex items-end"><Button type="submit">{t('affiliate.saveDraftFeePolicy')}</Button></div></form></Panel>
         </TabsContent>
-        <TabsContent value="finance" className="space-y-5">{process.env.NEXT_PUBLIC_AFFILIATE_PILOT_ONLY !== 'true' && <Panel title={affiliateText(zh, 'paymentReconciliation')}><p className="mb-4 text-sm text-gray-400">{affiliateText(zh, 'retryCommissionProcessingFromVerifiedPayment')}</p><Button variant="secondary" onClick={() => void submitCommand(null, () => affiliateOperations.syncPayments({ refresh: () => load(true), newIntent: true }))}>{affiliateText(zh, 'retryPaymentReconciliation')}</Button></Panel>}<PaymentProcessingStatus data={data} language={language} /><FinanceLists data={data} admin partnerLabels={Object.fromEntries(partners.map(row => [row.id, row.code]))} />
-          {data.commissions.some(row => row.state === 'held' && row.rule_snapshot.partner_status_at_payment === 'suspended') && <Panel title={affiliateText(zh, 'reviewTestOrdersCapturedDuringSuspension')}><p className="mb-4 text-sm text-gray-400">{affiliateText(zh, 'restoreActiveAccessResolveProviderEvents')}</p><form className="grid gap-4 md:grid-cols-2" onSubmit={event => submitCommand(event, () => affiliateOperations.releaseHold({ paymentId: holdPayment, evidence: holdEvidence }, { refresh: () => load(true) }))}><Field label={affiliateText(zh, 'suspendedTestOrder')}><select required className={selectClass} value={holdPayment} onChange={event => setHoldPayment(event.target.value)}><option value="">{affiliateText(zh, 'selectAnOrder')}</option>{data.commissions.filter(row => row.state === 'held' && row.rule_snapshot.partner_status_at_payment === 'suspended').map(row => <option key={row.id} value={row.payment_id}>{row.payment_id}</option>)}</select></Field><Field label={affiliateText(zh, 'suspensionReviewEvidence')}><Input required minLength={3} maxLength={1000} value={holdEvidence} onChange={event => setHoldEvidence(event.target.value)} /></Field><Button type="submit">{affiliateText(zh, 'releaseTestOrderHold')}</Button></form></Panel>}
+        <TabsContent value="finance" className="space-y-5">{process.env.NEXT_PUBLIC_AFFILIATE_PILOT_ONLY !== 'true' && <Panel title={t('affiliate.paymentReconciliation')}><p className="mb-4 text-sm text-gray-400">{t('affiliate.retryCommissionProcessingFromVerifiedPayment')}</p><Button variant="secondary" onClick={() => void submitCommand(null, () => affiliateOperations.syncPayments({ refresh: () => load(true), newIntent: true }))}>{t('affiliate.retryPaymentReconciliation')}</Button></Panel>}<PaymentProcessingStatus data={data} /><FinanceLists data={data} admin partnerLabels={Object.fromEntries(partners.map(row => [row.id, row.code]))} />
+          {data.commissions.some(row => row.state === 'held' && row.rule_snapshot.partner_status_at_payment === 'suspended') && <Panel title={t('affiliate.reviewTestOrdersCapturedDuringSuspension')}><p className="mb-4 text-sm text-gray-400">{t('affiliate.restoreActiveAccessResolveProviderEvents')}</p><form className="grid gap-4 md:grid-cols-2" onSubmit={event => submitCommand(event, () => affiliateOperations.releaseHold({ paymentId: holdPayment, evidence: holdEvidence }, { refresh: () => load(true) }))}><Field label={t('affiliate.suspendedTestOrder')}><select required className={selectClass} value={holdPayment} onChange={event => setHoldPayment(event.target.value)}><option value="">{t('affiliate.selectAnOrder')}</option>{data.commissions.filter(row => row.state === 'held' && row.rule_snapshot.partner_status_at_payment === 'suspended').map(row => <option key={row.id} value={row.payment_id}>{row.payment_id}</option>)}</select></Field><Field label={t('affiliate.suspensionReviewEvidence')}><Input required minLength={3} maxLength={1000} value={holdEvidence} onChange={event => setHoldEvidence(event.target.value)} /></Field><Button type="submit">{t('affiliate.releaseTestOrderHold')}</Button></form></Panel>}
 
-          <Panel title={affiliateText(zh, 'reviewATestRefundDisputeEvent')}><p className="mb-4 text-sm leading-relaxed text-gray-400">{affiliateText(zh, 'checkTheOriginalOrderAndPayment')}</p><form className="grid gap-4 md:grid-cols-2" onSubmit={event => submitCommand(event, () => affiliateOperations.reviewEvent({ eventId, refundedMinor: refunded, evidence: refundEvidence }, { refresh: () => load(true) }))}><Field label={affiliateText(zh, 'eventToReview')}><select required className={selectClass} value={eventId} onChange={event => setEventId(event.target.value)}><option value="">{affiliateText(zh, 'selectAnEvent')}</option>{data.events.filter(row => !row.resolved).map(row => <option key={row.id} value={row.id}>{row.event_type} · {row.provider_payment_id}</option>)}</select></Field><Field label={affiliateText(zh, 'cumulativeRefundedGrossMinorUnits')}><Input type="number" min="0" max={Number.MAX_SAFE_INTEGER} step="1" value={refunded} onChange={event => setRefunded(event.target.value)} /></Field><Field label={affiliateText(zh, 'reviewEvidenceNotes')}><Input required minLength={3} maxLength={1000} value={refundEvidence} onChange={event => setRefundEvidence(event.target.value)} /></Field><div className="flex items-end"><Button type="submit">{affiliateText(zh, 'reviewTestEvent')}</Button></div></form></Panel>
+          <Panel title={t('affiliate.reviewATestRefundDisputeEvent')}><p className="mb-4 text-sm leading-relaxed text-gray-400">{t('affiliate.checkTheOriginalOrderAndPayment')}</p><form className="grid gap-4 md:grid-cols-2" onSubmit={event => submitCommand(event, () => affiliateOperations.reviewEvent({ eventId, refundedMinor: refunded, evidence: refundEvidence }, { refresh: () => load(true) }))}><Field label={t('affiliate.eventToReview')}><select required className={selectClass} value={eventId} onChange={event => setEventId(event.target.value)}><option value="">{t('affiliate.selectAnEvent')}</option>{data.events.filter(row => !row.resolved).map(row => <option key={row.id} value={row.id}>{row.event_type} · {row.provider_payment_id}</option>)}</select></Field><Field label={t('affiliate.cumulativeRefundedGrossMinorUnits')}><Input type="number" min="0" max={Number.MAX_SAFE_INTEGER} step="1" value={refunded} onChange={event => setRefunded(event.target.value)} /></Field><Field label={t('affiliate.reviewEvidenceNotes')}><Input required minLength={3} maxLength={1000} value={refundEvidence} onChange={event => setRefundEvidence(event.target.value)} /></Field><div className="flex items-end"><Button type="submit">{t('affiliate.reviewTestEvent')}</Button></div></form></Panel>
           <AffiliateVerifyNetPanel commissions={data.commissions} disabled={loading || busy} onBusyChange={setBusy} onScopeLost={clearAffiliateScope} refresh={load} />
-          <Panel title={affiliateText(zh, 'createASimulatedSettlement')}><form className="grid gap-4 md:grid-cols-2" onSubmit={event => submitCommand(event, () => affiliateOperations.createBatch({ partnerId: batchPartner, currency, minimumMinor: minimum, cutoffUtc, arrivalEvidence }, { refresh: () => load(true) }))}><Field label={affiliateText(zh, 'partner')}><select required className={selectClass} value={batchPartner} onChange={event => setBatchPartner(event.target.value)}><option value="">{affiliateText(zh, 'selectAPartner')}</option>{partnerOptions}</select></Field><Field label={affiliateText(zh, 'settlementCurrencyUSDOnly')}><Input readOnly value={currency} /></Field>
-            <Field label={affiliateText(zh, 'settlementCutoffUTCInclusive')}>
+          <Panel title={t('affiliate.createASimulatedSettlement')}><form className="grid gap-4 md:grid-cols-2" onSubmit={event => submitCommand(event, () => affiliateOperations.createBatch({ partnerId: batchPartner, currency, minimumMinor: minimum, cutoffUtc, arrivalEvidence }, { refresh: () => load(true) }))}><Field label={t('affiliate.partner')}><select required className={selectClass} value={batchPartner} onChange={event => setBatchPartner(event.target.value)}><option value="">{t('affiliate.selectAPartner')}</option>{partnerOptions}</select></Field><Field label={t('affiliate.settlementCurrencyUSDOnly')}><Input readOnly value={currency} /></Field>
+            <Field label={t('affiliate.settlementCutoffUTCInclusive')}>
               <Input name="cutoff_at" required type="datetime-local" step="1" value={cutoffUtc} onChange={event => setCutoffUtc(event.target.value)} />
             </Field>
-            <Field label={affiliateText(zh, 'companyDepositReference')}>
+            <Field label={t('affiliate.companyDepositReference')}>
               <Input name="arrival_evidence" required minLength={3} maxLength={500} value={arrivalEvidence} onChange={event => setArrivalEvidence(event.target.value)} />
             </Field>
-            <Field label={affiliateText(zh, 'minimumAmountForThisBatchMinor')} hint={affiliateText(zh, 'amountsBelowTheHigherOfThis')}><Input required type="number" min="0" step="1" max={Number.MAX_SAFE_INTEGER} value={minimum} onChange={event => setMinimum(event.target.value)} /></Field><div className="flex items-end"><Button type="submit">{affiliateText(zh, 'createSimulatedBatch')}</Button></div></form></Panel>
-          <Panel title={affiliateText(zh, 'independentReviewAndSimulatedPayment')}>
+            <Field label={t('affiliate.minimumAmountForThisBatchMinor')} hint={t('affiliate.amountsBelowTheHigherOfThis')}><Input required type="number" min="0" step="1" max={Number.MAX_SAFE_INTEGER} value={minimum} onChange={event => setMinimum(event.target.value)} /></Field><div className="flex items-end"><Button type="submit">{t('affiliate.createSimulatedBatch')}</Button></div></form></Panel>
+          <Panel title={t('affiliate.independentReviewAndSimulatedPayment')}>
             <form className="grid gap-4 md:grid-cols-2" onSubmit={event => submitCommand(event, () => {
               const proof = new FormData(event.currentTarget)
               return affiliateOperations.changeBatchStatus({
@@ -193,7 +192,7 @@ function AffiliateWorkspace({ actor }: { actor: string }) {
                 expectedAmountMinor: reviewed?.amount_minor ?? -1,
               }, { refresh: () => load(true) })
             })}>
-              <Field label={affiliateText(zh, 'testBatch')}>
+              <Field label={t('affiliate.testBatch')}>
                 <select name="batch_id" required className={selectClass} value={batchId} onChange={event => {
                   setInstruction(undefined)
                   setResult('unknown')
@@ -202,33 +201,33 @@ function AffiliateWorkspace({ actor }: { actor: string }) {
                   setReceipt('')
                   setChangeAccount(false)
                 }}>
-                  <option value="">{affiliateText(zh, 'selectABatch')}</option>
-                  {data.batches.map(row => <option key={row.id} value={row.id}>{row.id} · {statusLabel(row.status, language)} · {formatExactMinor(String(row.amount_minor), row.currency)}</option>)}
+                  <option value="">{t('affiliate.selectABatch')}</option>
+                  {data.batches.map(row => <option key={row.id} value={row.id}>{row.id} · {statusLabel(row.status, t)} · {formatExactMinor(String(row.amount_minor), row.currency)}</option>)}
                 </select>
               </Field>
               {reviewed && <div className="min-w-0 space-y-2 break-all rounded-lg border border-white/10 p-4 text-sm text-gray-200 md:col-span-2">
                 <p>{reviewed.partner_id} · {formatExactMinor(String(reviewed.amount_minor), reviewed.currency)}</p>
                 {reviewed.review ? <>
-                  <p>{affiliateText(zh, 'simulatedAccountVersion')} {reviewed.review.account_version}</p>
-                  <p>{affiliateText(zh, 'preparedBy')} {reviewed.review.creator}</p>
-                  <p>{affiliateText(zh, 'depositReference')} {reviewed.arrival_evidence} · {reviewed.cutoff_at}</p>
-                  <p>{affiliateText(zh, 'ordersCommissionsDeductionsAndFeeEvidence')}</p>
+                  <p>{t('affiliate.simulatedAccountVersion')} {reviewed.review.account_version}</p>
+                  <p>{t('affiliate.preparedBy')} {reviewed.review.creator}</p>
+                  <p>{t('affiliate.depositReference')} {reviewed.arrival_evidence} · {reviewed.cutoff_at}</p>
+                  <p>{t('affiliate.ordersCommissionsDeductionsAndFeeEvidence')}</p>
                   {reviewed.review.items.map(item => <p key={item.ledger}>{item.payment} · {formatExactMinor(String(item.delta), reviewed.currency)} · {item.evidence}</p>)}
-                  <p>{affiliateText(zh, 'reviewDigest')} {reviewed.review_digest}</p>
-                  {reviewed.approved_by && <p>{affiliateText(zh, 'approvedBy')} {reviewed.approved_by}</p>}
-                </> : unsent && <p>{affiliateText(zh, 'missingReviewDetailsReturnThisLegacy')}</p>}
+                  <p>{t('affiliate.reviewDigest')} {reviewed.review_digest}</p>
+                  {reviewed.approved_by && <p>{t('affiliate.approvedBy')} {reviewed.approved_by}</p>}
+                </> : unsent && <p>{t('affiliate.missingReviewDetailsReturnThisLegacy')}</p>}
                 {reviewed.return_reason && <p>{reviewed.return_reason}</p>}
               </div>}
               {batchStatus && <>
                 {checking ? <>
                   <div className="break-all text-sm text-amber-200 md:col-span-2">
-                    <p>{affiliateText(zh, 'originalPaymentReference')}{batchId}</p>
+                    <p>{t('affiliate.originalPaymentReference')}{batchId}</p>
                     {instruction === batchId && reviewed.status === 'submitted'
-                      ? <strong>{affiliateText(zh, 'oneManualPayoutSimulationOnly')}</strong>
-                      : <p>{affiliateText(zh, 'lookUpThisReferenceOnlyDo')}</p>}
+                      ? <strong>{t('affiliate.oneManualPayoutSimulationOnly')}</strong>
+                      : <p>{t('affiliate.lookUpThisReferenceOnlyDo')}</p>}
                     {reviewed.lookup_result && <strong>{labels[reviewed.lookup_result]}</strong>}
                   </div>
-                  <Field label={affiliateText(zh, 'lookupResult')}>
+                  <Field label={t('affiliate.lookupResult')}>
                     <select name="lookup_result" className={selectClass} value={result} onChange={event => {
                       setInstruction(undefined)
                       setResult(event.target.value as LookupResult)
@@ -238,25 +237,25 @@ function AffiliateWorkspace({ actor }: { actor: string }) {
                     </select>
                   </Field>
                   {batchStatus !== 'unknown' && <div className="space-y-2" key={batchId + result}>
-                    <Field label={affiliateText(zh, 'paymentReferenceOnEvidence')}><Input required name="proof_reference" /></Field>
-                    <Field label={affiliateText(zh, 'evidenceAmountMinorUnits')}><Input required name="proof_amount" type="number" min="1" /></Field>
-                    <Field label={affiliateText(zh, 'evidenceCurrency')}><Input required name="proof_currency" pattern="[A-Z]{3}" /></Field>
+                    <Field label={t('affiliate.paymentReferenceOnEvidence')}><Input required name="proof_reference" /></Field>
+                    <Field label={t('affiliate.evidenceAmountMinorUnits')}><Input required name="proof_amount" type="number" min="1" /></Field>
+                    <Field label={t('affiliate.evidenceCurrency')}><Input required name="proof_currency" pattern="[A-Z]{3}" /></Field>
                   </div>}
-                </> : <Field label={affiliateText(zh, 'action')}>
+                </> : <Field label={t('affiliate.action')}>
                   <select name="status" className={selectClass} value={batchStatus} onChange={event => {
                     setChoice(event.target.value as BatchStatus)
                     setChangeAccount(false)
                     setReceipt('')
                   }}>
-                    {actions.map(item => <option key={item} value={item}>{item === 'submitted' ? affiliateText(zh, 'reservePaymentReferenceBeforeManualSimulation') : unsent && item === 'failed' ? affiliateText(zh, 'return') : statusLabel(item, language)}</option>)}
+                    {actions.map(item => <option key={item} value={item}>{item === 'submitted' ? t('affiliate.reservePaymentReferenceBeforeManualSimulation') : unsent && item === 'failed' ? t('affiliate.return') : statusLabel(item, t)}</option>)}
                   </select>
                 </Field>}
-                {(batchStatus === 'paid_simulated' || batchStatus === 'failed') && <Field label={returning ? affiliateText(zh, 'reasonForReturn') : affiliateText(zh, 'receiptOrConfirmedNonDebitEvidence')}>
+                {(batchStatus === 'paid_simulated' || batchStatus === 'failed') && <Field label={returning ? t('affiliate.reasonForReturn') : t('affiliate.receiptOrConfirmedNonDebitEvidence')}>
                   <Input name="receipt_reference" type="text" required minLength={3} maxLength={500} value={receipt} onChange={event => setReceipt(event.target.value)} />
                 </Field>}
-                {returning && <label><input type="checkbox" name="change_account" checked={changeAccount} onChange={event => setChangeAccount(event.target.checked)} /> {affiliateText(zh, 'changeSimulatedPayoutAccountAndCancel')}</label>}
-                {selfReview && <p>{affiliateText(zh, 'anotherAdministratorMustReviewThisBatch')}</p>}
-                <div><Button disabled={selfReview} type="submit">{affiliateText(zh, 'confirmAction')}</Button></div>
+                {returning && <label><input type="checkbox" name="change_account" checked={changeAccount} onChange={event => setChangeAccount(event.target.checked)} /> {t('affiliate.changeSimulatedPayoutAccountAndCancel')}</label>}
+                {selfReview && <p>{t('affiliate.anotherAdministratorMustReviewThisBatch')}</p>}
+                <div><Button disabled={selfReview} type="submit">{t('affiliate.confirmAction')}</Button></div>
               </>}
             </form>
           </Panel>

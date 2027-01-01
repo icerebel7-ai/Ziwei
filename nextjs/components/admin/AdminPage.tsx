@@ -195,7 +195,7 @@ export default function AdminPage() {
             <ArticlesTab />
           </TabsContent>
           <TabsContent value="payments">
-            <SupportRefund key={user.id} zh={language === 'zh'} />
+            <SupportRefund key={user.id} />
             <PaymentTab />
           </TabsContent>
           {rehearsalEnabled && <TabsContent value="rehearsal"><AffiliateRehearsal key={user.id} userId={user.id} /></TabsContent>}

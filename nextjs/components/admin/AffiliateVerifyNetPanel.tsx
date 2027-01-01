@@ -1,6 +1,5 @@
 'use client'
 
-import { affiliateText } from '@/i18n'
 import { useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -128,11 +127,11 @@ export default function AffiliateVerifyNetPanel({
       </Field>
       {commission && <div className="min-w-0 break-words text-sm text-gray-300">
         {t('rehearsal.amounts')}
-        <p>{[commission.gross_minor, commission.net_minor, commission.commission_minor].map(value => money(value, commission.currency, language)).join(' / ')}</p>
+        <p>{[commission.gross_minor, commission.net_minor, commission.commission_minor].map(value => money(value, commission.currency, language, t)).join(' / ')}</p>
         {correction && <>
           {amountFields.map(item => <p key={item.field}>{item.label} · {item.prior ?? '—'}</p>)}
           <p>{t('affiliateOperations.evidenceLabel')} · {commission.evidence}</p>
-          <p>{affiliateText(language === 'zh', 'correctOnlyUnbatchedOrdersWithoutHolds')}</p>
+          <p>{t('affiliate.correctOnlyUnbatchedOrdersWithoutHolds')}</p>
         </>}
       </div>}
       {amountFields.map(item => {
@@ -160,7 +159,7 @@ export default function AffiliateVerifyNetPanel({
           onChange={event => { setEvidence(event.target.value); clearFieldError('evidence') }}
         />
       </Field>
-      <div className="flex items-end"><Button type="submit" disabled={disabled || busy || locked}>{busy ? t('affiliateOperations.verifying') : correction ? affiliateText(language === 'zh', 'correctNetAmount') : t('affiliateOperations.submit')}</Button></div>
+      <div className="flex items-end"><Button type="submit" disabled={disabled || busy || locked}>{busy ? t('affiliateOperations.verifying') : correction ? t('affiliate.correctNetAmount') : t('affiliateOperations.submit')}</Button></div>
     </form>
     {canStartNew && <Button type="button" variant="ghost" disabled={disabled || busy || locked} onClick={() => void submit(true)}>{t('affiliateOperations.newIntent')}</Button>}
     {pendingReference && <p className="mt-3 break-all text-sm text-gray-300">{pendingReference}</p>}

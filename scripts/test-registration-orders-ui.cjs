@@ -11,7 +11,8 @@ module.exports=async (bill,id,legacy,mixed,paused,empty,afterPaid,lastId,overvie
     'next/navigation':'const router={}; export const useRouter=()=>router',
     'next/link':'export default "a"',
     '@/contexts/AuthContext':'export const useAuth=()=>({user:{id:window.actor},isAdmin:window.admin})',
-    '@/contexts/LanguageContext':'export const useLanguage=()=>({language:window.lang,t:key=>key})',
+    '@/contexts/LanguageContext':`import {t} from './i18n'
+      export const useLanguage=()=>({language:window.lang,t:key=>key.startsWith('affiliate.') ? t(window.lang,key) : key})`,
     '@/hooks/useAffiliateAccess':'export const useAffiliateAccess=()=>({enabled:true})',
     './client':`export const supabase={auth:{onAuthStateChange:cb=>cb(null,{user:{id:window.actor},access_token:'synthetic'})}}
     export async function invokeFunction(_,body){
@@ -31,7 +32,7 @@ module.exports=async (bill,id,legacy,mixed,paused,empty,afterPaid,lastId,overvie
       'process.env.NEXT_PUBLIC_AFFILIATE_PILOT_ONLY':'"false"'},
     plugins:[{name:'synthetic',setup(build){
       build.onResolve({filter:/.*/},({path})=>mocks[path]?{path,namespace:'synthetic'}:undefined)
-      build.onLoad({filter:/.*/,namespace:'synthetic'},({path})=>({contents:mocks[path]}))
+      build.onLoad({filter:/.*/,namespace:'synthetic'},({path})=>({contents:mocks[path],resolveDir:base}))
     }}]})
   const from=resolve(base,'app/globals.css')
   const {css}=await web('postcss')([web('@tailwindcss/postcss')({base})]).process(require('node:fs').readFileSync(from,'utf8'),{from})

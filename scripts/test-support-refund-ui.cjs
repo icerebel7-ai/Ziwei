@@ -10,8 +10,12 @@ module.exports = async (support, fixture) => {
     stdin: { resolveDir: base, loader: 'tsx', contents: `
       import {createRoot} from 'react-dom/client'
       import SupportRefund from './components/admin/SupportRefund'
-      createRoot(document.body).render(<SupportRefund zh={location.pathname==='/zh'}/>)` },
+      createRoot(document.body).render(<SupportRefund />)` },
     plugins: [{name:'local',setup(b){
+      b.onResolve({filter:/^@\/contexts\/LanguageContext$/},()=>({path:'language',namespace:'language'}))
+      b.onLoad({filter:/.*/,namespace:'language'},()=>({resolveDir:base,contents:`
+        import {t} from './i18n'
+        export const useLanguage=()=>({t:key=>t(location.pathname.slice(1),key)})`}))
       b.onResolve({filter:/^\.\/client$/},()=>({path:'client',namespace:'local'}))
       b.onLoad({filter:/.*/,namespace:'local'},()=>({contents:'export const supabase={rpc:window.rpc}, queryTable=undefined, invokeFunction=undefined'}))
     }}]

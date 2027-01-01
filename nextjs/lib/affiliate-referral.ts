@@ -1,4 +1,4 @@
-import { affiliateText } from '@/i18n'
+import { formatTranslation, type Translator } from '@/i18n'
 import { bindAffiliateSignup, type AffiliateCommandEnvelopeResponse } from './affiliate-operations'
 
 // These are candidates only. The server decides eligibility and fixes attribution at registration.
@@ -154,7 +154,7 @@ function getSignupIntent(): SignupIntent | null {
   return null
 }
 
-export async function prepareAffiliateSignup(manualCode?: string, language: 'zh' | 'en' = 'zh'): Promise<string | null> {
+export async function prepareAffiliateSignup(manualCode: string | undefined, t: Translator): Promise<string | null> {
   if (!affiliateAttributionEnabled || typeof window === 'undefined') return null
   clearSignupIntent()
   await captureAffiliateFromUrl()
@@ -170,8 +170,8 @@ export async function prepareAffiliateSignup(manualCode?: string, language: 'zh'
   const code = normalizeCode(result.code)
   if (!code || (result.source !== 'manual' && result.source !== 'link')) return null
   const link = result.source === 'link'
-  const source = link ? affiliateText(language === 'zh', 'referralLink') : affiliateText(language === 'zh', 'manualPartnerCode')
-  const message = affiliateText(language === 'zh', 'confirmReferral', source, code)
+  const source = link ? t('affiliate.referralLink') : t('affiliate.manualPartnerCode')
+  const message = formatTranslation(t('affiliate.confirmReferral'), source, code)
   if (!window.confirm(message)) return null
   const intent = { token: result.intent_token, expires_at: Date.now() + 30 * 60 * 1000 }
   memoryIntent = intent

@@ -66,7 +66,8 @@ module.exports=async function testUI({a,b,c,query,db,owner,request,draftBatch,cr
   console.log('Settlement HTTP access, replay and conflict passed')
   const mocks={
     '@/contexts/AuthContext':'export const useAuth=()=>({user:window.actor?{id:window.actor}:null})',
-    '@/contexts/LanguageContext':'export const useLanguage=()=>({language:window.lang,t:key=>key})',
+    '@/contexts/LanguageContext':`import {t} from './i18n'
+      export const useLanguage=()=>({language:window.lang,t:key=>key.startsWith('affiliate.') ? t(window.lang,key) : key})`,
     './client':`export const supabase={auth:{onAuthStateChange:cb=>cb(null,{user:{id:window.actor},access_token:'synthetic'})}}
       export const invokeFunction=(route,body)=>window.request(body,route)`
   }
@@ -80,7 +81,7 @@ module.exports=async function testUI({a,b,c,query,db,owner,request,draftBatch,cr
       'process.env.NEXT_PUBLIC_AFFILIATE_PILOT_ONLY':'"false"'},
     plugins:[{name:'synthetic',setup(build){
       build.onResolve({filter:/.*/},({path})=>mocks[path]?{path,namespace:'synthetic'}:undefined)
-      build.onLoad({filter:/.*/,namespace:'synthetic'},({path})=>({contents:mocks[path]}))
+      build.onLoad({filter:/.*/,namespace:'synthetic'},({path})=>({contents:mocks[path],resolveDir:base}))
     }}]})
   const from=resolve(base,'app/globals.css')
   const {css}=await web('postcss')([web('@tailwindcss/postcss')({base})]).process(readFileSync(from,'utf8'),{from})
