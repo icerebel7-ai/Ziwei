@@ -1,6 +1,6 @@
 'use client'
 
-import { affiliateText } from '@/i18n'
+import { formatTranslation } from '@/i18n'
 import { useRef, useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
@@ -84,7 +84,7 @@ export default function RechargePage() {
       <div className="flex min-h-screen items-center justify-center px-4" role="status" aria-live="polite">
         <div className="flex items-center gap-3 rounded-xl border border-purple-500/20 bg-gray-900/80 px-5 py-4 text-gray-300">
           <Loader2 className="h-5 w-5 animate-spin text-purple-400" aria-hidden="true" />
-          <span>{affiliateText(language === 'zh', 'restoringYourAccount')}</span>
+          <span>{t('affiliate.restoringYourAccount')}</span>
         </div>
       </div>
     )
@@ -111,11 +111,11 @@ export default function RechargePage() {
         </div>
 
         <p className="text-center text-gray-400 mb-8">
-          {affiliateText(language === 'zh', 'eachFullReadingUses10Credits')}
+          {t('affiliate.eachFullReadingUses10Credits')}
         </p>
 
-        <RefundOrders key={'refund-' + user.id} zh={language === 'zh'} refreshProfile={refreshProfile} />
-        <CreditUsage key={user.id} userId={user.id} zh={language === 'zh'} />
+        <RefundOrders key={'refund-' + user.id} refreshProfile={refreshProfile} />
+        <CreditUsage key={user.id} userId={user.id} />
 
         {reconciliation.state !== 'idle' && (
           <div
@@ -132,26 +132,26 @@ export default function RechargePage() {
               <div>
                 <p className="font-medium">
                   {reconciliation.state === 'checking'
-                    ? affiliateText(language === 'zh', 'confirmingPayment')
+                    ? t('affiliate.confirmingPayment')
                     : reconciliation.state === 'paid_syncing'
-                      ? affiliateText(language === 'zh', 'paymentReceivedAddingCredits')
+                      ? t('affiliate.paymentReceivedAddingCredits')
                     : reconciliation.state === 'failed'
-                      ? affiliateText(language === 'zh', 'thisPaymentWasNotCompleted')
-                      : affiliateText(language === 'zh', 'paymentConfirmationIsTakingLonger')}
+                      ? t('affiliate.thisPaymentWasNotCompleted')
+                      : t('affiliate.paymentConfirmationIsTakingLonger')}
                 </p>
                 <p className="mt-1 text-yellow-100/70">
                   {reconciliation.offline
-                    ? affiliateText(language === 'zh', 'youAreOfflineConfirmationWillResume')
+                    ? t('affiliate.youAreOfflineConfirmationWillResume')
                     : reconciliation.state === 'delayed'
-                    ? affiliateText(language === 'zh', 'confirmationIsTakingLongerDoNot')
-                    : affiliateText(language === 'zh', 'youCanContinueUsingThisPage')}
+                    ? t('affiliate.confirmationIsTakingLongerDoNot')
+                    : t('affiliate.youCanContinueUsingThisPage')}
                 </p>
               </div>
             </div>
             {reconciliation.paymentId && reconciliation.state === 'delayed' && (
               <Button variant="secondary" className="min-h-11 shrink-0" onClick={reconciliation.retry}>
                 <RefreshCw className="mr-2 h-4 w-4" />
-                {affiliateText(language === 'zh', 'checkAgain')}
+                {t('affiliate.checkAgain')}
               </Button>
             )}
           </div>
@@ -159,7 +159,7 @@ export default function RechargePage() {
 
         {termsChanged && (
           <p role="alert" className="mb-6 text-center text-yellow-300">
-            {affiliateText(language === 'zh', 'theOfferOrTermsChangedPlease')}
+            {t('affiliate.theOfferOrTermsChangedPlease')}
           </p>
         )}
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6">
@@ -204,19 +204,19 @@ export default function RechargePage() {
                   }`}>
                     {pkg.credits / 10}
                     <span className="text-sm font-normal ml-1">
-                      {affiliateText(language === 'zh', 'readings')}
+                      {t('affiliate.readings')}
                     </span>
                   </div>
 
                   <p className={`text-sm ${pkg.popular ? 'text-gray-600' : 'text-gray-400'}`}>
-                    {affiliateText(language === 'zh', 'about')} ${(pkg.price / (pkg.credits / 10)).toFixed(2)}
+                    {t('affiliate.about')} ${(pkg.price / (pkg.credits / 10)).toFixed(2)}
                   </p>
 
                   <div className={`mt-4 text-left text-sm ${pkg.popular ? 'text-gray-800' : 'text-gray-200'}`}>
                     <p>
-                      <a className="underline" href="/terms" target="_blank" rel="noopener">{affiliateText(language === 'zh', 'termsOfService')}</a>
+                      <a className="underline" href="/terms" target="_blank" rel="noopener">{t('affiliate.termsOfService')}</a>
                       {' · '}
-                      <a className="underline" href="/refund" target="_blank" rel="noopener">{affiliateText(language === 'zh', 'refundPolicy')}</a>
+                      <a className="underline" href="/refund" target="_blank" rel="noopener">{t('affiliate.refundPolicy')}</a>
                     </p>
                     <label className="flex min-h-11 items-center gap-2 py-2">
                       <input type="checkbox" className="size-5 shrink-0"
@@ -227,7 +227,7 @@ export default function RechargePage() {
                           checkoutAttempt.current = null
                         }}
                       />
-                      {affiliateText(language === 'zh', 'confirmCreditPurchase', pkg.credits)}
+                      {formatTranslation(t('affiliate.confirmCreditPurchase'), pkg.credits)}
                     </label>
                   </div>
 
@@ -239,7 +239,7 @@ export default function RechargePage() {
                     aria-busy={loadingPackageId === pkg.id}
                   >
                     {loadingPackageId === pkg.id ? (
-                      <><Loader2 className="mr-2 h-4 w-4 animate-spin" />{affiliateText(language === 'zh', 'openingCheckout')}</>
+                      <><Loader2 className="mr-2 h-4 w-4 animate-spin" />{t('affiliate.openingCheckout')}</>
                     ) : (
                       <>
                         <CreditCard className="h-4 w-4 mr-2" />
@@ -259,10 +259,10 @@ export default function RechargePage() {
               <Sparkles className="h-6 w-6 text-purple-400" />
             </div>
             <h4 className="text-white font-medium mb-1">
-              {affiliateText(language === 'zh', 'instantCredit')}
+              {t('affiliate.instantCredit')}
             </h4>
             <p className="text-gray-400 text-sm">
-              {affiliateText(language === 'zh', 'creditsAreAddedAfterPaymentConfirmation')}
+              {t('affiliate.creditsAreAddedAfterPaymentConfirmation')}
             </p>
           </div>
           <div className="text-center">
@@ -270,10 +270,10 @@ export default function RechargePage() {
               <Check className="h-6 w-6 text-yellow-400" />
             </div>
             <h4 className="text-white font-medium mb-1">
-              {affiliateText(language === 'zh', 'securePayment')}
+              {t('affiliate.securePayment')}
             </h4>
             <p className="text-gray-400 text-sm">
-              {affiliateText(language === 'zh', 'hostedSecurelyByDodoPayments')}
+              {t('affiliate.hostedSecurelyByDodoPayments')}
             </p>
           </div>
           <div className="text-center">
@@ -281,16 +281,16 @@ export default function RechargePage() {
               <Zap className="h-6 w-6 text-green-400" />
             </div>
             <h4 className="text-white font-medium mb-1">
-              {affiliateText(language === 'zh', 'permanentCredits')}
+              {t('affiliate.permanentCredits')}
             </h4>
             <p className="text-gray-400 text-sm">
-              {affiliateText(language === 'zh', 'creditsNeverExpireUseAnytime')}
+              {t('affiliate.creditsNeverExpireUseAnytime')}
             </p>
           </div>
         </div>
 
         <p className="text-center text-gray-500 text-sm mt-8">
-          {affiliateText(language === 'zh', 'paymentIssuesContactWhatsfateYeahNet')}
+          {t('affiliate.paymentIssuesContactWhatsfateYeahNet')}
         </p>
 
       </div>

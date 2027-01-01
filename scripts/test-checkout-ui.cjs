@@ -11,7 +11,9 @@ const web=createRequire(resolve(base,'package.json'))
 async function run(){
   const mocks={
     '@/contexts/AuthContext':"export const useAuth=()=>({user:{id:'synthetic'},refreshProfile(){}})",
-    '@/contexts/LanguageContext':'export const useLanguage=()=>({language:window.lang,t:key=>key})',
+    '@/contexts/LanguageContext':`import {t} from './i18n'
+      export const useLanguage=()=>({language:window.lang,t:key=>window.overrides?.[key] ??
+        (key.startsWith('affiliate.') ? t(window.lang,key) : key)})`,
     'next/navigation':'export const useRouter=()=>({})',
     '@/hooks/usePaymentReconciliation':"export const usePaymentReconciliation=()=>({state:'idle',paymentId:null})",
     '@/lib/analytics/events':'export function recordAnalyticsEvent(){}',
@@ -39,12 +41,14 @@ async function run(){
   const bundle=await build({absWorkingDir:base,stdin:{contents:`
     import {createRoot} from 'react-dom/client'
     import Page from './components/RechargePage'
-    createRoot(document.body).render(<Page />)`,resolveDir:base,loader:'tsx'},
+    const root=createRoot(document.body)
+    window.render=()=>root.render(<Page />)
+    window.render()`,resolveDir:base,loader:'tsx'},
     bundle:true,write:false,jsx:'automatic',plugins:[{name:'synthetic',setup(build){
       build.onResolve({filter:/^@\/api$/},()=>({path:'api',namespace:'synthetic'}))
       build.onResolve({filter:/.*/},({path})=>mocks[path]?{path,namespace:'synthetic'}:undefined)
       build.onLoad({filter:/.*/,namespace:'synthetic'},({path})=>path==='api'
-        ?{contents:"export * as paymentApi from './api/payment'",resolveDir:base}:{contents:mocks[path]})
+        ?{contents:"export * as paymentApi from './api/payment'",resolveDir:base}:{contents:mocks[path],resolveDir:base})
     }}]})
   const from=resolve(base,'app/globals.css')
   const {css}=await web('postcss')([web('@tailwindcss/postcss')({base})]).process(readFileSync(from,'utf8'),{from})
@@ -76,6 +80,17 @@ async function run(){
       await page.evaluate(()=>window.retry=true)
       await apply.click()
       const pending=page.getByText(/冻结 10|10 credits frozen/)
+      await pending.waitFor()
+      await page.evaluate(()=>{
+        window.overrides={'affiliate.ordersAndRefunds':'Test catalog'}
+        window.lang=window.lang==='zh'?'en':'zh'
+        window.render()
+      })
+      await page.getByText('Test catalog',{exact:true}).waitFor()
+      await page.getByText(lang==='zh'?'Credit usage':'积分消费记录').waitFor()
+      await page.getByText(lang==='zh'?/10 credits frozen/:/冻结 10/).waitFor()
+      await page.evaluate(l=>{window.lang=l; window.overrides={}; window.render()},lang)
+      await refunds.waitFor()
       await pending.waitFor()
       const checks=page.getByRole('checkbox')
       const pay=page.getByRole('button',{name:'recharge.checkout'})

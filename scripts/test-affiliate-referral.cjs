@@ -20,7 +20,7 @@ function load(relative, globals = {}) {
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } })
   const context = { exports: {}, URL, URLSearchParams, AbortController, setTimeout, clearTimeout, Date: TestDate,
     require: name => {
-      if (name === '@/i18n') return load('nextjs/i18n/index.ts')
+      if (name === '@/i18n') return catalog
       if (name === './zh' || name === './en') return load('nextjs/i18n/' + name.slice(2) + '.ts')
       assert.equal(name, './affiliate-operations')
       return load('nextjs/lib/affiliate-operations.ts')
@@ -29,6 +29,9 @@ function load(relative, globals = {}) {
   vm.runInNewContext(compiled.outputText, context, { filename: relative })
   return context.exports
 }
+const catalog = load('nextjs/i18n/index.ts')
+const zh = key => catalog.t('zh', key)
+const en = key => catalog.t('en', key)
 function setup() {
   const calls = []
   const window = { confirm: () => true, location: { search: '', protocol: 'https:' }, localStorage: storage(), sessionStorage: storage() }
@@ -56,12 +59,12 @@ function candidate(token) { return { token, expires_at: new Date(now + 30 * DAY)
   await test('SSR and disabled mode make no requests or browser access', async () => {
     const server = load('nextjs/lib/affiliate-referral.ts')
     assert.equal(await server.captureAffiliateFromUrl(), null)
-    assert.equal(await server.prepareAffiliateSignup('LUNA88'), null)
+    assert.equal(await server.prepareAffiliateSignup('LUNA88', zh), null)
     const fixture = setup()
     const disabled = load('nextjs/lib/affiliate-referral.ts', { ...fixture.globals, process: { env: {} } })
     fixture.window.location.search = '?partner=LUNA88'
     assert.equal(await disabled.captureAffiliateFromUrl(), null)
-    assert.equal(await disabled.prepareAffiliateSignup('LUNA88'), null)
+    assert.equal(await disabled.prepareAffiliateSignup('LUNA88', zh), null)
     await disabled.bindStoredAffiliate('session-token')
     assert.equal(fixture.calls.length, 0)
   })
@@ -129,10 +132,10 @@ function candidate(token) { return { token, expires_at: new Date(now + 30 * DAY)
   await test('declining the fallback link leaves no email or OAuth binding on retry', async () => {
     const f = setup()
     f.window.location.search = '?partner=LUNA88'
-    await f.api.prepareAffiliateSignup()
+    await f.api.prepareAffiliateSignup(undefined, zh)
     let prompt
     f.window.confirm = message => { prompt = message; return false }
-    assert.equal(await f.api.prepareAffiliateSignup('UNKNOWN', 'en'), null)
+    assert.equal(await f.api.prepareAffiliateSignup('UNKNOWN', en), null)
     assert.match(prompt, /link.*LUNA88/i)
     await f.api.bindStoredAffiliate('session')
     assert.ok(!f.calls.some(call => call.body.action === 'bind_signup'))
@@ -143,7 +146,7 @@ function candidate(token) { return { token, expires_at: new Date(now + 30 * DAY)
     f.setHandler(() => ({ intent_token: INTENT, code: 'SOLAR99', source: 'manual' }))
     let prompt
     f.window.confirm = message => { prompt = message; return true }
-    assert.equal(await f.api.prepareAffiliateSignup('solar99'), INTENT)
+    assert.equal(await f.api.prepareAffiliateSignup('solar99', zh), INTENT)
     assert.match(prompt, /手填推广码 SOLAR99/)
     const request = f.calls.find(item => item.body.action === 'prepare_signup')
     assert.equal(request.body.manual_code, 'SOLAR99')
@@ -152,7 +155,7 @@ function candidate(token) { return { token, expires_at: new Date(now + 30 * DAY)
     assert.ok(f.window.sessionStorage.getItem('whatsfate_affiliate_signup_intent'))
   })
   await test('OAuth reload consumes saved intent with session token and clears terminal state', async () => {
-    const f = setup(); await f.api.prepareAffiliateSignup('LUNA88')
+    const f = setup(); await f.api.prepareAffiliateSignup('LUNA88', zh)
     const callback = load('nextjs/lib/affiliate-referral.ts', f.globals)
     await callback.bindStoredAffiliate('user-session-token')
     const request = f.calls.find(item => item.body.action === 'bind_signup')
@@ -162,7 +165,7 @@ function candidate(token) { return { token, expires_at: new Date(now + 30 * DAY)
     assert.equal(f.window.sessionStorage.getItem('whatsfate_affiliate_signup_intent'), null)
   })
   await test('old-user rejection clears intent without throwing or binding again', async () => {
-    const f = setup(); await f.api.prepareAffiliateSignup('LUNA88')
+    const f = setup(); await f.api.prepareAffiliateSignup('LUNA88', zh)
     f.setHandler(() => ({ bound: false, reason: 'existing_user' }))
     await f.api.bindStoredAffiliate('old-user-token')
     const requests = f.calls.length
@@ -170,14 +173,14 @@ function candidate(token) { return { token, expires_at: new Date(now + 30 * DAY)
     assert.equal(f.calls.length, requests)
   })
   await test('network failure preserves saved intent for non-blocking retry', async () => {
-    const f = setup(); await f.api.prepareAffiliateSignup('LUNA88')
+    const f = setup(); await f.api.prepareAffiliateSignup('LUNA88', zh)
     f.setHandler(() => { throw new Error('network unavailable') })
     await f.api.bindStoredAffiliate('user-session-token')
     assert.ok(f.window.sessionStorage.getItem('whatsfate_affiliate_signup_intent'))
-    assert.equal(await f.api.prepareAffiliateSignup('LUNA88'), null)
+    assert.equal(await f.api.prepareAffiliateSignup('LUNA88', zh), null)
   })
   await test('expired session intent is not sent', async () => {
-    const f = setup(); await f.api.prepareAffiliateSignup('LUNA88')
+    const f = setup(); await f.api.prepareAffiliateSignup('LUNA88', zh)
     now += 30 * 60 * 1000 + 1
     const before = f.calls.length
     await f.api.bindStoredAffiliate('user-session-token')
@@ -196,7 +199,7 @@ function candidate(token) { return { token, expires_at: new Date(now + 30 * DAY)
     Object.defineProperty(f.window, 'sessionStorage', { get() { throw new Error('blocked') } })
     f.window.location.search = '?partner=LUNA88'
     assert.equal((await f.api.captureAffiliateFromUrl()).token, TOKEN_A)
-    assert.equal(await f.api.prepareAffiliateSignup(), INTENT)
+    assert.equal(await f.api.prepareAffiliateSignup(undefined, zh), INTENT)
     await f.api.bindStoredAffiliate('user-session-token')
     f.api.clearAffiliateRegistration()
   })
@@ -231,12 +234,12 @@ function candidate(token) { return { token, expires_at: new Date(now + 30 * DAY)
     await f.api.captureAffiliateFromUrl()
     const firstDeadline = f.api.getStoredAffiliate().expires_at
     now += 30 * DAY - 1000
-    await f.api.prepareAffiliateSignup()
+    await f.api.prepareAffiliateSignup(undefined, zh)
     assert.equal(f.calls.filter(call => call.body.action === 'validate_candidate').length, 1)
     assert.equal(f.api.getStoredAffiliate().expires_at, firstDeadline)
     now += 1001
     const before = f.calls.length
-    assert.equal(await f.api.prepareAffiliateSignup(), null)
+    assert.equal(await f.api.prepareAffiliateSignup(undefined, zh), null)
     assert.equal(f.calls.length, before)
     now -= 30 * DAY + 1
   })
@@ -255,9 +258,9 @@ function candidate(token) { return { token, expires_at: new Date(now + 30 * DAY)
     f.setHandler(() => { throw new Error('temporary network failure') })
     assert.equal(await f.api.captureAffiliateFromUrl(), null)
     f.setHandler(body => body.action === 'validate_candidate' ? candidate(TOKEN_A) : { intent_token: INTENT, code: 'LUNA88', source: 'link' })
-    assert.equal(await f.api.prepareAffiliateSignup(), INTENT)
+    assert.equal(await f.api.prepareAffiliateSignup(undefined, zh), INTENT)
     assert.equal(f.calls.filter(call => call.body.action === 'validate_candidate').length, 2)
-    await f.api.prepareAffiliateSignup()
+    await f.api.prepareAffiliateSignup(undefined, zh)
     assert.equal(f.calls.filter(call => call.body.action === 'validate_candidate').length, 2)
   })
   console.log(`Passed ${count} affiliate attribution protocol checks`)
