@@ -20,9 +20,7 @@ module.exports = async (command,actor) => {
         export const requestAffiliateRehearsal=(_,body)=>window.rpc(body)`}))
     }}]
   })
-  const web = require('node:module').createRequire(resolve(base,'package.json'))
-  const from = resolve(base,'app/globals.css')
-  const {css} = await web('postcss')([web('@tailwindcss/postcss')({base})]).process(require('node:fs').readFileSync(from,'utf8'),{from})
+  const css = await require('./compile-ui-css.cjs')(base)
   const browser = await chromium.launch({channel:'chrome'})
   try {
     for (const zh of [true,false]) {

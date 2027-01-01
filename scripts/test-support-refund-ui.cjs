@@ -12,13 +12,11 @@ module.exports = async (support, fixture) => {
       import SupportRefund from './components/admin/SupportRefund'
       createRoot(document.body).render(<SupportRefund zh={location.pathname==='/zh'}/>)` },
     plugins: [{name:'local',setup(b){
-      b.onResolve({filter:/^@\/api\/client$/},()=>({path:'client',namespace:'local'}))
-      b.onLoad({filter:/.*/,namespace:'local'},()=>({contents:'export const supabase={rpc:window.rpc}'}))
+      b.onResolve({filter:/^\.\/client$/},()=>({path:'client',namespace:'local'}))
+      b.onLoad({filter:/.*/,namespace:'local'},()=>({contents:'export const supabase={rpc:window.rpc}, queryTable=undefined, invokeFunction=undefined'}))
     }}]
   })
-  const web = require('node:module').createRequire(resolve(base,'package.json'))
-  const from = resolve(base,'app/globals.css')
-  const {css} = await web('postcss')([web('@tailwindcss/postcss')({base})]).process(require('node:fs').readFileSync(from,'utf8'),{from})
+  const css = await require('./compile-ui-css.cjs')(base)
   const browser = await chromium.launch({channel:'chrome'})
   try {
     for (const zh of [true,false]) {

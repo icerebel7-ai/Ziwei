@@ -1,3 +1,4 @@
+import { checkoutVersion } from '../_shared/checkoutTerms.ts'
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { handleCORS } from '../_shared/cors.ts'
 import { createServiceClient } from '../_shared/client.ts'
@@ -96,7 +97,7 @@ serve(async (req) => {
     if (!user.email) return jsonError('Your account needs an email address before checkout', 400)
 
     // Service terms / refund policy / exact offer. Match the published legal dates.
-    const version = `2026-09-01/2026-05-27/${packageId}/${pkg.currency}/${pkg.price}/${pkg.credits}`
+    const version = checkoutVersion({ ...pkg, id: packageId })
     const reconfirm = () => jsonError('Refresh and confirm the current package and terms.', 409, 'TERMS_CHANGED')
     if (body.consent?.accepted !== true || body.consent.version !== version) return reconfirm()
 

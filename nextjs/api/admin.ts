@@ -280,3 +280,17 @@ export async function updateArticle(id: string, data: ArticleUpdate): Promise<Ap
 export async function deleteArticle(id: string): Promise<ApiResponse<null>> {
   return queryTable(() => supabase.from('articles').delete().eq('id', id))
 }
+
+export function supportRefund(action: string, key: string, input: {
+  total: string; net: string; policy: string; proof: string; email: string
+}) {
+  const { total, net, policy, proof, email } = input
+  return action === 'loss'
+    ? supabase.rpc('reconcile_order_loss', {
+      p_id: key, p_total: Number(total), p_net: Number(net), p_policy: policy, p_proof: proof.trim(),
+    })
+    : supabase.rpc('support_order_refund', {
+      p_payment_id: action === 'pending' ? null : key, p_action: action,
+      p_evidence: proof.trim(), p_email: email.trim(),
+    })
+}

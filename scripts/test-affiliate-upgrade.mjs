@@ -39,6 +39,7 @@ for (const baseline of ['shared','dedicated']) {
     await db.exec('create table affiliate_partners(id uuid primary key)')
     await db.exec(sql('20261229080000_affiliate_policy').replace(/CREATE FUNCTION private.change_affiliate_policy.*?(?=CREATE FUNCTION private.current_affiliate_policy)/s,'').split('CREATE OR REPLACE FUNCTION private.payment_in_registration_window')[0]+'COMMIT;')
     await db.exec(sql('20261231030000_affiliate_rehearsal_scenarios'))
+    await db.exec(sql('20261231040000_affiliate_rehearsal_policy'))
     await db.exec('set role service_role')
     async function replay(client) {
       for (const [action,data,key,expected] of [['create',input,create,order],['pay',ref,pay,paid]]) {

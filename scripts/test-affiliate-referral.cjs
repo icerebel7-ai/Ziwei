@@ -20,6 +20,8 @@ function load(relative, globals = {}) {
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } })
   const context = { exports: {}, URL, URLSearchParams, AbortController, setTimeout, clearTimeout, Date: TestDate,
     require: name => {
+      if (name === '@/i18n') return load('nextjs/i18n/index.ts')
+      if (name === './zh' || name === './en') return load('nextjs/i18n/' + name.slice(2) + '.ts')
       assert.equal(name, './affiliate-operations')
       return load('nextjs/lib/affiliate-operations.ts')
     },

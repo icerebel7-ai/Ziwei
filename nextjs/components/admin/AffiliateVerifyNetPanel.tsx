@@ -1,5 +1,6 @@
 'use client'
 
+import { affiliateText } from '@/i18n'
 import { useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -131,7 +132,7 @@ export default function AffiliateVerifyNetPanel({
         {correction && <>
           {amountFields.map(item => <p key={item.field}>{item.label} · {item.prior ?? '—'}</p>)}
           <p>{t('affiliateOperations.evidenceLabel')} · {commission.evidence}</p>
-          <p>{language === 'zh' ? '仅可更正未入批、无冻结或退损的订单。请填写完整费用及更正凭据。' : 'Correct only unbatched orders without holds or losses. Enter all fees and supporting evidence.'}</p>
+          <p>{affiliateText(language === 'zh', 'correctOnlyUnbatchedOrdersWithoutHolds')}</p>
         </>}
       </div>}
       {amountFields.map(item => {
@@ -159,7 +160,7 @@ export default function AffiliateVerifyNetPanel({
           onChange={event => { setEvidence(event.target.value); clearFieldError('evidence') }}
         />
       </Field>
-      <div className="flex items-end"><Button type="submit" disabled={disabled || busy || locked}>{busy ? t('affiliateOperations.verifying') : correction ? (language === 'zh' ? '更正净额' : 'Correct net amount') : t('affiliateOperations.submit')}</Button></div>
+      <div className="flex items-end"><Button type="submit" disabled={disabled || busy || locked}>{busy ? t('affiliateOperations.verifying') : correction ? affiliateText(language === 'zh', 'correctNetAmount') : t('affiliateOperations.submit')}</Button></div>
     </form>
     {canStartNew && <Button type="button" variant="ghost" disabled={disabled || busy || locked} onClick={() => void submit(true)}>{t('affiliateOperations.newIntent')}</Button>}
     {pendingReference && <p className="mt-3 break-all text-sm text-gray-300">{pendingReference}</p>}

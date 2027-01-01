@@ -22,7 +22,7 @@ function validate(p) {
   assert.match(p.team,/^team_[a-zA-Z0-9]+$/)
   assert.match(p.project,/^prj_[a-zA-Z0-9]+$/)
   assert.match(p.deployment,/^dpl_[a-zA-Z0-9]+$/)
-  assert.equal(p.migration,'20261231030000')
+  assert.equal(p.migration,'20261231050000')
   for (const name of edges) assert.ok(Number.isSafeInteger(p.edge[name]) && p.edge[name]>0)
   assert.equal(p.ids.length,5)
   assert.equal(new Set(p.ids).size,5)
