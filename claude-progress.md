@@ -800,3 +800,9 @@
 - 暂存工作区原有 CLI 版本缓存到临时目录，干净基线与 origin 一致。init、PGlite payment-window 通过后 --no-ff 合入 review tip，合并后 init 再通过。
 - 两语言 359 键集合、非空值、占位符和 t 逐键一致。临时 Chrome 390、真实 LanguageProvider、模拟未登录，zh→en→zh 每轮 359 项、URL 和 localStorage 均匹配。checkout-consent、credit-trace、checkout-ui 中 390 英 1360 往返切换、referral 21、operations 31、admin 6 和 CSV 通过。
 - SUPPORT_UI、ORDER_UI、POLICY_UI、REHEARSAL_UI 同开 payment-window 退出 0。演练中英、客服 390 中英、达人双语四宽、运营财务中 390 英 1360 通过。注册起 720h 左闭右开，截止通知先到或后到均履约 30 积分、计佣 7600 分。仅隔离本地合成数据，#27 托管仍 blocked，未部署、未签认、未接生产资金。
+
+### 2027-01-01 PR #28 A24 回单错误原地切换
+
+- 本地快进 e9926d0，离线 init 与 payment-window 通过。scripts/test-receipt-language.cjs 首轮复现网络错误切回中文仍显示英文，修正回单组件后再复现拒权提示旧译文。回单、明细改存翻译键和刷新失败或 CSV 成功标记，由当前 t 渲染。意外异常使用通用重试译文。
+- 本地 Chrome 使用真实组件与词表，模拟身份、语言上下文及响应。中英各起一次，请求中及完成后原地往返，网络错误、拒权、上传成功但刷新失败均通过。换号中迟到拒权不覆盖新账号，撤权后回单、下载与 CSV 隐藏，再换号只留查看入口。operations 31、admin 6、CSV、tsc、四开关同开 payment-window 通过，含演练、客服 390、达人四宽及运营财务中 390 英 1360。
+- 只读预检脱敏摘要及最小条件见 session-handoff.md。#27 blocked，托管 A01–24 全未测。本次无远程操作，未推送、部署、签认或接触真实资金。

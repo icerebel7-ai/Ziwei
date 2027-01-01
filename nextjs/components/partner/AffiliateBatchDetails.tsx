@@ -1,6 +1,6 @@
 'use client'
 
-import { type Translator } from '@/i18n'
+import type { TranslationKey, Translator } from '@/i18n'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import AffiliateReceipts from './AffiliateReceipts'
@@ -46,14 +46,14 @@ export default function AffiliateBatchDetails({ batch, admin }: { batch: Affilia
   const [openedFor, setOpenedFor] = useState<string | null>(null)
   const [loaded, setLoaded] = useState<{ userId: string; data: AffiliateBatchDetail } | null>(null)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
+  const [error, setError] = useState<TranslationKey>()
+  const [notice, setNotice] = useState(false)
   const opened = Boolean(identity && openedFor === identity)
   const detail = opened && loaded?.userId === identity ? loaded.data : null
 
   useEffect(() => {
     request.current++
-    setOpenedFor(null); setLoaded(null); setBusy(false); setError(''); setNotice('')
+    setOpenedFor(null); setLoaded(null); setBusy(false); setError(undefined); setNotice(false)
     return () => { request.current++ }
   }, [identity, batchId])
 
@@ -61,7 +61,7 @@ export default function AffiliateBatchDetails({ batch, admin }: { batch: Affilia
     if (!identity || busy) return
     const currentUser = identity
     const sequence = ++request.current
-    setOpenedFor(currentUser); setBusy(true); setError(''); setNotice('')
+    setOpenedFor(currentUser); setBusy(true); setError(undefined); setNotice(false)
     if (!download) setLoaded(null)
     try {
       const response = download
@@ -70,9 +70,10 @@ export default function AffiliateBatchDetails({ batch, admin }: { batch: Affilia
       if (request.current !== sequence || identityRef.current !== currentUser || response.discarded) return
       if (!response.data) {
         if (response.category === 'unauthenticated' || response.category === 'forbidden') setLoaded(null)
-        throw new Error(response.code === 'INCOMPLETE_BATCH'
-          ? (t('affiliateOperations.incompleteBatch'))
-          : t(affiliateOperationMessageKey(response)))
+        setError(response.code === 'INCOMPLETE_BATCH'
+          ? 'affiliateOperations.incompleteBatch'
+          : affiliateOperationMessageKey(response))
+        return
       }
       const data = response.data
       setLoaded({ userId: currentUser, data: 'detail' in data ? data.detail : data })
@@ -84,18 +85,18 @@ export default function AffiliateBatchDetails({ batch, admin }: { batch: Affilia
         link.href = url; link.download = filename
         document.body.appendChild(link); link.click(); link.remove()
         setTimeout(() => URL.revokeObjectURL(url), 1000)
-        setNotice(t('affiliate.csvDownloadStartedTheBatchStatus'))
+        setNotice(true)
       }
-    } catch (failure) {
+    } catch {
       if (request.current !== sequence || identityRef.current !== currentUser) return
-      setError(failure instanceof Error ? failure.message : t('affiliate.actionFailedRetry'))
+      setError('affiliate.actionFailedRetry')
     } finally {
       if (request.current === sequence && identityRef.current === currentUser) setBusy(false)
     }
   }
 
   const channel = batch.reconciliation?.channel_id || (confirmed?.actor === identity ? confirmed?.channel : null)
-  const close = () => { request.current++; setOpenedFor(null); setLoaded(null); setBusy(false); setError(''); setNotice('') }
+  const close = () => { request.current++; setOpenedFor(null); setLoaded(null); setBusy(false); setError(undefined); setNotice(false) }
   return <div className="mt-3 min-w-0">
     {admin && batch.lookup_result === 'success' && <p className="mb-2 break-all text-sm text-purple-200">
       {channel ? t('affiliate.reconciled') + ' · ' + channel : t('affiliate.lookupSuccessfulAwaitingIndependentReconciliation')}
@@ -108,12 +109,12 @@ export default function AffiliateBatchDetails({ batch, admin }: { batch: Affilia
     {opened && <div className="mt-3 space-y-3 rounded-lg border border-white/10 p-3">
       <p className="text-sm leading-relaxed text-gray-400">{t('affiliate.detailsPreserveTheCompositionRecordedWhen')}</p>
       {busy && <p role="status" className="text-sm text-gray-300">{t('affiliate.loadingAndCheckingTheBatch')}</p>}
-      {error && <div role="alert" className="text-sm text-rose-200">{error}<Button type="button" variant="ghost" disabled={busy} onClick={() => void fetchDetail()}>{t('affiliate.reloadDetails')}</Button></div>}
-      {notice && <p role="status" className="text-sm text-emerald-300">{notice}</p>}
+      {error && <div role="alert" className="text-sm text-rose-200">{t(error)}<Button type="button" variant="ghost" disabled={busy} onClick={() => void fetchDetail()}>{t('affiliate.reloadDetails')}</Button></div>}
+      {notice && <p role="status" className="text-sm text-emerald-300">{t('affiliate.csvDownloadStartedTheBatchStatus')}</p>}
       {detail && <>
         <AffiliateReceipts batchId={batchId}
           onReconciled={admin && batch.can_reconcile && identity && !channel
-            ? value => setConfirmed({ actor: identity, channel: value }) : undefined} admin={admin} onScopeLost={() => { setLoaded(null); setError(t('affiliateOperations.forbidden')) }} />
+            ? value => setConfirmed({ actor: identity, channel: value }) : undefined} admin={admin} onScopeLost={() => { setLoaded(null); setError('affiliateOperations.forbidden') }} />
         <p className="break-words text-sm font-medium tabular-nums text-white">{t('affiliate.batchAmount')}: {displayAmount(detail.batch.amount_minor, detail.batch.currency, t)}</p>
         {!detail.composition_complete && <p role="alert" className="text-sm text-amber-200">{t('affiliate.theHistoricalCompositionIsIncompleteOr')}</p>}
         {!detail.items.length ? <p className="text-sm text-gray-400">{t('affiliate.noCompositionDetailsAreAvailable')}</p> : <ul className="space-y-3">
