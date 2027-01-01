@@ -41,6 +41,7 @@ REFUND_PG_BIN="${PG_BIN:?}" node scripts/test-payment-window.mjs
 SUPPORT_UI=1 ORDER_UI=1 POLICY_UI=1 REHEARSAL_UI=1 node scripts/test-payment-window.mjs
 node scripts/test-affiliate-pilot-local.mjs --all-sql
 node scripts/test-affiliate-pilot-local.mjs --all-sql --production-baseline
+node scripts/test-receipt-language.cjs
 node scripts/test-affiliate-acceptance.mjs
 ```
 

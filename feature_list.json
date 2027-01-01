@@ -17,7 +17,7 @@
       "id": "wf32-27",
       "status": "blocked",
       "description": "隔离 Staging 四端、签名 HTTP、A01–24 与双历史回退验收，维护放行清单",
-      "evidence": "独立合入 207619a，init、真实语言 hook 359 键往返、checkout、四 UI 和 720h 边界本地通过，#27 托管仍 blocked。c73a895 上复核翻译入口，359 键及占位符、实际 LanguageProvider 往返切换、四开关 UI 与注册确认本地通过。独立集成 4815e46 + 5cb6f8c 本地复验八项、双基线、四 UI、PG 和托管守卫，逐项核对 #1，122 个字段漏项均拒绝，同改预期与实测无法鉴真，详见 claude-progress.md。PR #28 业务修复 3557820 本地合成复跑 24/24，迁移至 20261231050000，报告 7/7、托管守卫 3/3，未执行托管验收。集成复验 bfcf451（2027-01-01），原实现 3f5b9d5 本地双基线各 23 SQL、旧 Web 写入、PG 两库旧回单重放和回退、双连接、模拟跨设备、四 UI、权限恢复与报告守卫通过。见 claude-progress.md、docs/affiliate-release-checklist.md。",
+      "evidence": "e9926d0 上本地 A24 回单错误双向切换、换号、撤权与四 UI 通过，托管 A01–24 全未测，见 session-handoff.md。独立合入 207619a，init、真实语言 hook 359 键往返、checkout、四 UI 和 720h 边界本地通过，#27 托管仍 blocked。c73a895 上复核翻译入口，359 键及占位符、实际 LanguageProvider 往返切换、四开关 UI 与注册确认本地通过。独立集成 4815e46 + 5cb6f8c 本地复验八项、双基线、四 UI、PG 和托管守卫，逐项核对 #1，122 个字段漏项均拒绝，同改预期与实测无法鉴真，详见 claude-progress.md。PR #28 业务修复 3557820 本地合成复跑 24/24，迁移至 20261231050000，报告 7/7、托管守卫 3/3，未执行托管验收。集成复验 bfcf451（2027-01-01），原实现 3f5b9d5 本地双基线各 23 SQL、旧 Web 写入、PG 两库旧回单重放和回退、双连接、模拟跨设备、四 UI、权限恢复与报告守卫通过。见 claude-progress.md、docs/affiliate-release-checklist.md。",
       "notes": "本阶段仅准备。最终 SHA 受保护 Preview 与 nxugldclbeeuhkwoyewg 托管 A01–24 全待验，审查后另派。受限注册和真实履约需安全合成路径。D01–07、两人发布签认、额外授权均缺，不放行。"
     },
     {
