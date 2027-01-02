@@ -1,6 +1,6 @@
+import { staging } from './affiliate-target.ts'
 import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
-const staging = 'https://zctxvxmrscfmghtwbcpv.supabase.co'
 
 function stagingKey(type: 'secret' | 'publishable'): string {
   const key = JSON.parse(Deno.env.get('SUPABASE_' + type.toUpperCase() + '_KEYS') || '{}').default

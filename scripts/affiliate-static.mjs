@@ -1,3 +1,4 @@
+import {projectConfig} from '../project.config.ts'
 import {createHash} from 'node:crypto'
 import {createRequire} from 'node:module'
 import {execFileSync} from 'node:child_process'
@@ -18,7 +19,8 @@ export async function buildPreview(){
   const root=resolve('nextjs')
   const result=await require('esbuild').build({absWorkingDir:root,stdin:{resolveDir:root,contents:"if(window.wf27Publishable) require('../scripts/affiliate-shell.jsx')"},
     nodePaths:[root+'/node_modules'],alias:{'@':root},bundle:true,write:false,minify:true,jsx:'automatic',
-    define:{'process.env':JSON.stringify({NODE_ENV:'production',NEXT_PUBLIC_AFFILIATE_ENABLED:'true',
+    define:{WF27_PLANS:JSON.stringify(projectConfig.payment.plans.map(({id,price,credits})=>({id,price,credits}))),
+      WF27_COST:String(projectConfig.credits.perDivination),'process.env':JSON.stringify({NODE_ENV:'production',NEXT_PUBLIC_AFFILIATE_ENABLED:'true',
       NEXT_PUBLIC_AFFILIATE_REHEARSAL:'true',NEXT_PUBLIC_AFFILIATE_PILOT_ONLY:'true',NEXT_PUBLIC_SUPABASE_URL:target.origin}),
       'process.env.NODE_ENV':'"production"','process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY':'window.wf27Publishable'},
     plugins:[{name:'shell',setup(b){

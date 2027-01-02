@@ -22,7 +22,9 @@ node scripts/test-affiliate-upgrade.mjs
 
 独立执行 `node scripts/affiliate-edge.mjs "$D/functions"` 仅生成七入口隔离副本和摘要。核对版本、源码、依赖与出站策略。仅新目标，名单 AFFILIATE_PILOT_USER_IDS 严格按 ids 排序，服务端使用 SUPABASE_SECRET_KEYS.default 和 SUPABASE_PUBLISHABLE_KEYS.default。保留原网关配置和 Auth getUser 验签、事件签名。确认无外发集成、触发器或真实渠道。严禁服务密钥进入浏览器。
 
-脚本及浏览器每人各一条独立 ES256 会话，核对 auth.sessions。手工导入预签发的浏览器访问与刷新令牌，仅存标签页，禁止密码和邮件登录。若无获准的无外发签发途径，保持阻塞。消费者根页模拟注册、套餐确认、充值和消费仅用标签页模拟批次。另查本人订单、退款、余额与消费明细。不得将模拟投影作为托管履约证明。
+脚本五条 ES256 会话，浏览器五个独立上下文与 A18 消费者第二设备共六条额外会话。逐一完成成员验证，核对 auth.sessions 十一条记录。仅导入预签发的短期访问令牌，禁续签、密码和邮件登录。每个上下文固定主体与 session_id，换号、错配或过期须停止。若无获准的无外发签发途径，保持阻塞。
+
+四端自动化在 320、390、820、1360 下切换语言、刷新并检查身份和入口。消费者须已有真实的合成注册意图消费记录，注册时刻在意图有效期内，绑定来源为 link，且匹配同一模拟达人和订单。不可为现有账号补写意图、修改时钟或放开公开分享。自动确认仅针对已核准的零积分演练单，签名 HTTP 前后用 SQL 核对同一订单、佣金及成功与退款事件，在两个消费者页面回读结果。页面显示来自执行器的只读数据库快照，不能单独作为独立取证。仅本地未绑定上下文可见标签页模拟。此流程不创建 Auth 账号，不证明自然注册、可消费积分、实际退款或完整 A18。缺少合规注册前置条件即停。
 
 `node scripts/test-payment-window.mjs --restricted-only` 仅在临时 PGlite 事务内复制候选与绑定函数，限定单一模拟达人，调用模拟支付 v2，最后回滚。未新增迁移或线上 RPC。五个已注册账号无法证明两次自然新注册。真实履约待核及不可消费发分账本仍缺，禁止据此签认。
 
@@ -47,7 +49,7 @@ node scripts/test-affiliate-upgrade.mjs
 |edge|对象，键为 affiliate 及带 -commands、-rehearsal、-receipts、-receipts-v2、-pilot-events、-pilot-events-v2 的七个完整名称，值为整数版本|
 |ids、payment、legacy、batch、occurred|按上文顺序的 UUID 数组、v2 和旧订单 ID、批次 ID、UTC ISO 渠道成功时刻|
 
-独立 0600 secrets.json 只读自本轮私密目录，字段为 vercel（可省略以使用已登录的 vercel api 只读 GET）、management（只读元数据令牌）、publishable、browserSessions（按 ids 顺序的独立浏览器会话 UUID）、signing（专用模拟密钥）、password、ca（固定直连数据库密码与 CA PEM）、tokens（与 ids 顺序一致）。不得改共享配置。若直连 TLS、保护元数据、权限或版本无法验证，停止。命令均在仓库根执行，D 指向私密目录。
+独立 0600 secrets.json 只读自本轮私密目录，字段为 vercel（可省略以使用已登录的 vercel api 只读 GET）、management（只读元数据令牌）、publishable、browserSessions（按 ids 顺序的五个浏览器会话 UUID）、deviceSession（第二设备会话 UUID）、browserTokens（前五人及第二设备的六枚访问令牌）、signing（专用模拟密钥）、password、ca（固定直连数据库密码与 CA PEM）、tokens（与 ids 顺序一致）。不得改共享配置。若直连 TLS、保护元数据、权限或版本无法验证，停止。命令均在仓库根执行，D 指向私密目录。
 
 ```sh
 set -eu

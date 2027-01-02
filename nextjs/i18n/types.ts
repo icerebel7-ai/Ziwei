@@ -6,6 +6,9 @@ export interface Translations {
     registerDemo: string
     demoSource: string
     topUpDemo: string
+    pilotPending: string
+    confirmPilot: string
+    pilotTrace: string
     useDemo: string
     demoBalance: string
     accessToken: string

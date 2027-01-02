@@ -8,7 +8,7 @@ import {createRequire} from 'node:module'
 import {createInterface} from 'node:readline/promises'
 import {edges} from './affiliate-edge.mjs'
 import {verify,openWorkspace} from './affiliate-preview.mjs'
-import {checkSessions,checkUsers,grant,restore,snapshot} from './affiliate-access.mjs'
+import {consumerTrace,checkSessions,checkUsers,grant,restore,snapshot} from './affiliate-access.mjs'
 import {authenticate,contracts,requests} from './affiliate-hosted-checks.mjs'
 
 import targetConfig from './affiliate-target.cjs'
@@ -140,21 +140,27 @@ async function run(attempt,s,browser) {
   assert.equal(attempt.environment,ref)
   assert.equal(new Date(attempt.at).toISOString(),attempt.at)
   assert.ok(/^sb_publishable_[A-Za-z0-9_-]+$/.test(s.publishable))
-  const context=await browser.newContext({serviceWorkers:'block'})
-  const page=await verify(p,s,context)
+  assert.equal(s.browserTokens.length,6)
+  const pages=[]
+  for(const actor of [0,1,2,3,4,2]){
+    const context=await browser.newContext({serviceWorkers:'block'})
+    pages.push({actor,page:await verify(p,s,context)})
+  }
   const prompt=createInterface({input:process.stdin,output:process.stderr})
   try {
     const answer=await prompt.question('Confirm authorized isolated Preview, staging-only runtime, no live integrations. Type deployment ID: ')
     assert.equal(answer,p.deployment)
   } finally { prompt.close() }
   const sessions=await authenticate(p,s)
+  const browsers=await authenticate({ids:[...p.ids,p.ids[2]]},{publishable:s.publishable,tokens:s.browserTokens})
+  assert.deepEqual(browsers,[...s.browserSessions,s.deviceSession])
   const db=await connect(s)
   const recheck=[]
   let recorded=false
   try {
     const privileges=await acl(db)
     await checkUsers(db,p.ids)
-    await checkSessions(db,p.ids,sessions,s.browserSessions)
+    await checkSessions(db,p.ids,sessions,s.browserSessions,s.deviceSession)
     assert.ok(privileges.some(r=>r.name.startsWith('affiliate_rehearsal_command(') && r.service && !r.signed_in && !r.anonymous))
     assert.equal((await db.query('select max(version) v from supabase_migrations.schema_migrations')).rows[0].v,p.migration)
     assert.equal((await db.query("select public from storage.buckets where id='affiliate-simulation-receipts'")).rows[0].public,false)
@@ -167,19 +173,33 @@ async function run(attempt,s,browser) {
       and $4::timestamptz<=now() and exists(select from affiliate_batches b where b.id=$5 and b.simulation and b.partner_id=a.id)`,
       [[p.payment,p.legacy],p.ids[2],p.ids[3],p.occurred,p.batch])
     assert.equal(fixture.rowCount,2)
+    const trace=await consumerTrace(db,p,false)
+    const deadline=Date.now()+1200000
     await grant(db,p.ids,async data=>{
       await db.query('select private.assert_affiliate_pilot_dataset()')
       writeFileSync(journal,JSON.stringify({...data,ref,acl:privileges}),{mode:0o600,flag:'wx',flush:true})
       recorded=true
     })
+    await Promise.all(pages.map(({actor,page},i)=>openWorkspace(page,p,s,actor,i,trace)))
+    const consent=pages[2].page.locator('[data-confirm-pilot]')
+    await consent.check()
+    assert.ok(await consent.isChecked())
+    assert.deepEqual(await consumerTrace(db,p,false),trace)
     await contracts(db,p,s,recheck)
-    await openWorkspace(page,p,s)
+    Object.assign(trace,await consumerTrace(db,p,true))
+    for(const i of [2,5]){
+      const {page}=pages[i]
+      await page.reload()
+      const receipt=page.locator('output[data-state=fulfilled]')
+      assert.ok((await receipt.innerText({timeout:15000})).includes(p.payment))
+    }
+    assert.deepEqual(await consumerTrace(db,p,true),trace)
     const tty=createInterface({input:process.stdin,output:process.stderr})
     try {
-      const answer=await tty.question('Complete protected browser checks, sign out, then type DONE within 20 minutes: ',{signal:AbortSignal.timeout(1200000)})
+      const answer=await tty.question('Complete protected browser checks, sign out, then type DONE within 20 minutes: ',{signal:AbortSignal.timeout(Math.max(0,deadline-Date.now()))})
       assert.equal(answer,'DONE')
     } finally { tty.close() }
-    await verify(p,s,context)
+    for(const {page} of pages)await verify(p,s,page.context())
     assert.equal((await db.query('select max(version) v from supabase_migrations.schema_migrations')).rows[0].v,p.migration)
     validate(p)
   } finally {

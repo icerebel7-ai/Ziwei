@@ -52,7 +52,7 @@ export function allowRequest(preview,href,method,navigation){
   if(navigation||url.origin!==targetConfig.origin)return false
   const path=url.pathname
   const accepts=verb=>method===verb||method==='OPTIONS'
-  if(path==='/auth/v1/token')return accepts('POST')&&url.search==='?grant_type=refresh_token'
+  if(path==='/auth/v1/token')return false
   if(path==='/auth/v1/logout')return accepts('POST')&&url.search==='?scope=local'
   if(path==='/auth/v1/user')return accepts('GET')&&!url.search
   if(path==='/rest/v1/credit_ledger')return accepts('GET')
@@ -104,10 +104,14 @@ async function memberLogin(context,p){
   }finally{await login.close();await context.unroute('**/*',guard)}
 }
 
-export async function verify(p,s,context) {
-  assert.equal(p.ref,targetConfig.ref)
+function checkHead(p){
   assert.equal(execFileSync('git',['status','--porcelain']).length,0)
   assert.equal(execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),p.sha)
+}
+
+export async function verify(p,s,context) {
+  assert.equal(p.ref,targetConfig.ref)
+  checkHead(p)
   async function get(url,token,raw=false) {
     const r=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(15000),headers:{authorization:'Bearer '+token}})
     assert.equal(r.status,200)
@@ -130,8 +134,7 @@ export async function verify(p,s,context) {
   assert.ok([401,302].includes(response.status))
   assert.equal(response.headers.get('server')?.toLowerCase(),'vercel')
   const files=await buildPreview()
-  assert.equal(execFileSync('git',['status','--porcelain']).length,0)
-  assert.equal(execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),p.sha)
+  checkHead(p)
   let proof
   if(p.source==='files'){
     const remote={}
@@ -192,11 +195,26 @@ export async function verify(p,s,context) {
   return page
 }
 
-export async function openWorkspace(page,p,s) {
+export async function openWorkspace(page,p,s,actor,i,trace) {
   const context=page.context()
-  await context.addInitScript(({origin,ids,publishable,sessions})=>{
-      if(location.origin===origin) Object.assign(window,{wf27Ids:ids,wf27Publishable:publishable,wf27Sessions:sessions})
-    },{origin:p.preview,ids:p.ids,publishable:s.publishable,sessions:s.browserSessions})
+  if(actor===2)await page.exposeFunction('wf27ReadOrder',()=>trace)
+  const sessions=[...s.browserSessions]
+  if(i===5)sessions[actor]=s.deviceSession
+  await context.addInitScript(({origin,ids,publishable,sessions,actor})=>{
+      if(location.origin===origin) Object.assign(window,{wf27Ids:ids,wf27Actor:ids[actor],wf27Publishable:publishable,wf27Sessions:sessions})
+    },{origin:p.preview,ids:p.ids,publishable:s.publishable,sessions,actor})
   await page.reload()
-  await page.locator('select option').first().waitFor({state:'attached',timeout:10000})
+  await page.locator('form input[name=access]').fill(s.browserTokens[i],{timeout:10000})
+  await page.locator('form button').click()
+  const selector=['#rehearsal-title','#rehearsal-title','summary','details summary','[role=tab]'][actor]
+  for(const width of [320,390,820,1360]){
+    await page.setViewportSize({width,height:850})
+    await page.locator(selector).first().waitFor({timeout:15000})
+    await page.locator('main > button').first().click()
+    await page.reload()
+    await page.locator(selector).first().waitFor({timeout:15000})
+    assert.equal(await page.locator('[role=alert]').count(),0)
+    if(actor===2)assert.ok((await page.locator('output').first().innerText()).includes(p.payment))
+    assert.equal(await page.evaluate(()=>window.wf27User.user.id),p.ids[actor])
+  }
 }

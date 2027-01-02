@@ -12,7 +12,7 @@ export function buildEdge(root){
   const files={}
   for(const name of [...edges,'_shared']){
     mkdirSync(join(root,name))
-    const modules=name==='_shared'?['auth','client','cors','response','affiliate-pilot','dodo-webhook']:['index']
+    const modules=name==='_shared'?['affiliate-target','auth','client','cors','response','affiliate-pilot','dodo-webhook']:['index']
     for(const module of modules){
       const path=name+'/'+module+'.ts'
       const source=readFileSync('server/supabase/functions/'+path,'utf8')

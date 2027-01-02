@@ -66,7 +66,12 @@ serve(async req => {
       const meta = await rpc('reserve', { batch_id: body.batch_id, request_id: body.request_id, mime: body.mime, size: bytes.length, sha256: hash })
       // Reuse a server-generated immutable object key. A timeout may mean that
       // Storage accepted the upload, so never abandon or overwrite on error.
-      await client.storage.from(bucket).upload(meta.object_key, bytes, { contentType: body.mime, upsert: false, cacheControl: '0' })
+      {
+        const upload = await client.storage.from(bucket).upload(meta.object_key, bytes, { contentType: body.mime, upsert: false, cacheControl: '0' })
+        if (upload.error && String((upload.error as {statusCode?: string}).statusCode) !== '409') {
+          return jsonError('Upload outcome is not yet confirmed. Retry the same file.', 503)
+        }
+      }
       const stored = await client.storage.from(bucket).download(meta.object_key)
       if (stored.error || !stored.data) return jsonError('Upload outcome is not yet confirmed. Retry the same file.', 503)
       const actual = new Uint8Array(await stored.data.arrayBuffer())
@@ -80,7 +85,7 @@ serve(async req => {
     const code = (error as { code?: string })?.code
     if (code === '42501') return jsonError('Access denied', 403)
     if (['22023', '22P02', 'P0001'].includes(code || '')) return jsonError('Request could not be applied', 400)
-    console.error('affiliate receipt operation failed', { code })
+    console.error('affiliate receipt operation failed')
     return jsonError('Could not complete the operation', 500)
   }
 })

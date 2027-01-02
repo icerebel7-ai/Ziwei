@@ -78,13 +78,39 @@ export async function checkUsers(db,ids){
       email='wf27-'||id::text||'@example.invalid') isolated from auth.users`,[ids])).rows[0].isolated,true)
 }
 
-export async function checkSessions(db,ids,script,browser){
-  const sessions=[...script,...browser]
+export async function checkSessions(db,ids,script,browser,device){
+  const sessions=[...script,...browser,device]
   assert.equal(ids.length,5)
   assert.equal(script.length,5)
   assert.equal(browser.length,5)
-  assert.equal(new Set(sessions).size,10)
+  assert.equal(new Set(sessions).size,11)
   const {rows}=await db.query('select id,user_id from auth.sessions where user_id=any($1::uuid[])',[ids])
-  assert.equal(rows.length,10)
-  for(const [i,id] of sessions.entries())assert.ok(rows.some(r=>r.id===id&&r.user_id===ids[i%5]),'unexpected session')
+  assert.equal(rows.length,11)
+  for(const [i,id] of sessions.entries())assert.ok(rows.some(r=>r.id===id&&r.user_id===ids[i===10?2:i%5]),'unexpected session')
+}
+
+// Only read existing registration evidence. Never backdate intents or grant credits.
+export async function consumerTrace(db,p,settled){
+  const {rows}=await db.query(`select l.id payment,u.created_at::text registered,t.code_snapshot code,
+      l.fulfillment_status fulfillment, l.credits, l.amount::text amount,l.currency
+    from payment_logs l join auth.users u on u.id=l.user_id
+    join affiliate_attributions t on t.user_id=u.id
+    join affiliate_partners a on a.id=t.partner_id
+    join private.affiliate_signup_intents i on i.consumed_by=u.id and i.partner_id=t.partner_id
+      and i.source=t.source and i.code_snapshot=t.code_snapshot
+    where l.id=$1 and u.id=$2 and a.user_id=$3 and a.simulation_only and a.status='active'
+      and private.affiliate_pilot_restricted() and t.source='link'
+      and u.created_at between i.created_at and i.expires_at
+      and i.consumed_at between u.created_at and i.expires_at
+      and l.environment='test_mode' and l.provider='dodo' and l.package_id='pilot-simulation'
+      and left(l.provider_payment_id,10)='pilot_sim_' and l.credits=0 and l.credited_at is null
+      and case when $4 then l.status='completed' and l.fulfillment_status='fulfilled'
+        and exists(select from affiliate_commissions c where c.payment_id=l.id and c.partner_id=a.id)
+        and (select count(distinct event_type) from private.affiliate_pilot_simulation_deliveries
+          where payment_id=l.id and actor_id=$5 and event_type in ('payment.succeeded','refund.succeeded')
+          and result->>'credits_granted'='false')=2
+        else l.status='pending' and l.fulfillment_status='pending' end`,
+      [p.payment,p.ids[2],p.ids[3],settled,p.ids[0]])
+  assert.equal(rows.length,1,'Missing unique restricted registration and order evidence')
+  return rows[0]
 }

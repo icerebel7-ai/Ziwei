@@ -100,7 +100,7 @@ test('isolated browser opens five-account login without an external request',asy
     const page=await browser.newPage()
     const failures=[]
     page.on('pageerror',e=>failures.push(e.message))
-    await page.addInitScript(()=>{localStorage.language||='zh';window.wf27Publishable='sb_publishable_fixture';window.wf27Ids=['a','b','c','d','e'];window.wf27Sessions=['1','2','3','4','5']})
+    await page.addInitScript(()=>{localStorage.language||='zh';window.wf27Publishable='sb_publishable_fixture';window.wf27Ids=['a','b','c','d','e'];window.wf27Sessions||=['1','2','3','4','5']})
     const calls=[]
     const user={id:'d',email:'wf27-d@example.invalid'}
     await page.route('**/*',async route=>{
@@ -137,7 +137,6 @@ test('isolated browser opens five-account login without an external request',asy
     const enc=value=>Buffer.from(JSON.stringify(value)).toString('base64url')
     const access=enc({alg:'ES256'})+'.'+enc({iss:'https://zctxvxmrscfmghtwbcpv.supabase.co/auth/v1',aud:'authenticated',session_id:'4',sub:user.id,exp:Math.floor(Date.now()/1000)+3600})+'.YWJj'
     await page.fill('input[name=access]',access,{timeout:1500})
-    await page.fill('input[name=refresh]','fixture')
     await page.click('form button')
     await page.waitForTimeout(900)
     assert.deepEqual(failures,[])
@@ -152,7 +151,6 @@ test('isolated browser opens five-account login without an external request',asy
     await page.goto('http://127.0.0.1/')
     await page.selectOption('select','c',{timeout:2500})
     await page.fill('input[name=access]',enc({alg:'ES256'})+'.'+enc({iss:'https://zctxvxmrscfmghtwbcpv.supabase.co/auth/v1',aud:'authenticated',session_id:'3',sub:'c',exp:Math.floor(Date.now()/1000)+3600})+'.YWJj')
-    await page.fill('input[name=refresh]','fixture')
     await page.click('form button')
     page.setDefaultTimeout(2500)
     await page.getByRole('button',{name:'Simulate registration'}).click()
@@ -167,6 +165,14 @@ test('isolated browser opens five-account login without an external request',asy
     await page.getByText(/−10 · 20/).waitFor()
     await page.locator('summary').filter({hasText:/credit usage/i}).click()
     await page.getByText(/usage-lot/).waitFor()
+    await page.addInitScript(()=>{if(!window.wf27Actor)window.wf27Actor='d'})
+    await page.reload()
+    await page.locator('form').waitFor()
+    assert.equal(await page.locator('option').count(),1)
+    const {openWorkspace}=await import('./affiliate-preview.mjs')
+    const plan={preview:'http://127.0.0.1',ids:['a','b','c','d','e'],payment:'order-id'}
+    const buyerToken=enc({alg:'ES256'})+'.'+enc({iss:'https://zctxvxmrscfmghtwbcpv.supabase.co/auth/v1',aud:'authenticated',session_id:'6',sub:'c',exp:Math.floor(Date.now()/1000)+3600})+'.YWJj'
+    await openWorkspace(page,plan,{browserTokens:[,,,,,buyerToken],browserSessions:['1','2','3','4','5'],deviceSession:'6',publishable:'sb_publishable_fixture'},2,5,{payment:plan.payment})
     assert.deepEqual(failures,[])
   }finally{await browser.close()}
 })
@@ -247,10 +253,11 @@ test('isolated seven Edge handlers reject wrong projects and require target Auth
     assert.equal(names.length,7)
     const ids=Array.from({length:5},()=>crypto.randomUUID())
     const env={SUPABASE_URL:'https://zctxvxmrscfmghtwbcpv.supabase.co',AFFILIATE_PILOT_USER_IDS:ids.join(','),SUPABASE_SECRET_KEYS:'{"default":"sb_secret_fixture"}'}
-    const runtime={Deno:{env:{get:key=>env[key]}},Request,Response,URL,atob}
+    const storage={upload:async()=>({error:{code:'sensitive',message:'private'}}),download:async()=>({error:'missing'})}
+    const runtime={crypto,TextDecoder,Uint8Array,Deno:{env:{get:key=>env[key]}},Request,Response,URL,atob}
     for(const name of names){
       const {outputFiles}=await createRequire(import.meta.url)('esbuild').build({entryPoints:[join(root,name,'index.ts')],bundle:true,write:false,format:'iife',external:['https://*']})
-      const start=()=>runInNewContext(outputFiles[0].text,{...runtime,require:()=>({serve:handler=>runtime.handler=handler,createClient:()=>({auth:{getUser:async token=>({data:{user:token===runtime.valid?{id:ids[0]}:null}})},rpc:async()=>({data:[]})})})})
+      const start=()=>runInNewContext(outputFiles[0].text,{...runtime,require:()=>({serve:handler=>runtime.handler=handler,createClient:()=>({auth:{getUser:async token=>({data:{user:token===runtime.valid?{id:ids[0]}:null}})},storage:{from:()=>storage},rpc:async()=>({data:[]})})})})
       const origin=env.SUPABASE_URL
       for(const ref of ['nxugldclbeeuhkwoyewg','mpcrbdljwxnpqlddhdbn']){
         env.SUPABASE_URL='https://'+ref+'.supabase.co'
@@ -258,7 +265,7 @@ test('isolated seven Edge handlers reject wrong projects and require target Auth
       }
       env.SUPABASE_URL=origin
       start()
-      if(name!=='affiliate-rehearsal')continue
+      if(name!=='affiliate-rehearsal'&&!name.includes('receipts'))continue
       const call=async token=>(await runtime.handler(new Request('http://127.0.0.1/',{method:'POST',headers:{authorization:'Bearer '+token},body:'{"action":"list"}'}))).status
       const enc=data=>Buffer.from(JSON.stringify(data)).toString('base64url')
       const payload=enc({sub:ids[0],aud:'authenticated',iss:origin+'/auth/v1',exp:Math.floor(Date.now()/1000)+3600})
@@ -267,7 +274,72 @@ test('isolated seven Edge handlers reject wrong projects and require target Auth
       assert.equal(await call(runtime.valid),401)
       assert.equal(await call(token('ES256')),401)
       runtime.valid=token('ES256')
-      assert.equal(await call(runtime.valid),200)
+      if(name==='affiliate-rehearsal'){assert.equal(await call(runtime.valid),200);continue}
+      const upload=()=>runtime.handler(new Request('http://127.0.0.1/',{method:'POST',headers:{authorization:'Bearer '+runtime.valid},body:JSON.stringify({action:'upload',request_id:crypto.randomUUID(),batch_id:crypto.randomUUID(),mime:'application/pdf',content:btoa('%PDF-demo')})}))
+      const result=await upload()
+      assert.equal(result.status,503)
+      assert.doesNotMatch(await result.text(),/private|sensitive/)
+      storage.download=async()=>({data:new Blob(['%PDF-demo'])})
+      assert.equal((await upload()).status,503)
+      const original=storage.upload
+      storage.upload=async()=>({error:{statusCode:'409'}})
+      assert.equal((await upload()).status,200)
+      storage.upload=original
+      storage.download=async()=>({error:'missing'})
     }
   }finally{rmSync(dir,{recursive:true})}
+})
+
+test('six isolated browser sessions exercise four protected surfaces and A18',async()=>{
+  const {openWorkspace}=await import('./affiliate-preview.mjs')
+  const {buildPreview}=await import('./affiliate-static.mjs')
+  const {createRequire}=await import('node:module')
+  const browser=await createRequire(import.meta.url)('playwright-core').chromium.launch({channel:'chrome'})
+  const files=await buildPreview()
+  const ids=Array.from({length:5},()=>crypto.randomUUID())
+  const origin='https://zctxvxmrscfmghtwbcpv.supabase.co'
+  const p={preview:'http://127.0.0.1',ids,payment:crypto.randomUUID()}
+  const actors=[0,1,2,3,4,2]
+  const enc=value=>Buffer.from(JSON.stringify(value)).toString('base64url')
+  const sessions=actors.map(()=>crypto.randomUUID())
+  const browserTokens=actors.map((actor,i)=>enc({alg:'ES256'})+'.'+enc({iss:origin+'/auth/v1',aud:'authenticated',sub:ids[actor],session_id:sessions[i],exp:Math.floor(Date.now()/1000)+3600})+'.YWJj')
+  const s={browserTokens,browserSessions:sessions.slice(0,5),deviceSession:sessions[5],publishable:'sb_publishable_fixture'}
+  const failures=[]
+  try{
+    await Promise.all(actors.map(async(actor,i)=>{
+      const context=await browser.newContext({serviceWorkers:'block'})
+      const page=await context.newPage()
+      page.on('pageerror',error=>failures.push(error.message))
+      const id=ids[actor]
+      const partner={id:ids[3],status:'active'}
+      const overview={membership:partner,rules:[],summary:[],batches:[],commissions:[],events:[],settings:{feePolicy:{}}}
+      await context.route('**/*',route=>{
+        const req=route.request(),url=new URL(req.url())
+        if(url.origin===p.preview){
+          const file=url.pathname.slice(1)||'index.html'
+          return route.fulfill({body:files[file],contentType:file.endsWith('js')?'application/javascript':file.endsWith('css')?'text/css':'text/html'})
+        }
+        if(url.origin!==origin||req.headers().authorization!=='Bearer '+browserTokens[i]){
+          failures.push(url.pathname)
+          return route.abort()
+        }
+        const action=req.method()==='POST'?req.postDataJSON().action:null
+        const json=url.pathname==='/auth/v1/user'?{id,email:'wf27-'+id+'@example.invalid'}:
+          url.pathname==='/rest/v1/profiles'?{role:[0,1,4].includes(actor)?'admin':'user',credits:0}:
+          {list:{data:[]},pilot_access:{enabled:true},me:{partner},partner_overview:overview,admin_list:{partners:[]},admin_overview:overview}[action]??[]
+        return route.fulfill({json})
+      })
+      await page.goto(p.preview)
+      const order={payment:p.payment,fulfillment:'pending'}
+      await openWorkspace(page,p,s,actor,i,order)
+      if(actor===2){
+        await page.locator('[data-confirm-pilot]').click({timeout:2000})
+        order.fulfillment='fulfilled'
+        await page.reload()
+        await page.locator('output[data-state=fulfilled]').waitFor({timeout:3000})
+      }
+    }))
+    assert.equal(browser.contexts().length,6)
+    assert.deepEqual(failures,[])
+  }finally{await browser.close()}
 })
