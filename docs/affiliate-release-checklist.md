@@ -14,19 +14,25 @@ node scripts/test-affiliate-upgrade.mjs
 
 - 最后一条新建两个无 TCP 的临时集群。共享基线只取 20261225120000 回执与 claim 前置段、20261225142538；专用基线取 0403baa 的 20261225143852。每库用旧 RPC 下单至付款，克隆 fallback，装 20261227110000、策略表和 current_affiliate_policy 依赖段、20261231030000、20261231040000。检查历史 create/pay 回放、异参、并发退款、service_role SQL，再用旧库旧函数读完整回单。此处只装演练依赖，完整增量顺序另由两轮 --all-sql 验证。
 - 两轮都在新命令前后用 ef42ba1 的 Web 契约写入与重放。历史专用库保留旧 pilot RPC，跳过重复基线；两库不能串装。记录两个 PID、阻塞方、放锁后结果、原号、抵扣及终值。不可把 TEMPLATE 克隆当成生产备份。
-- ORDER_UI 打开两个独立 Chrome 上下文，在不同 visitor 和模拟登录令牌下重新点击、刷新和改绑。A17 在合成库消费真实意图后回拨注册时钟，核对推广码创建时间及两个截止点。模拟 Auth 和合成时钟不证明托管登录或自然等待时长。
+- ORDER_UI 打开两个独立 Chrome 上下文，在不同 visitor 和模拟登录令牌下重新点击、刷新和改绑。A17 在合成库消费真实意图后回拨注册时钟，核对合成链接签发时刻 2024-11-15 UTC、同一链接两次独立归因及两个截止点。模拟 Auth 和合成时钟不证明托管登录或自然等待时长。
 
 ## 独立构建和验证
 
-使用同一 NODE_PATH 下的 esbuild、playwright-core、PGlite 和本机 Chrome。干净提交执行 `node scripts/run-affiliate-staging.cjs --build /tmp/wf27-new-directory`，目录必须不存在。仅输出静态文件，不上传。禁用原站构建、变量继承、整站转写及任何部署后注入。只接受同库 anon JWT。成员浏览器仅在 HTTP 契约和五身份授权通过后加载登录表单，逐一手动登录、切换中英、检查四宽、退出。不得测试真实邮件。首次核验在正常 Vercel 登录后关闭登录标签。必须有 ownerId 和 team.id 同时匹配，teamId 若存在也须一致。gitSource.sha 和 meta.githubCommitSha 均须匹配。匿名 302 仅允许精确 https://vercel.com/sso-api，单一 nonce 和唯一部署根 url，且成员在同域无重定向读取匹配构建。实际登录路径、成员权限及平台注入未验证，任何不符均停止。
+使用同一 NODE_PATH 下的 esbuild、playwright-core、PGlite 和本机 Chrome。干净提交执行 `node scripts/run-affiliate-staging.cjs --build /tmp/wf27-new-directory`，目录必须不存在。仅输出静态文件，不上传。禁用原站构建、变量继承、整站转写及任何部署后注入。输出含提交 SHA、四文件大小、SHA256 及清单摘要。Git 模式同时要求 gitSource.sha 和 meta.githubCommitSha 等于最终 HEAD。文件模式显式指定 source=files，禁止同时提供 gitSource，要求 meta.githubCommitSha 与 meta.wf27ManifestSha256，按部署 ID 独立读取四个远端源文件逐字节重算清单，缺失、多余或读取失败即停止。均需 ownerId、team.id、项目归属、保护和唯一域名一致。匿名限 Vercel 401 或精确 sso-api 302。成员在同一临时标签登录 vercel.com 后访问指定根地址，禁止其他域和弹窗。回跳后重新直读根、JS、CSS，核对内容与 CSP。平台文件 API、实际 SSO 与注入均未验证。
+
+独立执行 `node scripts/affiliate-edge.mjs "$D/functions"` 仅生成七入口隔离副本和摘要。核对版本、源码、依赖与出站策略。仅新目标，名单 AFFILIATE_PILOT_USER_IDS 严格按 ids 排序，服务端使用 SUPABASE_SECRET_KEYS.default 和 SUPABASE_PUBLISHABLE_KEYS.default。保留原网关配置和 Auth getUser 验签、事件签名。确认无外发集成、触发器或真实渠道。严禁服务密钥进入浏览器。
+
+脚本五条 ES256 会话，浏览器五个独立上下文与 A18 消费者第二设备共六条额外会话。逐一完成成员验证，核对 auth.sessions 十一条记录。仅导入预签发的短期访问令牌，禁续签、密码和邮件登录。每个上下文固定主体与 session_id，换号、错配或过期须停止。若无获准的无外发签发途径，保持阻塞。
+
+四端自动化在 320、390、820、1360 下切换语言、刷新并检查身份和入口。消费者须已有真实的合成注册意图消费记录，注册时刻在意图有效期内，绑定来源为 link，且匹配同一模拟达人和订单。不可为现有账号补写意图、修改时钟或放开公开分享。自动确认仅针对已核准的零积分演练单，签名 HTTP 前后用 SQL 核对同一订单、佣金及成功与退款事件，在两个消费者页面回读结果。页面显示来自执行器的只读数据库快照，不能单独作为独立取证。仅本地未绑定上下文可见标签页模拟。此流程不创建 Auth 账号，不证明自然注册、可消费积分、实际退款或完整 A18。缺少合规注册前置条件即停。
 
 `node scripts/test-payment-window.mjs --restricted-only` 仅在临时 PGlite 事务内复制候选与绑定函数，限定单一模拟达人，调用模拟支付 v2，最后回滚。未新增迁移或线上 RPC。五个已注册账号无法证明两次自然新注册。真实履约待核及不可消费发分账本仍缺，禁止据此签认。
 
 ## 托管前逐项核准
 
-- [ ] 负责人确认专用隔离窗口、执行人与复核人、保护团队、项目、唯一部署地址和最终干净 SHA。只允许 zctxvxmrscfmghtwbcpv。核对 Preview 构建和运行期的 Supabase URL、匿名 key 所属项目、七个 Edge 的源码与版本、迁移历史及私桶策略。禁止生产继承、外部邮件、真实支付、真实退款、第三方分析和自动跳转。保持登录保护，匿名应返回 Vercel 401，成员正常登录。若保护采用别的响应，先复核，禁止使用绕过参数。
+- [ ] 负责人确认专用隔离窗口、执行人与复核人、保护团队、项目、唯一部署地址和最终干净 SHA。只允许 zctxvxmrscfmghtwbcpv。核对 Preview 构建和运行期的 Supabase URL、publishable key 所属项目、七个 Edge 的源码与版本、迁移历史及私桶策略。禁止生产继承、外部邮件、真实支付、真实退款、第三方分析和自动跳转。保持登录保护，匿名应返回 Vercel 401，成员正常登录。若保护采用别的响应，先复核，禁止使用绕过参数。
 - [ ] 浏览器在独立空白配置中先核对网络，只允许批准的 Preview、正常 Vercel 登录和上述 Staging。核实项目构建设置和域名归属，不向未知站点输入凭据。备份仅合成库，核对恢复点、原 ACL、有效权限和临时成员清单。禁止 linked、push、reset、全局改 restricted、清空数据或复用其他测试员的账号。
-- [ ] 只接受全库 Auth 邮箱均为 @example.invalid 的隔离数据。五个短期主体依次为财务 A、财务 B、消费者、达人、运营客服，初始 role=user，邮箱 wf27-<各自小写 UUID>@example.invalid。A/B 同一新演练工作区，运营管理员独立工作区。平台目前三者均需 admin，不能推断细粒度岗位隔离。合成成员不参与发布签认。权限与账号由负责人预先审核，禁止在共享库为通过检查而改名或删人。
+- [ ] 只允许管理员预建，禁止公开注册、邮件、短信及通知。只接受全库 Auth 邮箱均为 @example.invalid 的隔离数据。五个短期主体依次为财务 A、财务 B、消费者、达人、运营客服，初始 role=user，邮箱 wf27-<各自小写 UUID>@example.invalid。A/B 同一新演练工作区，第五人兼独立核验 C，须单独预先受任 private.affiliate_verifiers 且无演练成员资格，其余四人不得受任。C 不得制单、批准、经手或上传回单。逐批核对 can_reconcile。平台目前三者均需 admin，不能推断细粒度岗位隔离。合成成员不参与发布签认。权限与账号由负责人预先审核，禁止在共享库为通过检查而改名或删人。
 - [ ] 准备两笔不同的消费者未支付合成订单，绑定该活跃达人，package_id=pilot-simulation、dodo/test_mode、pilot_sim_ 前缀、USD 100、零积分、无正式事实要求，另有该达人的独立模拟批次。发生时刻必须位于注册起 720 小时内且不晚于当前时间。保留原名单和测试数据生命周期记录。不要在此轮创建额外 pilot_scenario 身份。
 - [ ] 先确定 A05、A06、A17–21 的获批隔离路径。受限库拒绝公开候选绑定及真实履约，模拟入口只投影状态，缺 occurred_at 返回 400。它不能证明真实支付事实缺时刻待核、发分中断恢复或注册。没有安全合成入口就保留未测，禁止打开限制或调用正式支付入口。
 - [ ] 五人使用独立浏览器配置、独立短期 Auth 会话。只给脚本专用短期 JWT，浏览器用另开的会话。确认可以全局登出这五个合成主体。运行时限 20 分钟为一次临时授权窗口，多人事先准备；超时整轮失败。不得把凭据、完整私有文件、访问令牌带入报告。
@@ -39,10 +45,11 @@ node scripts/test-affiliate-upgrade.mjs
 |---|---|
 |ref、sha、migration|固定项目 ref、git rev-parse HEAD、字符串 20261231050000|
 |preview、deployment、team、project|无路径的 https 部署域名、dpl_、team_、prj_ ID|
+|source、publishableSha256|git 或 files，可信项目清单中 publishable key 的 SHA256 小写十六进制|
 |edge|对象，键为 affiliate 及带 -commands、-rehearsal、-receipts、-receipts-v2、-pilot-events、-pilot-events-v2 的七个完整名称，值为整数版本|
 |ids、payment、legacy、batch、occurred|按上文顺序的 UUID 数组、v2 和旧订单 ID、批次 ID、UTC ISO 渠道成功时刻|
 
-独立 0600 secrets.json 只读自本轮私密目录，字段为 vercel（可省略以使用已登录的 vercel api 只读 GET）、management（只读元数据令牌）、anon、signing（专用模拟密钥）、password、ca（固定直连数据库密码与 CA PEM）、tokens（与 ids 顺序一致）。不得改共享配置。若直连 TLS、保护元数据、权限或版本无法验证，停止。命令均在仓库根执行，D 指向私密目录。
+独立 0600 secrets.json 只读自本轮私密目录，字段为 vercel（可省略以使用已登录的 vercel api 只读 GET）、management（只读元数据令牌）、publishable、browserSessions（按 ids 顺序的五个浏览器会话 UUID）、deviceSession（第二设备会话 UUID）、browserTokens（前五人及第二设备的六枚访问令牌）、signing（专用模拟密钥）、password、ca（固定直连数据库密码与 CA PEM）、tokens（与 ids 顺序一致）。不得改共享配置。若直连 TLS、保护元数据、权限或版本无法验证，停止。命令均在仓库根执行，D 指向私密目录。
 
 ```sh
 set -eu
@@ -58,7 +65,7 @@ plan 只做离线格式校验。run 会核对 Vercel 部署目标、匿名保护
 
 ## 每项独立采证
 
-四端依次检查消费者注册、充值和退款，达人链接、转化和账单，运营客服审核、错误与重试，财务 A 制单、B 独立复核、原号查款与对账。另走 /admin?tab=rehearsal。每端检查中英、320/390/820/1360、断网恢复、刷新、登出切号、越权和下载。每条记录实际角色、时区、输入、前后数值、脱敏单号、审批者、错误码、刷新后状态和截图或导出定位。以下预期来自 #1，全部待托管观察。
+四端依次检查消费者注册、充值和退款，达人链接、转化和账单，运营客服审核、错误与重试，财务 A 制单、B 独立复核、原号查款与对账。A/B 在根页内嵌演练，禁止跳转 /admin。第五人核对原号、回执和金额后核销。每端检查中英、320/390/820/1360、断网恢复、刷新、登出切号、越权和下载。每条记录实际角色、时区、输入、前后数值、脱敏单号、审批者、错误码、刷新后状态和截图或导出定位。以下预期来自 #1，全部待托管观察。
 
 |编号|动作和预期|
 |---|---|

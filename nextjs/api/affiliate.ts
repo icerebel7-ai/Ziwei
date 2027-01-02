@@ -1,4 +1,4 @@
-import { invokeFunction } from './client'
+import { invokeFunction, supabase } from './client'
 import type { ApiResponse } from './types'
 import type { AffiliateMe, AffiliateOverview, AffiliatePartner, AffiliateSearchUser } from '@/types/affiliate'
 
@@ -15,3 +15,7 @@ export const getAdminOverview = () => call<AffiliateOverview>({ action: 'admin_o
 export const getPartnerOverview = () => call<AffiliateOverview>({ action: 'partner_overview' })
 export const listPartners = () => call<{ partners: AffiliatePartner[] }>({ action: 'admin_list' })
 export const searchAffiliateUsers = (search: string) => call<{ users: AffiliateSearchUser[] }>({ action: 'admin_users', search })
+
+export function getPilotProfile(id: string) {
+  return supabase.from('profiles').select('role,credits').eq('id', id).single()
+}

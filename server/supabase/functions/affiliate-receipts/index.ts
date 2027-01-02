@@ -57,6 +57,7 @@ serve(async req => {
       return new Response(bytes, { headers: { ...corsHeaders, 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename="simulation-receipt-${meta.receipt_id}"`, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' } })
     }
     if (body.action === 'upload') {
+      if (!affiliatePilotAllowed(Deno.env.get('SUPABASE_URL') || '', auth.user!.id, Deno.env.get('AFFILIATE_PILOT_USER_IDS'), 'upload')) return jsonError('Access denied', 403)
       if (typeof body.request_id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.request_id) || typeof body.content !== 'string' || typeof body.mime !== 'string' || !/^[A-Za-z0-9+/]*={0,2}$/.test(body.content)) return jsonError('Invalid file', 400)
       let bytes: Uint8Array
       try { bytes = Uint8Array.from(atob(body.content), ch => ch.charCodeAt(0)) } catch { return jsonError('Invalid file', 400) }
@@ -65,7 +66,12 @@ serve(async req => {
       const meta = await rpc('reserve', { batch_id: body.batch_id, request_id: body.request_id, mime: body.mime, size: bytes.length, sha256: hash })
       // Reuse a server-generated immutable object key. A timeout may mean that
       // Storage accepted the upload, so never abandon or overwrite on error.
-      await client.storage.from(bucket).upload(meta.object_key, bytes, { contentType: body.mime, upsert: false, cacheControl: '0' })
+      {
+        const upload = await client.storage.from(bucket).upload(meta.object_key, bytes, { contentType: body.mime, upsert: false, cacheControl: '0' })
+        if (upload.error && String((upload.error as {statusCode?: string}).statusCode) !== '409') {
+          return jsonError('Upload outcome is not yet confirmed. Retry the same file.', 503)
+        }
+      }
       const stored = await client.storage.from(bucket).download(meta.object_key)
       if (stored.error || !stored.data) return jsonError('Upload outcome is not yet confirmed. Retry the same file.', 503)
       const actual = new Uint8Array(await stored.data.arrayBuffer())
@@ -79,7 +85,7 @@ serve(async req => {
     const code = (error as { code?: string })?.code
     if (code === '42501') return jsonError('Access denied', 403)
     if (['22023', '22P02', 'P0001'].includes(code || '')) return jsonError('Request could not be applied', 400)
-    console.error('affiliate receipt operation failed', { code })
+    console.error('affiliate receipt operation failed')
     return jsonError('Could not complete the operation', 500)
   }
 })

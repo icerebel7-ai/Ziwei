@@ -2,6 +2,20 @@ import type { Translations } from './types'
 
 export const zh: Translations = {
   affiliate: {
+    localOnly: "仅本标签页模拟，不创建账号、付款或发放可用积分。",
+    registerDemo: "模拟注册",
+    demoSource: "模拟推广来源",
+    topUpDemo: "模拟充值",
+    pilotPending: "已核对注册归因，等待模拟履约",
+    confirmPilot: "确认本笔零积分演练订单与模拟退款，不涉及资金。",
+    pilotTrace: "已核对模拟注册归因、履约与退款事件，零可用积分",
+    useDemo: "消费 {0} 模拟积分",
+    demoBalance: "模拟余额",
+    accessToken: "短期访问令牌",
+    refreshToken: "刷新令牌",
+    pilotLogin: "登录",
+    pilotLogout: "退出",
+    pilotSwitch: "English",
     about: "每次约",
     acceptEmailRequest: "受理邮件申请",
     action: "操作",

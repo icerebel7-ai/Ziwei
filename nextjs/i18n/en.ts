@@ -2,6 +2,20 @@ import type { Translations } from './types'
 
 export const en: Translations = {
   affiliate: {
+    localOnly: "Tab-only simulation. No account, payment or spendable credits.",
+    registerDemo: "Simulate registration",
+    demoSource: "Simulated referral",
+    topUpDemo: "Simulate top-up",
+    pilotPending: "Registration linked · pending simulation",
+    confirmPilot: "Confirm this zero-credit test order and simulated refund. No funds will move.",
+    pilotTrace: "Verified simulation · registration, fulfillment and refund event · zero spendable credits",
+    useDemo: "Use {0} simulated credits",
+    demoBalance: "Simulated balance",
+    accessToken: "Short-lived access token",
+    refreshToken: "Refresh token",
+    pilotLogin: "Sign in",
+    pilotLogout: "Sign out",
+    pilotSwitch: "中文",
     about: "About",
     acceptEmailRequest: "Accept email request",
     action: "Action",

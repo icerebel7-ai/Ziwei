@@ -17,7 +17,7 @@ serve(async req => {
     const client = createServiceClient()
     const auth = await getAuthenticatedUser(req, client)
     if (auth.errorResponse) return auth.errorResponse
-    if (!affiliatePilotAllowed(Deno.env.get('SUPABASE_URL') || '', auth.user!.id, Deno.env.get('AFFILIATE_PILOT_USER_IDS'))) return jsonError('Access denied', 403)
+    if (!affiliatePilotAllowed(Deno.env.get('SUPABASE_URL') || '', auth.user!.id, Deno.env.get('AFFILIATE_PILOT_USER_IDS'), 'pilot_event')) return jsonError('Access denied', 403)
     const raw = await req.text()
     if (raw.length > 16384) return jsonError('Request too large', 413)
     const webhookId = req.headers.get('webhook-id') || ''

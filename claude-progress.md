@@ -818,3 +818,16 @@
 - afd7706 离线 init 首次缺缓存，复制同基线 node_modules 后通过。NODE_PATH=/tmp/merge27.ajyOSK/node_modules，payment-window 回环 HTTP 和 SQL 通过。--restricted-only 在公开分享拒绝时先复现空 token，再以事务临时函数限定模拟达人，五身份两次绑定、打断回滚、重放、一笔佣金和零积分通过。未改云端或迁移。
 - 新 ref zctxvxmrscfmghtwbcpv。旧目标及冲突部署证明先红后绿。hosted + acceptance 13 项通过，包括本地 Chrome 五账号登录页，四端仍需实际成员手验。构建与入口见 docs/affiliate-release-checklist.md。保留独立分支与集成工作区已有 CLI 缓存变更。
 - #27 blocked。A01–24 托管全未测，CLI 来源、成员保护、自然注册、非消费履约账本、双基线托管回退和 D01–07 签认未证。未推送、部署或接触业务环境。
+
+### 2027-01-02 #27 审查修复与隔离复验
+
+- wf27-fix 基于 8019a65，合入 integration/whatsfate-v3.2 提示已包含。离线 init 缺缓存，复用同提交依赖后通过。NODE_PATH=/tmp/merge27.ajyOSK/node_modules，PG_BIN 指向其 embedded-postgres native/bin。
+- 先复现五主体查询 42703、核验人未受任仍授权、达人 me 循环和会话 Cookie，再修复。test-affiliate-access 临时 PG 验证五人、十会话、独立 C、拒绝漂移及恢复。test-affiliate-hosted 与 test-affiliate-acceptance 共 18 项通过，含 Chrome 双语、达人稳定请求、退出切号、320 消费模拟与刷新、部署及七入口守卫。
+- test-payment-window 通过。A17 合成链接签发 2024-11-15，同链接独立归因 2025-01-01 和 02-02，截止 01-31 和 03-04。--restricted-only 临时密钥 ES256 回环两代签名、重放、冲突、零积分和中断回滚通过。test-affiliate-pilot-local --all-sql 两种隔离历史基线各 23 SQL、旧写入与回退通过。
+- 托管 A01–24 仍未测。静态文件 API 返回格式、成员回跳、独立双会话签发、Edge 依赖及出站、自然注册、真实履约待核、托管回退与 D01–07 未证。模拟消费仅标签页。未访问云业务环境、部署、推送或接入资金。下一轮先运行 ./init.sh，见 docs/affiliate-release-checklist.md。
+
+### 2027-01-02 #27 复审后续
+
+- 3f5bcab 上复核两份追加审查，已包含集成 tip 8019a65。重跑离线 init、payment-window、--restricted-only、test-affiliate-access、node --test scripts/test-affiliate-{hosted,acceptance}.mjs 通过，后两套共 19 项。仅本地临时 PG、PGlite、回环和 Chrome 拦截夹具。
+- 先红后绿覆盖第十一条会话、错绑恢复、六上下文四端四宽刷新、订单待确认与完成、缺失归因和回单失败。禁止刷新令牌，加载及请求复核固定身份。回单返回错误脱敏 503，仅重复对象 409 经原字节及哈希复核才继续。统一 Edge 目标、公开套餐字段和构建前后 HEAD 检查。
+- 受限入口要求已合法消费的注册意图，同一订单以零积分签名履约、退款事件及佣金记录核对。托管禁用标签页模拟。当前权限无法自然注册或为旧用户补造意图，无合规前置证据必须停止。六次成员 SSO、十一会话签发、托管四端完整业务操作、实际退款与 A01–24 均未验，仍 blocked。未访问远程或改云权限。接续从 ./init.sh 和 docs/affiliate-release-checklist.md 开始。

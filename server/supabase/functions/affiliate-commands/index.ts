@@ -1,7 +1,7 @@
 import { affiliatePilotAllowed } from '../_shared/affiliate-pilot.ts'
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { handleCORS } from '../_shared/cors.ts'
-import { createServiceClient } from '../_shared/client.ts'
+import { createServiceClient, pilotApiKey } from '../_shared/client.ts'
 import { getAuthenticatedUser } from '../_shared/auth.ts'
 import { jsonOk, jsonError } from '../_shared/response.ts'
 
@@ -68,7 +68,7 @@ serve(async (req) => {
         return auth.errorResponse
       }
       actorId = auth.user!.id
-      const allowed = affiliatePilotAllowed(Deno.env.get('SUPABASE_URL') || '', actorId, Deno.env.get('AFFILIATE_PILOT_USER_IDS'))
+      const allowed = affiliatePilotAllowed(Deno.env.get('SUPABASE_URL') || '', actorId, Deno.env.get('AFFILIATE_PILOT_USER_IDS'), action)
       if (action === 'pilot_access') {
         if (!allowed) return jsonOk({ enabled: false })
         const access = await supabase.rpc('affiliate_identity', { p_actor_id: actorId, p_action: 'me', p_payload: {} })
@@ -93,7 +93,7 @@ serve(async (req) => {
       const timestamp = String(Math.floor(Date.now() / 1000))
       const key = await crypto.subtle.importKey('raw', Uint8Array.from(atob(secret.replace(/^whsec_/, '')), ch => ch.charCodeAt(0)), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
       const signature = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`${id}.${timestamp}.${rawEvent}`)))))
-      const response = await fetch(Deno.env.get('SUPABASE_URL') + '/functions/v1/affiliate-pilot-events-v2', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: req.headers.get('Authorization')!, apikey: Deno.env.get('SUPABASE_ANON_KEY') || '', 'webhook-id': id, 'webhook-timestamp': timestamp, 'webhook-signature': 'v1,' + signature }, body: rawEvent })
+      const response = await fetch(Deno.env.get('SUPABASE_URL') + '/functions/v1/affiliate-pilot-events-v2', { method: 'POST', redirect: 'error', headers: { 'Content-Type': 'application/json', Authorization: req.headers.get('Authorization')!, apikey: pilotApiKey(), 'webhook-id': id, 'webhook-timestamp': timestamp, 'webhook-signature': 'v1,' + signature }, body: rawEvent })
       if (!response.ok) {
         if (response.status === 409) return jsonError('Simulation request conflict.', 409, 'REQUEST_CONFLICT', commandRequestId)
         if (response.status === 403) return jsonError('Access denied', 403, 'FORBIDDEN', commandRequestId)

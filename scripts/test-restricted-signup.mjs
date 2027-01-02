@@ -37,6 +37,14 @@ export async function exercise(db){
   await db.query("insert into affiliate_rules(partner_id,first_bps,repeat_bps,mode,effective_at,created_by) values($1,4000,4000,'lifetime',now()-interval '1 day',$2)",[partner,admin])
   const payment=randomUUID()
   await db.query("insert into payment_logs(id,user_id,package_id,amount,credits,provider,environment,currency,status,fulfillment_status,provider_payment_id) values($1,$2,'pilot-simulation',100,0,'dodo','test_mode','USD','pending','pending',$3)",[payment,buyer,'pilot_sim_'+payment])
+  const {consumerTrace}=await import('./affiliate-access.mjs')
+  const plan={ids:[admin,second,buyer,partner,reviewer],payment}
+  await assert.rejects(consumerTrace(db,{...plan,ids:[admin,buyer,second,partner,reviewer]},false))
+  assert.equal((await consumerTrace(db,plan,false)).payment,payment)
+  await assert.rejects(consumerTrace(db,plan,true))
+  await db.exec('savepoint http_replay')
+  await import('./test-restricted-http.mjs').then(m=>m.exercise(db,[admin,second,buyer,partner,reviewer],payment))
+  await db.exec('rollback to http_replay')
   const body={payment_id:payment,webhook_id:'pilot_sim_'+randomUUID(),body_sha256:'a'.repeat(64),amount_minor:10000,currency:'USD',occurred_at:new Date().toISOString()}
   const pay=()=>one("select affiliate_pilot_simulate_v2($1,'succeeded',$2) result",[admin,body])
   await db.exec('savepoint interruption')
@@ -46,6 +54,8 @@ export async function exercise(db){
   assert.equal((await pay()).result.duplicate,true)
   assert.deepEqual(await one("select count(*)::int users,sum(credits)::int credits,private.affiliate_pilot_restricted() restricted from profiles"),{users:5,credits:0,restricted:true})
   assert.equal((await one('select count(*)::int n from affiliate_commissions where payment_id=$1',[payment])).n,1)
+  await db.query("select affiliate_pilot_simulate_v2($1,'refund',$2)",[admin,{...body,event_type:'refund.succeeded',provider_event_id:'pilot_sim_'+randomUUID(),webhook_id:'pilot_sim_'+randomUUID(),body_sha256:'b'.repeat(64)}])
+  assert.equal((await consumerTrace(db,plan,true)).payment,payment)
   await db.exec('rollback')
   console.log('Restricted five-user signup, interrupted simulation and replay passed')
 }

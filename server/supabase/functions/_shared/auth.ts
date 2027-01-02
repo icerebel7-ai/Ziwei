@@ -1,3 +1,4 @@
+import { staging } from './affiliate-target.ts'
 import { SupabaseClient, User } from 'https://esm.sh/@supabase/supabase-js@2'
 import { jsonError } from './response.ts'
 
@@ -16,6 +17,18 @@ export async function getAuthenticatedUser(
   }
 
   const token = authHeader.replace('Bearer ', '')
+  if (Deno.env.get('SUPABASE_URL') === staging) {
+    try {
+      const decode = (value: string) => JSON.parse(atob(value.replaceAll('-', '+').replaceAll('_', '/')))
+      const [header, payload] = token.split('.')
+      const claims = decode(payload)
+      if (!/^Bearer [\w-]+\.[\w-]+\.[\w-]+$/.test(authHeader) || decode(header).alg !== 'ES256' ||
+          claims.iss !== staging + '/auth/v1' || claims.aud !== 'authenticated' ||
+          !(claims.exp > Date.now() / 1000)) throw Error()
+    } catch {
+      return { user: null, errorResponse: jsonError('Invalid token', 401) }
+    }
+  }
   const { data: { user }, error: authError } = await supabase.auth.getUser(token)
 
   if (authError || !user) {

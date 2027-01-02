@@ -2,6 +2,20 @@ export type Language = 'zh' | 'en'
 
 export interface Translations {
   affiliate: {
+    localOnly: string
+    registerDemo: string
+    demoSource: string
+    topUpDemo: string
+    pilotPending: string
+    confirmPilot: string
+    pilotTrace: string
+    useDemo: string
+    demoBalance: string
+    accessToken: string
+    refreshToken: string
+    pilotLogin: string
+    pilotLogout: string
+    pilotSwitch: string
     about: string
     acceptEmailRequest: string
     action: string

@@ -111,14 +111,14 @@ const server = createServer(async (req,res)=>{
   res.writeHead(response.status).end(await response.text())
 }).listen(0,'127.0.0.1')
 await once(server,'listening')
-async function order(timestamp, linkSignup, existing, partner=owner) {
+async function order(timestamp, linkSignup, existing, partner=owner, href='/?partner=TEST') {
   const id=randomUUID(), user=existing ?? randomUUID()
   const registered = linkSignup ?? '2025-01-01'
   if (linkSignup) {
     const {bound} = await query(`
-      with visit as (select affiliate_identity(null,'validate_candidate','{"code":"TEST"}') as click),
+      with visit as (select affiliate_identity(null,'validate_candidate',jsonb_build_object('code',$1::text)) as click),
       signup as (select affiliate_identity(null,'prepare_signup',jsonb_build_object('candidate_token',click->>'token')) as intent from visit)
-      select intent->>'intent_token' as bound from signup`)
+      select intent->>'intent_token' as bound from signup`,[new URL(href,'https://example.invalid').searchParams.get('partner')])
     assert.ok(bound)
     await db.exec(`insert into auth.users values ('${user}',clock_timestamp(),'{}'); insert into profiles(id) values ('${user}')`)
     const result = await query(`select affiliate_identity($1,'bind_signup',jsonb_build_object('intent_token',$2::text)) as signup`,[user,bound])
@@ -153,7 +153,7 @@ async function order(timestamp, linkSignup, existing, partner=owner) {
       from profiles where id=$2`,[id,user])
     assert.deepEqual(row,{credits,commissions:count,grants:credits?1:0,paid:paid?new Date(paid):null})
   }
-  return {send,check,id,user}
+  return {send,check,id,user,href}
 }
 try {
   await db.query("update affiliate_partners set created_at='2024-10-01' where id=$1",[owner])
@@ -394,16 +394,20 @@ try {
   assert.deepEqual(await query('select c.reversed_minor::int,sum(l.delta_minor)::int net from affiliate_commissions c join affiliate_ledger l on l.commission_id=c.id where c.payment_id=$1 group by c.id',[full.id]),{reversed_minor:3800,net:0})
   console.log('A08 boundary, hold, release, full refund and A09 provider replay passed')
   const referred=new Set()
+  const issued=await query("select '/?partner='||code href,'2024-11-15T00:00:00Z'::timestamptz issued_at from affiliate_partners where id=$1 and status='active'",[owner])
+  assert.equal(issued.href,'/?partner=TEST')
+  console.log('A17 synthetic issuance',issued.href,issued.issued_at.toISOString())
   for (const [registered,count,cutoff] of [['2025-01-01',0,'2025-01-31'],['2025-02-02',1,'2025-03-04']]) {
-    const linked=await order('2025-02-03T00:00:00Z',registered)
+    const linked=await order('2025-02-03T00:00:00Z',registered,undefined,owner,issued.href)
     assert.deepEqual(await linked.send(),[200,'Payment recorded'])
     await linked.check(count)
     referred.add(linked.user)
+    assert.equal(linked.href,issued.href)
     const source=await query(`select a.code_snapshot code, a.partner_id partner,
       (u.created_at+interval '720 hours')::date::text cutoff,
-      (u.created_at>p.created_at+interval '720 hours') old
+      (u.created_at>$2::timestamptz+interval '720 hours') old
       from affiliate_attributions a join auth.users u on a.user_id=u.id
-      join affiliate_partners p on p.id=a.partner_id where u.id=$1`,[linked.user])
+      where u.id=$1 and a.source='link'`,[linked.user,issued.issued_at])
     assert.deepEqual(source,{code:'TEST',partner:owner,cutoff,old:true})
     console.log('A17 registered',registered,'exclusive UTC cutoff',source.cutoff)
     if (process.env.ORDER_UI && count===1) await createRequire(import.meta.url)("./test-affiliate-devices.cjs")("http://127.0.0.1:"+server.address().port,linked.user,query,login)
