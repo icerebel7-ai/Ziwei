@@ -844,3 +844,9 @@
 - test-affiliate-preview 使用原生 Fetch Response 和浏览器接口夹具，先复现 401 与官方 302 均报 status is not a function。f8e5bea 修正数值属性读取，401 和官方 SSO 302 通过，拒绝公开 200、伪官方域名、错误回跳、无成员响应、错误成员 SHA 及文件字节差异。保留精确部署、构建前后 HEAD、成员、文件、CSP 与 Edge 版本验证。
 - 8528ead 用具名成员与浏览器映射核对十一条会话，隔离 PostgreSQL 拒绝第二设备绑定到错误主体。两版回单共用不可覆盖上传及 409 分类，v2 保留 ready 跳过上传，两版仍分别核对存储字节并返回各自响应。离线 Edge 打包与夹具拒绝不确定上传，允许同字节 409 重放。
 - 合入本地 integration tip 时已包含 6c32ce5。复跑离线 init、payment-window、隔离 PG access、preview/hosted/acceptance 26/26。仅合成数据与拦截夹具。平台成员真实登录、回跳 Cookie、托管文件 API 原字节和 A01–24 仍待验，#27 保持 blocked。未访问云、日志或凭据，未改共享配置、部署或推送。
+
+### 2027-01-02 #27 SSO 独立集成复验
+
+- bullhead 核对集成 6c32ce5 和 wf27-sso 10f6393，合并前离线 ./init.sh、报告守卫 7/7、payment-window smoke 通过。非快进合并 7f37859 的两父提交为上述提交。合并后离线 ./init.sh 通过，原 Supabase CLI 缓存逐字节保留。
+- 原工作树的缓存改动触发 Preview 干净工作树守卫。在 7f37859 的干净副本重跑 preview/hosted/acceptance 26/26。合成原生 401 与官方 SSO 302 通过，公开 200、伪域名、错误回跳、无成员响应、错误 SHA 或文件字节均拒绝。静态双构建四文件逐字节相同，清单 ff06c157c3726d48087f1f9de886e6663d3b6cd2837b685e2cb0296326d54c83。七 Edge 入口隔离打包通过。
+- 私有 PostgreSQL access 验证十一会话归属、漂移拒绝和权限恢复。payment-window 四 UI 全开与 PostgreSQL 双连接竞态通过，--restricted-only 的 ES256 双入口、重放、冲突和中断回滚通过。仅本地合成。平台成员实际 SSO、回跳 Cookie、托管文件字节和 A01–24 仍待验，#27 保持 blocked。
