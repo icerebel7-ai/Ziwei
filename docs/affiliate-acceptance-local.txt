@@ -1,0 +1,184 @@
+3557820 · 2027-01-01T01:40:25Z · local synthetic
+## checkout-consent.mjs
+A14 checkout consent passed
+## credit-trace.mjs
+A14 credit trace passed
+## checkout-ui.cjs
+A14 recharge passed zh 390
+A14 recharge passed en 1360
+## affiliate-referral.cjs
+Passed 21 affiliate attribution protocol checks
+## affiliate-operations.cjs
+Passed 31 affiliate operations checks
+## admin-affiliate-access.cjs
+Passed 6 admin affiliate render access checks
+## affiliate-batch-csv.cjs
+Passed batch CSV: exact large integers, signed reversal, RFC4180/BOM, formula guards and incomplete composition rejection
+## pg
+A05 signup source and A18 fixed registration passed
+A04 observed {"parameters":{"mode":"solo","gross":10000,"fee":0,"registered":"2026-01-01","delay":2591999},"reversal":4000,"carried":3000,"batch":2000,"zeroBatchAbsent":true}
+blocked pay_unknown refund 39162 39163
+blocked refund pay_unknown 39162 39163
+blocked pay_unknown pay 39162 39163
+blocked append_order append_order 39162 39163
+blocked pay pay_unknown 39162 39163
+blocked append_order append_order 39162 39163
+Rehearsal A02 A04 A10 unique send and carry passed
+A09 blocked freeze 39162 39164
+A09 blocked spend 39162 39164
+A09 both PostgreSQL lock orders passed
+Support email, site, evidence, replay and balance passed
+A08 boundary, hold, release, full refund and A09 provider replay passed
+A17 registered 2025-01-01 exclusive UTC cutoff 2025-01-31
+A17 registered 2025-02-02 exclusive UTC cutoff 2025-03-04
+A17 same link, separate registration windows passed
+A06 recovery, replay, conflict and A21 window passed
+Amount mismatch rejected before grant
+A19 four purchases, one customer and A20 inclusive start, exclusive cutoff passed
+A23 eight registrations, 2/3/275/110 → 2/2/180/72 → 1/1/85/34 passed
+A24 pre-upgrade paid batch, legacy refund and registration repeat passed
+A16 masked statement and audit trace, USD 11400 - 15200 = -3800 passed
+A22 signed refunds, unpaid reversal and paid carry with original receipt passed
+D04 separate fee candidates and overlapping disputes passed
+A19–21 reversed notifications with cutoff first or last, 30 credits and 7600 cents passed
+A24 policy review and repeat passed
+A15 rehearsal 1999 held, 2000 drafted, cap and cycle enforced; stopped sends, A11 original lookup passed
+A15 freeze 719:59:59 held, 720:00:00 eligible; 1999 held, 2000 batched, payout disabled
+Scoped replacement 744h and immutable snapshot passed
+A16 competing PostgreSQL verifications recorded one channel
+A16 independent matching while stopped, immutable replay and closing balance passed
+Simulated switch, cycle and batch cap passed
+A24 legacy refund at 20% after two policy changes passed
+Payment fact SQL passed
+admin_settings_command SQL passed
+finance SQL passed
+fee_review SQL passed
+command_verify_net SQL passed
+limited_repeat SQL passed
+maturity SQL passed
+## ui
+A05 signup source and A18 fixed registration passed
+A04 observed {"parameters":{"mode":"solo","gross":10000,"fee":0,"registered":"2026-01-01","delay":2591999},"reversal":4000,"carried":3000,"batch":2000,"zeroBatchAbsent":true}
+Rehearsal UI zh/en passed
+390px support zh/en, mismatch, acceptance, reload and rejection passed
+Support email, site, evidence, replay and balance passed
+A08 boundary, hold, release, full refund and A09 provider replay passed
+A17 registered 2025-01-01 exclusive UTC cutoff 2025-01-31
+A17 registered 2025-02-02 exclusive UTC cutoff 2025-03-04
+A18 two isolated visitor IDs, reload, rebind rejected twice { code_snapshot: 'TEST', registered: '2025-02-02 00:00:00+00' }
+A17 same link, separate registration windows passed
+A06 recovery, replay, conflict and A21 window passed
+Amount mismatch rejected before grant
+A19 four purchases, one customer and A20 inclusive start, exclusive cutoff passed
+A23 eight registrations, 2/3/275/110 → 2/2/180/72 → 1/1/85/34 passed
+A24 pre-upgrade paid batch, legacy refund and registration repeat passed
+A16 masked statement and audit trace, USD 11400 - 15200 = -3800 passed
+A19 partner page zh/en 320/390/820/1360 retry and refresh passed
+A22 signed refunds, unpaid reversal and paid carry with original receipt passed
+D04 separate fee candidates and overlapping disputes passed
+A19–21 reversed notifications with cutoff first or last, 30 credits and 7600 cents passed
+A24 policy review and repeat passed
+A15 rehearsal 1999 held, 2000 drafted, cap and cycle enforced; stopped sends, A11 original lookup passed
+A15 freeze 719:59:59 held, 720:00:00 eligible; 1999 held, 2000 batched, payout disabled
+Scoped replacement 744h and immutable snapshot passed
+A16 independent matching while stopped, immutable replay and closing balance passed
+Simulated switch, cycle and batch cap passed
+A24 legacy refund at 20% after two policy changes passed
+A16 private download, revocation and storage corruption passed
+Settlement HTTP access, replay and conflict passed
+zh 390 policy UI passed
+zh 390 A11 reserve once, refresh, processing, mismatch and matched receipt passed
+zh 390 A16 independent reconciliation, duplicate blocked, reload, audit and sign-out passed
+zh 390 batch with held sibling, independent review, account change and reload passed
+en 1360 policy UI passed
+en 1360 A11 reserve once, refresh, processing, mismatch and matched receipt passed
+en 1360 A16 independent reconciliation, duplicate blocked, reload, audit and sign-out passed
+en 1360 batch with held sibling, independent review, account change and reload passed
+Payment fact SQL passed
+admin_settings_command SQL passed
+finance SQL passed
+fee_review SQL passed
+command_verify_net SQL passed
+limited_repeat SQL passed
+maturity SQL passed
+## sql
+PASS schema.sql
+PASS migrations/20261231040000_affiliate_rehearsal_policy.sql
+PASS migrations/20261231050000_affiliate_finance_policy.sql
+PASS tests/affiliate_admin_settings_command.test.sql
+PASS tests/affiliate_attribution_deadline.test.sql
+PASS tests/affiliate_command_verify_net.test.sql
+PASS tests/affiliate_dispute_event_order.test.sql
+PASS tests/affiliate_fee_review.test.sql
+PASS tests/affiliate_finance.test.sql
+PASS tests/affiliate_historical_partner_status.test.sql
+PASS tests/affiliate_identity.test.sql
+PASS tests/affiliate_limited_repeat.test.sql
+PASS tests/affiliate_maturity.test.sql
+PASS tests/affiliate_partner_access.test.sql
+PASS tests/affiliate_payment_fact_inbox.test.sql
+PASS tests/affiliate_pilot_isolation.test.sql
+PASS tests/affiliate_pilot_scenarios.test.sql
+PASS tests/affiliate_pilot_signed_simulation.test.sql
+PASS tests/affiliate_private_simulation_receipts.test.sql
+PASS tests/affiliate_public_rate_limit.test.sql
+PASS tests/affiliate_receipt_retry.test.sql
+PASS tests/affiliate_refund_fact_guard.test.sql
+PASS tests/affiliate_rehearsal.test.sql
+PASS tests/affiliate_reports.test.sql
+PASS tests/affiliate_signup_source.test.sql
+PASS tests/affiliate_simulated_receipt.test.sql
+Signed v2 invalid 401, missing time and early refund 400, success and refund replay, conflict 409
+Live payout default off, simulation only
+Live batch refused with no batch created
+A11 original reference, replay, processing, mismatch, stale lookup and confirmed non-debit passed
+PASS original Web signed writes before and after command route and on Web rollback
+PASS loopback signed HTTP scenario, conflict, replay, net, maturity, batch, refund, dispute and no credit grant
+## legacy
+PASS schema.sql
+PASS migrations/20261231040000_affiliate_rehearsal_policy.sql
+PASS migrations/20261231050000_affiliate_finance_policy.sql
+PASS tests/affiliate_admin_settings_command.test.sql
+PASS tests/affiliate_attribution_deadline.test.sql
+PASS tests/affiliate_command_verify_net.test.sql
+PASS tests/affiliate_dispute_event_order.test.sql
+PASS tests/affiliate_fee_review.test.sql
+PASS tests/affiliate_finance.test.sql
+PASS tests/affiliate_historical_partner_status.test.sql
+PASS tests/affiliate_identity.test.sql
+PASS tests/affiliate_limited_repeat.test.sql
+PASS tests/affiliate_maturity.test.sql
+PASS tests/affiliate_partner_access.test.sql
+PASS tests/affiliate_payment_fact_inbox.test.sql
+PASS tests/affiliate_pilot_isolation.test.sql
+PASS tests/affiliate_pilot_scenarios.test.sql
+PASS tests/affiliate_pilot_signed_simulation.test.sql
+PASS tests/affiliate_private_simulation_receipts.test.sql
+PASS tests/affiliate_public_rate_limit.test.sql
+PASS tests/affiliate_receipt_retry.test.sql
+PASS tests/affiliate_refund_fact_guard.test.sql
+PASS tests/affiliate_rehearsal.test.sql
+PASS tests/affiliate_reports.test.sql
+PASS tests/affiliate_signup_source.test.sql
+PASS tests/affiliate_simulated_receipt.test.sql
+PASS production baseline preserved dedicated historical rehearsal replay
+Signed v2 invalid 401, missing time and early refund 400, success and refund replay, conflict 409
+Live payout default off, simulation only
+Live batch refused with no batch created
+A11 original reference, replay, processing, mismatch, stale lookup and confirmed non-debit passed
+PASS original Web signed writes before and after command route and on Web rollback
+PASS loopback signed HTTP scenario, conflict, replay, net, maturity, batch, refund, dispute and no credit grant
+## affiliate-access
+Access restored including disabled, absent and preexisting rows; concurrent change and unrestricted refused
+## affiliate-upgrade
+shared refund blocked 39418 39419
+shared old create/pay replay, conflict, refund once, SQL and fallback passed
+dedicated refund blocked 39454 39461
+dedicated old create/pay replay, conflict, refund once, SQL and fallback passed
+## affiliate-acceptance
+ℹ pass 7
+ℹ fail 0
+## affiliate-hosted
+ℹ pass 3
+ℹ fail 0
+ALL COMPLETE

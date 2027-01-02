@@ -37,7 +37,7 @@ async function run() {
   const b = await user('b', true)
   const outsider = await user('outsider', true)
   await result(db.from('profiles').update({ role: 'admin' }).eq('id', admin.id))
-  const finance = (action, payload = {}) => result(db.rpc('affiliate_finance', { p_actor_id: admin.id, p_action: action, p_payload: payload }))
+  const finance = (action, payload = {}, actor = admin.id) => result(db.rpc('affiliate_finance', { p_actor_id: actor, p_action: action, p_payload: payload }))
   async function partner(owner, kind) {
     const id = crypto.randomUUID()
     const code = 'RPT_' + kind + '_' + tag.toUpperCase()
@@ -48,7 +48,7 @@ async function run() {
     const paymentId = crypto.randomUUID()
     await result(db.from('payment_logs').insert({ id: paymentId, user_id: customer.id, package_id: 'report-simulation', amount: 100, credits: 10, provider: 'dodo', environment: 'test_mode', currency: 'USD', status: 'completed', fulfillment_status: 'fulfilled', provider_payment_id: 'synthetic_report_' + kind + '_' + tag, provider_amount: 100, provider_currency: 'USD', credited_at: new Date(Date.now() - 40 * 86400000).toISOString() }))
     await finance('verify_net', { payment_id: paymentId, currency: 'USD', gross_minor: 10000, tax_minor: 0, payment_fee_minor: 1000, fx_fee_minor: 0, evidence: 'SIMULATION: report fixture net', simulation: true })
-    const overview = await finance('create_batch', { partner_id: id, currency: 'USD', min_amount: 0, simulation: true })
+    const overview = await finance('create_batch', { cutoff_at: new Date().toISOString(), arrival_evidence: 'Synthetic deposit', partner_id: id, currency: 'USD', min_amount: 0, simulation: true })
     return { id, paymentId, batch: overview.batches.find(row => row.partner_id === id && row.status === 'draft') }
   }
   const pa = await partner(a, 'A')
@@ -72,13 +72,16 @@ async function run() {
   assert.deepEqual(own.data.items, initial.data.items)
   pass('administrator and owner read exact minor-unit strings and immutable rule snapshots')
 
-  await finance('batch_status', { batch_id: pa.batch.id, status: 'failed', receipt_reference: 'SIMULATION: cancelled before external transfer' })
+  const reviewer = await user('reviewer')
+  await result(db.from('profiles').update({ role: 'admin' }).eq('id', reviewer.id))
+  const { review_digest: expected_digest } = (await finance('admin_overview', {}, reviewer.id)).batches.find(row => row.id === pa.batch.id)
+  await finance('batch_status', { batch_id: pa.batch.id, expected_digest, status: 'failed', receipt_reference: 'SIMULATION: cancelled before external transfer' }, reviewer.id)
   assert.equal((await result(db.from('affiliate_ledger').select('id').eq('batch_id', pa.batch.id))).length, 0)
   const after = await api('batch_detail', { batch_id: pa.batch.id }, a.token)
   assert.equal(after.data.batch.status, 'failed')
   assert.equal(after.data.composition_complete, true)
   assert.deepEqual(after.data.items, initial.data.items)
-  await finance('create_batch', { partner_id: pa.id, currency: 'USD', min_amount: 0, simulation: true })
+  await finance('create_batch', { cutoff_at: new Date().toISOString(), arrival_evidence: 'Synthetic deposit', partner_id: pa.id, currency: 'USD', min_amount: 0, simulation: true })
   assert.deepEqual((await api('batch_detail', { batch_id: pa.batch.id }, a.token)).data.items, initial.data.items)
   pass('failed batch release and new reservation preserve the original historical composition')
 

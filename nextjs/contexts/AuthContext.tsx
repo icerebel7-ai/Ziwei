@@ -303,7 +303,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signUp = async (email: string, password: string, fullName?: string, affiliateCode?: string): Promise<{ needsVerification: boolean }> => {
     try {
-      const affiliateIntent = await prepareAffiliateSignup(affiliateCode)
+      const affiliateIntent = await prepareAffiliateSignup(affiliateCode, t)
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
@@ -406,7 +406,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signInWithOAuth = async (provider: string, redirectPath?: string, affiliateCode?: string) => {
     try {
       captureReferralFromUrl()
-      await prepareAffiliateSignup(affiliateCode)
+      await prepareAffiliateSignup(affiliateCode, t)
       redirectPath = safeAuthRedirect(redirectPath)
       const callbackUrl = redirectPath && redirectPath !== '/'
         ? `${window.location.origin}/auth/callback?redirect=${encodeURIComponent(redirectPath)}`

@@ -13,7 +13,7 @@ PERFORM public.affiliate_finance(actor,'verify_net',jsonb_build_object('payment_
 PERFORM public.affiliate_pilot_mature(actor,(fixture->>'payment_id')::uuid);
 PERFORM public.affiliate_pilot_mature(actor,(fixture->>'payment_id')::uuid);
 IF NOT EXISTS(SELECT 1 FROM public.affiliate_commissions WHERE payment_id=(fixture->>'payment_id')::uuid AND mature_at<=now() AND (rule_snapshot->>'pilot_simulated_maturity')::boolean) THEN RAISE EXCEPTION 'Maturity not recorded'; END IF;
-result:=public.affiliate_finance(actor,'create_batch',jsonb_build_object('partner_id',partner,'currency','USD','min_amount',1,'simulation',true));
+result:=public.affiliate_finance(actor,'create_batch',jsonb_build_object('cutoff_at',now(),'arrival_evidence','Synthetic deposit','partner_id',partner,'currency','USD','min_amount',1,'simulation',true));
 IF NOT EXISTS(SELECT 1 FROM public.affiliate_batches WHERE partner_id=partner AND amount_minor=4000 AND simulation) THEN RAISE EXCEPTION 'Batch missing'; END IF;
 IF EXISTS(SELECT 1 FROM public.payment_logs p JOIN private.affiliate_pilot_scenarios s ON s.payment_id=p.id WHERE s.actor_id=actor AND (p.credited_at IS NOT NULL OR p.credits<>0)) THEN RAISE EXCEPTION 'Credits changed'; END IF;
 IF has_function_privilege('authenticated','public.affiliate_pilot_create_scenario(uuid,uuid,uuid)','EXECUTE') OR has_function_privilege('anon','public.affiliate_pilot_mature(uuid,uuid)','EXECUTE') THEN RAISE EXCEPTION 'Browser fixture bypass'; END IF;

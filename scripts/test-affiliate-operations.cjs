@@ -57,6 +57,22 @@ async function test(name, run) {
 }
 
 ;(async () => {
+  await test('sends explicit correction with the reviewed order revision', async () => {
+    const { createAffiliateOperations } = load()
+    let sent
+    const operations = createAffiliateOperations({
+      createRequestId: requestIds('review'),
+      transport: async body => {
+        sent = body.payload
+        return commandResponse('review', 'applied', 'NET_VERIFIED')
+      },
+    })
+    await operations.verifyNet({ ...baseInput, correction: true, expectedState: 'verified', expectedVersion: paymentId })
+    assert.equal(sent.correction, true)
+    assert.equal(sent.expected_version, paymentId)
+    assert.equal(sent.expected_state, 'verified')
+  })
+
   await test('normalizes domain values and returns an applied command with one refresh', async () => {
     const { createAffiliateOperations } = load()
     const calls = []
@@ -521,7 +537,7 @@ async function test(name, run) {
       },
     })
     const options = { refresh: async () => { refreshes++ } }
-    const batch = { partnerId: paymentId, currency: ' usd ', minimumMinor: '050' }
+    const batch = { partnerId: paymentId, currency: ' usd ', minimumMinor: '050', cutoffUtc: '2025-02-02T00:00', arrivalEvidence: 'Bank statement' }
     await operations.createBatch(batch, options)
     await operations.createBatch(batch, options)
     const result = await operations.changeBatchStatus({
@@ -565,6 +581,23 @@ async function test(name, run) {
     assert.equal((await operations.batchDetail(paymentId)).category, 'applied')
     assert.equal((await operations.batchDetail(paymentId)).category, 'forbidden')
     assert.equal(requests.length, 4)
+  })
+
+  await test('statement and private receipt responses cannot follow a session switch', async () => {
+    const { createAffiliateOperations } = load()
+    let generation = 0
+    const operations = createAffiliateOperations({
+      identity: () => String(generation),
+      resourceTransport: async () => {
+        generation++
+        return { data: { private: true }, error: null }
+      },
+    })
+    for (const request of [operations.statement(false), operations.statement(true), operations.downloadReceipt(paymentId)]) {
+      const response = await request
+      assert.equal(response.discarded, true)
+      assert.equal(response.data, undefined)
+    }
   })
 
   await test('CSV export reauthorizes and does not export a denied or stale detail', async () => {

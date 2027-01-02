@@ -5,6 +5,7 @@ export interface AffiliatePartner {
   id: string
   user_id: string
   code: string
+  can_share?: boolean
   status: PartnerStatus
   created_at: string
   updated_at: string
@@ -43,7 +44,23 @@ export interface AffiliateCommission {
 }
 
 export type BatchStatus = 'draft' | 'approved' | 'submitted' | 'unknown' | 'failed' | 'paid_simulated'
+export type LookupResult = 'unknown' | 'processing' | 'mismatch' | 'success' | 'not_debited'
 export interface AffiliateBatch {
+  can_reconcile?: boolean
+  reconciliation?: { channel_id: string; receipt_id: string; verifier: string; verified_at: string } | null
+  lookup_version?: number
+  lookup_result?: LookupResult
+  review_digest?: string
+  review?: {
+    creator: string
+    account_version: number
+    items: { ledger: string; payment: string; delta: number; evidence: string | null }[]
+  }
+  approved_by?: string
+  return_reason?: string
+  cutoff_at?: string
+  arrival_evidence?: string
+  minimum_minor?: number
   id: string
   partner_id: string
   currency: string
@@ -71,7 +88,32 @@ export interface AffiliatePaymentFactIssue {
   received_at: string
 }
 
+export interface AffiliatePolicy {
+  id: string
+  partner_id: string | null
+  proposer: string
+  reviewer: string | null
+  proposed_at: string
+  reviewed_at: string | null
+  effective_at: string
+  reason: string
+  rate_bps: number
+  window_hours: number
+  freeze_hours: number
+  cycle_days: number
+  minimum_minor: number
+  limit_minor: number
+  payout_enabled: boolean
+}
+
 export interface AffiliateOverview {
+  traffic?: { clicks: number; visitors: number; registrations: number }
+  conversions?: { currency: string; buyers: number; orders: number; net_minor: number | null; commission_minor: number }[]
+  membership?: { id: string; status: PartnerStatus; can_share: boolean; code: string | null }
+  registration_count?: number
+  verified_buyers?: number
+  policies?: AffiliatePolicy[]
+  current_policy?: Pick<AffiliatePolicy, 'rate_bps' | 'window_hours' | 'freeze_hours'> | null
   settings: {
     payoutsEnabled: false
     feePolicy: Record<string, unknown>

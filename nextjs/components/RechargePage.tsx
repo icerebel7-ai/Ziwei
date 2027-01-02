@@ -1,5 +1,6 @@
 'use client'
 
+import { formatTranslation } from '@/i18n'
 import { useRef, useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
@@ -9,7 +10,10 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { toast } from 'sonner'
 import { ArrowLeft, CreditCard, Sparkles, Check, Loader2, RefreshCw, TriangleAlert, Zap } from 'lucide-react'
+import { offerVersion } from '@/lib/checkoutTerms'
 import { RECHARGE_PACKAGES } from '@/lib/utils'
+import RefundOrders from './RefundOrders'
+import CreditUsage from './CreditUsage'
 import { paymentApi } from '@/api'
 import { usePaymentReconciliation } from '@/hooks/usePaymentReconciliation'
 import { recordAnalyticsEvent } from '@/lib/analytics/events'
@@ -20,6 +24,9 @@ export default function RechargePage() {
   const { language, t } = useLanguage()
 
   const [loadingPackageId, setLoadingPackageId] = useState<string | null>(null)
+  const [accepted, setAccepted] = useState<string | null>(null)
+  const [termsChanged, setTermsChanged] = useState(false)
+  const confirmationKey = (pkg: typeof RECHARGE_PACKAGES[0]) => `${user?.id}/${offerVersion(pkg)}`
   const checkoutAttempt = useRef<{ packageId: string; id: string } | null>(null)
 
   useEffect(() => {
@@ -48,13 +55,21 @@ export default function RechargePage() {
       return
     }
 
+    if (accepted !== confirmationKey(pkg)) return
     setLoadingPackageId(pkg.id)
 
     try {
       if (!checkoutAttempt.current || checkoutAttempt.current.packageId !== pkg.id) {
         checkoutAttempt.current = { packageId: pkg.id, id: crypto.randomUUID() }
       }
-      const { data, error } = await paymentApi.createCheckout(pkg.id, checkoutAttempt.current.id)
+      const { data, error } = await paymentApi.createCheckout(pkg.id, checkoutAttempt.current.id, offerVersion(pkg))
+      if (error?.code === 'TERMS_CHANGED') {
+        checkoutAttempt.current = null
+        setAccepted(null)
+        setTermsChanged(true)
+        setLoadingPackageId(null)
+        return
+      }
       if (error || !data?.checkoutUrl) throw new Error(error?.message || 'Failed to create checkout')
       window.location.assign(data.checkoutUrl)
     } catch (error) {
@@ -69,7 +84,7 @@ export default function RechargePage() {
       <div className="flex min-h-screen items-center justify-center px-4" role="status" aria-live="polite">
         <div className="flex items-center gap-3 rounded-xl border border-purple-500/20 bg-gray-900/80 px-5 py-4 text-gray-300">
           <Loader2 className="h-5 w-5 animate-spin text-purple-400" aria-hidden="true" />
-          <span>{language === 'zh' ? '正在恢复账户状态…' : 'Restoring your account…'}</span>
+          <span>{t('affiliate.restoringYourAccount')}</span>
         </div>
       </div>
     )
@@ -96,10 +111,11 @@ export default function RechargePage() {
         </div>
 
         <p className="text-center text-gray-400 mb-8">
-          {language === 'zh'
-            ? '每次完整占卜消耗 10 积分，积分永久有效'
-            : 'Each full reading uses 10 credits. Credits never expire.'}
+          {t('affiliate.eachFullReadingUses10Credits')}
         </p>
+
+        <RefundOrders key={'refund-' + user.id} refreshProfile={refreshProfile} />
+        <CreditUsage key={user.id} userId={user.id} />
 
         {reconciliation.state !== 'idle' && (
           <div
@@ -116,31 +132,36 @@ export default function RechargePage() {
               <div>
                 <p className="font-medium">
                   {reconciliation.state === 'checking'
-                    ? (language === 'zh' ? '正在确认支付结果' : 'Confirming payment')
+                    ? t('affiliate.confirmingPayment')
                     : reconciliation.state === 'paid_syncing'
-                      ? (language === 'zh' ? '付款成功，积分正在入账' : 'Payment received, adding credits')
+                      ? t('affiliate.paymentReceivedAddingCredits')
                     : reconciliation.state === 'failed'
-                      ? (language === 'zh' ? '这笔支付未完成' : 'This payment was not completed')
-                      : (language === 'zh' ? '支付确认时间较长' : 'Payment confirmation is taking longer')}
+                      ? t('affiliate.thisPaymentWasNotCompleted')
+                      : t('affiliate.paymentConfirmationIsTakingLonger')}
                 </p>
                 <p className="mt-1 text-yellow-100/70">
                   {reconciliation.offline
-                    ? (language === 'zh' ? '当前网络不可用，联网后会自动继续确认。' : 'You are offline. Confirmation will resume automatically.')
+                    ? t('affiliate.youAreOfflineConfirmationWillResume')
                     : reconciliation.state === 'delayed'
-                    ? (language === 'zh' ? '确认时间较长，无需重复付款；系统仍会自动更新。' : 'Confirmation is taking longer. Do not pay again; updates will continue automatically.')
-                    : (language === 'zh' ? '你可以继续浏览当前页面。' : 'You can continue using this page.')}
+                    ? t('affiliate.confirmationIsTakingLongerDoNot')
+                    : t('affiliate.youCanContinueUsingThisPage')}
                 </p>
               </div>
             </div>
             {reconciliation.paymentId && reconciliation.state === 'delayed' && (
               <Button variant="secondary" className="min-h-11 shrink-0" onClick={reconciliation.retry}>
                 <RefreshCw className="mr-2 h-4 w-4" />
-                {language === 'zh' ? '再次检查' : 'Check again'}
+                {t('affiliate.checkAgain')}
               </Button>
             )}
           </div>
         )}
 
+        {termsChanged && (
+          <p role="alert" className="mb-6 text-center text-yellow-300">
+            {t('affiliate.theOfferOrTermsChangedPlease')}
+          </p>
+        )}
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6">
           {RECHARGE_PACKAGES.map((pkg, index) => (
             <motion.div
@@ -183,23 +204,42 @@ export default function RechargePage() {
                   }`}>
                     {pkg.credits / 10}
                     <span className="text-sm font-normal ml-1">
-                      {language === 'zh' ? '次占卜' : 'readings'}
+                      {t('affiliate.readings')}
                     </span>
                   </div>
 
                   <p className={`text-sm ${pkg.popular ? 'text-gray-600' : 'text-gray-400'}`}>
-                    {language === 'zh' ? '每次约' : 'About'} ${(pkg.price / (pkg.credits / 10)).toFixed(2)}
+                    {t('affiliate.about')} ${(pkg.price / (pkg.credits / 10)).toFixed(2)}
                   </p>
+
+                  <div className={`mt-4 text-left text-sm ${pkg.popular ? 'text-gray-800' : 'text-gray-200'}`}>
+                    <p>
+                      <a className="underline" href="/terms" target="_blank" rel="noopener">{t('affiliate.termsOfService')}</a>
+                      {' · '}
+                      <a className="underline" href="/refund" target="_blank" rel="noopener">{t('affiliate.refundPolicy')}</a>
+                    </p>
+                    <label className="flex min-h-11 items-center gap-2 py-2">
+                      <input type="checkbox" className="size-5 shrink-0"
+                        disabled={loadingPackageId !== null}
+                        checked={accepted === confirmationKey(pkg)}
+                        onChange={event => {
+                          setAccepted(event.target.checked ? confirmationKey(pkg) : null)
+                          checkoutAttempt.current = null
+                        }}
+                      />
+                      {formatTranslation(t('affiliate.confirmCreditPurchase'), pkg.credits)}
+                    </label>
+                  </div>
 
                   <Button
                     variant={pkg.popular ? 'accent' : 'secondary'}
                     className="w-full mt-4"
                     onClick={() => handleCheckout(pkg)}
-                    disabled={loadingPackageId !== null || reconciliation.paymentId !== null}
+                    disabled={accepted !== confirmationKey(pkg) || loadingPackageId !== null || reconciliation.paymentId !== null}
                     aria-busy={loadingPackageId === pkg.id}
                   >
                     {loadingPackageId === pkg.id ? (
-                      <><Loader2 className="mr-2 h-4 w-4 animate-spin" />{language === 'zh' ? '正在跳转支付' : 'Opening checkout'}</>
+                      <><Loader2 className="mr-2 h-4 w-4 animate-spin" />{t('affiliate.openingCheckout')}</>
                     ) : (
                       <>
                         <CreditCard className="h-4 w-4 mr-2" />
@@ -219,12 +259,10 @@ export default function RechargePage() {
               <Sparkles className="h-6 w-6 text-purple-400" />
             </div>
             <h4 className="text-white font-medium mb-1">
-              {language === 'zh' ? '即时到账' : 'Instant Credit'}
+              {t('affiliate.instantCredit')}
             </h4>
             <p className="text-gray-400 text-sm">
-              {language === 'zh'
-                ? '支付成功并确认后积分自动到账'
-                : 'Credits are added after payment confirmation'}
+              {t('affiliate.creditsAreAddedAfterPaymentConfirmation')}
             </p>
           </div>
           <div className="text-center">
@@ -232,12 +270,10 @@ export default function RechargePage() {
               <Check className="h-6 w-6 text-yellow-400" />
             </div>
             <h4 className="text-white font-medium mb-1">
-              {language === 'zh' ? '安全支付' : 'Secure Payment'}
+              {t('affiliate.securePayment')}
             </h4>
             <p className="text-gray-400 text-sm">
-              {language === 'zh'
-                ? '由 Dodo Payments 提供托管支付服务'
-                : 'Hosted securely by Dodo Payments'}
+              {t('affiliate.hostedSecurelyByDodoPayments')}
             </p>
           </div>
           <div className="text-center">
@@ -245,20 +281,16 @@ export default function RechargePage() {
               <Zap className="h-6 w-6 text-green-400" />
             </div>
             <h4 className="text-white font-medium mb-1">
-              {language === 'zh' ? '永久有效' : 'Permanent Credits'}
+              {t('affiliate.permanentCredits')}
             </h4>
             <p className="text-gray-400 text-sm">
-              {language === 'zh'
-                ? '积分永不过期，可随时使用'
-                : 'Credits never expire, use anytime'}
+              {t('affiliate.creditsNeverExpireUseAnytime')}
             </p>
           </div>
         </div>
 
         <p className="text-center text-gray-500 text-sm mt-8">
-          {language === 'zh'
-            ? '支付问题？请联系 whatsfate@yeah.net'
-            : 'Payment issues? Contact whatsfate@yeah.net'}
+          {t('affiliate.paymentIssuesContactWhatsfateYeahNet')}
         </p>
 
       </div>

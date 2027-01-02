@@ -4,7 +4,7 @@ SET LOCAL timezone='UTC';
 CREATE FUNCTION pg_temp.fact_fixture(p_partner uuid,p_suffix text) RETURNS jsonb LANGUAGE plpgsql AS $$
 DECLARE u uuid:=gen_random_uuid(); p uuid:=gen_random_uuid();
 BEGIN
- INSERT INTO auth.users(id,email,created_at,email_confirmed_at,raw_user_meta_data) VALUES(u,u||'@example.invalid',now()-interval '100 days',now()-interval '100 days','{}');
+ INSERT INTO auth.users(id,email,created_at,email_confirmed_at,raw_user_meta_data) VALUES(u,u||'@example.invalid',now()-interval '51 days',now()-interval '51 days','{}');
  INSERT INTO public.affiliate_attributions(user_id,partner_id,code_snapshot,source) VALUES(u,p_partner,'FACT_TEST','link');
  INSERT INTO public.payment_logs(id,user_id,package_id,amount,credits,provider,environment,currency,status,fulfillment_status,provider_product_id,provider_checkout_session_id,created_at)
  VALUES(p,u,'simulation',100,10,'dodo','test_mode','USD','pending','pending','prod_fact_'||p_suffix,'cs_fact_'||p_suffix,now()-interval '50 days');
@@ -38,7 +38,7 @@ BEGIN
  result:=pg_temp.fact_call(tag||'_unknown',f||jsonb_build_object('occurred_at',NULL));
  IF result->>'result'<>'awaiting_evidence' OR NOT EXISTS(SELECT 1 FROM public.profiles WHERE id=u AND credits=10) OR EXISTS(SELECT 1 FROM public.affiliate_commissions WHERE payment_id=p) THEN RAISE EXCEPTION 'Unknown time blocked credits or fabricated a commission'; END IF;
  g:=pg_temp.fact_fixture(partner_id,tag||'_unknown_later'); original:=(g->>'payment_id')::uuid;
- UPDATE public.payment_logs SET user_id=u WHERE id=original;g:=g||jsonb_build_object('user_id',u,'occurred_at',to_char(now()-interval '1 day','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'));
+ UPDATE public.payment_logs SET user_id=u WHERE id=original;g:=g||jsonb_build_object('user_id',u,'occurred_at',to_char(now()-interval '25 days','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'));
  result:=pg_temp.fact_call(tag||'_unknown_later',g);
  IF result->>'result'<>'awaiting_evidence' OR EXISTS(SELECT 1 FROM public.affiliate_commissions WHERE payment_id=original) THEN RAISE EXCEPTION 'Unknown earlier payment used credit time as first-order anchor'; END IF;
  -- A different verified event may supply previously missing occurrence; sync retries dependent jobs.
@@ -89,7 +89,7 @@ BEGIN
  result:=pg_temp.fact_call(tag||'_legacy',f);
  IF result->>'result'<>'awaiting_evidence' OR NOT EXISTS(SELECT 1 FROM private.affiliate_commission_jobs WHERE payment_id=p AND reason_code='payment_ordering_review') OR NOT EXISTS(SELECT 1 FROM public.affiliate_commissions WHERE payment_id=p AND paid_at=now() AND state='held' AND rule_snapshot->>'rate_bps'='9000') THEN RAISE EXCEPTION 'Delayed legacy fact overwrote old snapshot'; END IF;
  -- The same earlier-payment issue after a later first snapshot is held, never renumbered.
- f:=pg_temp.fact_fixture(partner_id,tag||'_later_first');original:=(f->>'payment_id')::uuid;u:=(f->>'user_id')::uuid;f:=f||jsonb_build_object('occurred_at',to_char(now()-interval '2 days','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'));
+ f:=pg_temp.fact_fixture(partner_id,tag||'_later_first');original:=(f->>'payment_id')::uuid;u:=(f->>'user_id')::uuid;f:=f||jsonb_build_object('occurred_at',to_char(now()-interval '26 days','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'));
  PERFORM pg_temp.fact_call(tag||'_later_first',f);
  g:=pg_temp.fact_fixture(partner_id,tag||'_earlier_late');p:=(g->>'payment_id')::uuid;UPDATE public.payment_logs SET user_id=u WHERE id=p;g:=g||jsonb_build_object('user_id',u);
  result:=pg_temp.fact_call(tag||'_earlier_late',g);

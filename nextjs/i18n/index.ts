@@ -26,3 +26,9 @@ export const t = (language: Language, path: TranslationKey): string => {
 
   return typeof result === 'string' ? result : path
 }
+
+export type Translator = (key: TranslationKey) => string
+
+export function formatTranslation(text: string, ...values: (string | number)[]) {
+  return text.replace(/\{(\d+)\}/g, (_, index) => String(values[index]))
+}

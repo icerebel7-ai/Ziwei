@@ -145,6 +145,20 @@ export type Database = {
         }
         Relationships: []
       }
+      credit_ledger: {
+        Row: {
+          id: string
+          user_id: string
+          kind: string
+          created_at: string
+          delta: number
+          balance_after: number
+          metadata: { allocations?: { lot_id: string; credits: number }[] }
+        }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       payment_logs: {
         Row: {
           id: string
@@ -158,6 +172,8 @@ export type Database = {
           provider_payment_id: string | null
           provider_checkout_session_id: string | null
           checkout_started_at: string | null
+          checkout_terms_version: string | null
+          checkout_terms_accepted_at: string | null
           provider_product_id: string | null
           provider_webhook_id: string | null
           currency: string
@@ -176,6 +192,8 @@ export type Database = {
           provider_payment_id?: string | null
           provider_checkout_session_id?: string | null
           checkout_started_at?: string | null
+          checkout_terms_version?: string | null
+          checkout_terms_accepted_at?: string | null
           provider_product_id?: string | null
           provider_webhook_id?: string | null
           currency?: string
@@ -188,6 +206,8 @@ export type Database = {
           provider_payment_id?: string | null
           provider_checkout_session_id?: string | null
           checkout_started_at?: string | null
+          checkout_terms_version?: string | null
+          checkout_terms_accepted_at?: string | null
           provider_product_id?: string | null
           provider_webhook_id?: string | null
           currency?: string
@@ -392,6 +412,36 @@ export type Database = {
     }
     Views: Record<string, never>
     Functions: {
+      reconcile_order_loss: {
+        Args: { p_id: string; p_total: number; p_net: number; p_policy: string; p_proof: string }
+        Returns: Exclude<Database['public']['Functions']['support_order_refund']['Returns'], string[]>
+      }
+      support_order_refund: {
+        Args: { p_payment_id: string | null; p_action: string; p_evidence: string; p_email: string }
+        Returns: string[] | {
+          payment_id: string; provider_id: string | null; paid_at: string | null
+          environment: string; amount: number | null; currency: string | null
+          credits: number; balance: number
+          events: { type: string; amount_minor: number | null; currency: string | null
+            occurred_at: string; resolved: boolean; conflict: boolean }[]
+          source: 'site' | 'email' | null; accepted_at: string | null; intake: string | null
+          status: 'pending' | 'rejected' | 'refunded' | 'partial' | 'chargeback' | null; decision: string | null; closed_at: string | null
+        }
+      }
+      my_refund_orders: {
+        Args: Record<string, never>
+        Returns: {
+          payment_id: string
+          ordered_at: string
+          credits: number
+          eligible: boolean
+          refund_status: 'pending' | 'rejected' | 'refunded' | 'partial' | 'chargeback' | null
+        }[]
+      }
+      request_order_refund: {
+        Args: { p_payment_id: string }
+        Returns: 'pending' | 'rejected' | 'refunded'
+      }
       generate_invite_code: {
         Args: { p_user_id: string }
         Returns: string

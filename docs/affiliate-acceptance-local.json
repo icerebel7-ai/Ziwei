@@ -1,0 +1,1007 @@
+[
+  {
+    "environment": "Local synthetic · PG 18.4 / PGlite 0.6.4 / loopback HTTP / Chromium zh,en",
+    "sha": "19c6687db63d6889593f36d6f1e664547984b2e8",
+    "at": "2026-12-31T13:01:13Z",
+    "cases": {
+      "A01": {
+        "parameters": "USD 36，退半，门槛 20/10",
+        "expected": {
+          "released": true,
+          "held": 18,
+          "newDraft": 18,
+          "needsReview": true
+        },
+        "actual": {
+          "released": true,
+          "held": 18,
+          "newDraft": 18,
+          "needsReview": true
+        },
+        "evidence": "SQL finance · unsent batch / rebuilt_id",
+        "status": "passed",
+        "differences": {},
+        "missing": []
+      },
+      "A02": {
+        "parameters": "旧批准 3600 分，重送同一退款，另测提交先占用",
+        "expected": {
+          "stale": "VERSION_CHANGED",
+          "events": 1,
+          "originalAttempt": true
+        },
+        "actual": {
+          "stale": "VERSION_CHANGED",
+          "events": 1,
+          "originalAttempt": true
+        },
+        "evidence": "SQL finance · stale submission / event dedupe + PG rehearsal pay_unknown/refund",
+        "status": "passed",
+        "differences": {},
+        "missing": []
+      },
+      "A03": {
+        "parameters": "USD 36 已到期，另单 36 未到期退款 18",
+        "expected": {
+          "first": 36,
+          "later": 18,
+          "duplicate": false
+        },
+        "actual": {
+          "first": 36,
+          "later": 18,
+          "duplicate": false
+        },
+        "evidence": "SQL maturity · A03 first batch / net / command replay",
+        "status": "passed",
+        "differences": {},
+        "missing": []
+      },
+      "A04": {
+        "parameters": "{'mode': 'solo', 'gross': 10000, 'fee': 0, 'registered': '2026-01-01', 'delay': 2591999} USD 分，后续毛额 2500、12500，另测 10000 抵清",
+        "expected": {
+          "reversal": 4000,
+          "carried": 3000,
+          "batch": 2000,
+          "zeroBatchAbsent": true
+        },
+        "actual": {
+          "reversal": 4000,
+          "carried": 3000,
+          "batch": 2000,
+          "zeroBatchAbsent": true
+        },
+        "evidence": "PG rehearsal · A04 observed / duplicateCarry / immutable receipt",
+        "status": "untested",
+        "differences": {},
+        "missing": [
+          "receiptChanged",
+          "offsetsApplied"
+        ]
+      },
+      "A05": {
+        "parameters": "手填与 LINK77，失效、暂停、自购、老客、OAuth 回跳、灰度",
+        "expected": {
+          "fallback": "LINK77",
+          "self": "partner_unavailable",
+          "public": false
+        },
+        "actual": {
+          "fallback": "LINK77",
+          "self": "partner_unavailable",
+          "public": false
+        },
+        "evidence": "SQL signup_source / identity + referral 1–21",
+        "status": "untested",
+        "differences": {},
+        "missing": [
+          "existingRebound",
+          "suspendedBound"
+        ]
+      },
+      "A06": {
+        "parameters": "失败、发分中断、并行补送、取消、异额重放",
+        "expected": {
+          "interrupt": 500,
+          "grants": 1,
+          "commissions": 1,
+          "conflict": 409
+        },
+        "actual": {
+          "interrupt": 500,
+          "grants": 1,
+          "commissions": 1,
+          "conflict": 409
+        },
+        "evidence": "PG payment-window · inside.check / A06 recovery",
+        "status": "untested",
+        "differences": {},
+        "missing": [
+          "successTimeChanged"
+        ]
+      },
+      "A07": {
+        "parameters": "USD 100，费用 5，40%，另测未知费用与 EUR",
+        "expected": {
+          "net": 95,
+          "commission": 38,
+          "mixed": "CURRENCY_MISMATCH"
+        },
+        "actual": {
+          "net": 95,
+          "commission": 38,
+          "mixed": "CURRENCY_MISMATCH"
+        },
+        "evidence": "SQL fee_review / command_verify_net + PG payment-window bill.commissions",
+        "status": "untested",
+        "differences": {},
+        "missing": [
+          "unknownFeeVerified"
+        ]
+      },
+      "A08": {
+        "parameters": "336h 前一秒及整点，冻结跨期、驳回、全退",
+        "expected": {
+          "before": true,
+          "at": false,
+          "releases": 1,
+          "net": 0
+        },
+        "actual": {
+          "before": true,
+          "at": false,
+          "releases": 1,
+          "net": 0
+        },
+        "evidence": "PG A08 boundary + UI 390px support zh/en",
+        "status": "untested",
+        "differences": {},
+        "missing": [
+          "heldAcrossCutoff"
+        ]
+      },
+      "A09": {
+        "parameters": "消费与退款受理两种锁序，先退后付、争议乱序",
+        "expected": {
+          "lockOrders": 2,
+          "doubleReversal": false
+        },
+        "actual": {
+          "lockOrders": 2,
+          "doubleReversal": false
+        },
+        "evidence": "PG test-refund-race + payment-window A09 / overlapping disputes",
+        "status": "untested",
+        "differences": {},
+        "missing": [
+          "refundBeforePaymentRejected"
+        ]
+      },
+      "A10": {
+        "parameters": "双人 A/B，改户后送款，并发 pay_unknown/pay",
+        "expected": {
+          "self": "42501",
+          "review": true,
+          "stale": "22023",
+          "attempts": 1
+        },
+        "actual": {
+          "self": "42501",
+          "review": true,
+          "stale": "22023",
+          "attempts": 1
+        },
+        "evidence": "PG rehearsal dual + UI batch with held sibling",
+        "status": "passed",
+        "differences": {},
+        "missing": []
+      },
+      "A11": {
+        "parameters": "未知后刷新、处理中、凭证不符、成功或明确未扣款",
+        "expected": {
+          "newAttempt": false,
+          "reconciled": true,
+          "notDebited": "closed"
+        },
+        "actual": {
+          "newAttempt": false,
+          "reconciled": true,
+          "notDebited": "closed"
+        },
+        "evidence": "UI A11 reserve once + PG rehearsal + HTTP A11 original reference",
+        "status": "untested",
+        "differences": {},
+        "missing": [
+          "processingLocked",
+          "mismatchLocked",
+          "originalReference",
+          "lookupWhileStopped"
+        ]
+      },
+      "A12": {
+        "parameters": "zh/en 320/390/820/1360，暂停、空表、负余额",
+        "expected": {
+          "repeats": 3,
+          "pausedCopy": 0,
+          "emptyRows": 0,
+          "closing": -38
+        },
+        "actual": {
+          "repeats": 3,
+          "pausedCopy": 0,
+          "emptyRows": 0,
+          "closing": -38
+        },
+        "evidence": "UI registration-orders · paused / empty / last",
+        "status": "untested",
+        "differences": {},
+        "missing": [
+          "widths",
+          "languages",
+          "firstPurchase"
+        ]
+      },
+      "A13": {
+        "parameters": "64 字符码，禁用剪贴板，刷新及切换账号",
+        "expected": {
+          "manual": true,
+          "zone": "UTC",
+          "currency": "USD",
+          "promise": false,
+          "leak": false
+        },
+        "actual": {
+          "manual": true,
+          "zone": "UTC",
+          "currency": "USD",
+          "promise": false,
+          "leak": false
+        },
+        "evidence": "UI registration-orders · link / FAQ / statement + operations 28–29",
+        "status": "passed",
+        "differences": {},
+        "missing": []
+      },
+      "A14": {
+        "parameters": "换套餐和条款，14 积分跨批消费 10，重试及旧流水",
+        "expected": {
+          "reconfirm": true,
+          "remaining": 4,
+          "legacy": "reconciliation_required"
+        },
+        "actual": {
+          "reconfirm": true,
+          "remaining": 4,
+          "legacy": "reconciliation_required"
+        },
+        "evidence": "checkout-ui zh/en + checkout-consent + credit-trace draw",
+        "status": "untested",
+        "differences": {},
+        "missing": [
+          "consumed",
+          "termsChanged"
+        ]
+      },
+      "A15": {
+        "parameters": "USD 分，最低 2000，冻结 720h，非法参数",
+        "expected": {
+          "held": 1999,
+          "batched": 2000,
+          "badInput": false
+        },
+        "actual": {
+          "held": 1999,
+          "batched": 2000,
+          "badInput": false
+        },
+        "evidence": "PG affiliate-policy · A15 / UI policy",
+        "status": "untested",
+        "differences": {},
+        "missing": [
+          "before720",
+          "at720",
+          "rehearsalHeld",
+          "rehearsalBatched",
+          "overLimitRejected",
+          "cycleRejected",
+          "stoppedSendRejected"
+        ]
+      },
+      "A16": {
+        "parameters": "停新付款、同流水争抢、私有下载、坏凭证，USD 分",
+        "expected": {
+          "channels": 1,
+          "ledger": 11400,
+          "paid": 15200,
+          "closing": -3800,
+          "unauthorized": 403
+        },
+        "actual": {
+          "channels": 1,
+          "ledger": 11400,
+          "paid": 15200,
+          "closing": -3800,
+          "unauthorized": 403
+        },
+        "evidence": "PG A16 competing / audit + UI A16 private download / independent reconciliation",
+        "status": "untested",
+        "differences": {},
+        "missing": [
+          "lookupWhileStopped",
+          "duplicateRejected",
+          "mismatchRejected"
+        ]
+      },
+      "A17": {
+        "parameters": "2024-10 同码，2025-01-01 与 02-02 注册，02-03 付款",
+        "expected": {
+          "january": 0,
+          "february": 1
+        },
+        "actual": {
+          "january": 0,
+          "february": 1
+        },
+        "evidence": "PG payment-window · A17 linked.check",
+        "status": "untested",
+        "differences": {},
+        "missing": [
+          "januaryCutoff",
+          "februaryCutoff",
+          "sameCode"
+        ]
+      },
+      "A18": {
+        "parameters": "换浏览器标识、回跳、重登并再次绑定",
+        "expected": {
+          "reason": "already_bound",
+          "source": "LINK77",
+          "timeChanged": false
+        },
+        "actual": {
+          "reason": "already_bound",
+          "source": "LINK77",
+          "timeChanged": false
+        },
+        "evidence": "SQL signup_source · another login + referral 8–15",
+        "status": "untested",
+        "differences": {},
+        "missing": [
+          "deviceRebindsRejected",
+          "deviceCode",
+          "deviceRegistration"
+        ]
+      },
+      "A19": {
+        "parameters": "1 人首购和复购 3 次，另 1 人期外首购",
+        "expected": {
+          "registrations": 2,
+          "buyers": 1,
+          "orders": 4,
+          "lateCommission": 0
+        },
+        "actual": {
+          "registrations": 2,
+          "buyers": 1,
+          "orders": 4,
+          "lateCommission": 0
+        },
+        "evidence": "PG payment-window · online.traffic / late.check / bill + UI A19",
+        "status": "untested",
+        "differences": {},
+        "missing": [
+          "lateFulfilled"
+        ]
+      },
+      "A20": {
+        "parameters": "注册起 0、2591999、2592000、2592001 秒，渠道成功",
+        "expected": {
+          "commission": "1/1/0/0",
+          "fulfilled": 4
+        },
+        "actual": {
+          "commission": "1/1/0/0",
+          "fulfilled": 4
+        },
+        "evidence": "PG payment-window · purchases.check 1/4/5/6",
+        "status": "passed",
+        "differences": {},
+        "missing": []
+      },
+      "A21": {
+        "parameters": "期内建单期外付、迟到重送、缺渠道时刻，逆序三单",
+        "expected": {
+          "credits": 30,
+          "commissionMinor": 7600,
+          "missing": "Payment recorded; commission requires evidence"
+        },
+        "actual": {
+          "credits": 30,
+          "commissionMinor": 7600,
+          "missing": "Payment recorded; commission requires evidence"
+        },
+        "evidence": "PG payment-window · outside / missing / cutoffFirst + HTTP payment fact inbox",
+        "status": "untested",
+        "differences": {},
+        "missing": [
+          "outsideCommission",
+          "lateNotificationCommission",
+          "duplicateGrants"
+        ]
+      },
+      "A22": {
+        "parameters": "最后一秒，窗口后退款，未付与已付，USD 分",
+        "expected": {
+          "paidBalance": -3800,
+          "receiptChanged": false,
+          "windowReset": false
+        },
+        "actual": {
+          "paidBalance": -3800,
+          "receiptChanged": false,
+          "windowReset": false
+        },
+        "evidence": "PG payment-window · A22 signed refunds / afterPaid",
+        "status": "untested",
+        "differences": {},
+        "missing": [
+          "unpaidReversed",
+          "maturityChanged"
+        ]
+      },
+      "A23": {
+        "parameters": "8 注册，复购全退，USD 注册/人数/单数/净额/佣金",
+        "expected": {
+          "before": "8/2/3/275/110",
+          "after": "8/2/2/180/72"
+        },
+        "actual": {
+          "before": "8/2/3/275/110",
+          "after": "8/2/2/180/72"
+        },
+        "evidence": "PG payment-window · A23 campaign / adminReport HTTP",
+        "status": "passed",
+        "differences": {},
+        "missing": []
+      },
+      "A24": {
+        "parameters": "双历史基线，改规两次，旧单退款、期内复购、角色切换",
+        "expected": {
+          "oldPercent": 20,
+          "newHours": 720,
+          "anonymous": 401,
+          "crossRole": 403
+        },
+        "actual": {
+          "oldPercent": 20,
+          "newHours": 720,
+          "anonymous": 401,
+          "crossRole": 403
+        },
+        "evidence": "PG A24 pre-upgrade / affiliate-policy legacy + SQL historical replay + UI zh/en sign-out",
+        "status": "untested",
+        "differences": {},
+        "missing": [
+          "historicalReplay",
+          "repeatRateBps",
+          "languages"
+        ]
+      }
+    }
+  },
+  {
+    "environment": "Local synthetic · PG 18.4 / PGlite 0.6.4 / loopback HTTP / Chromium zh,en",
+    "sha": "35578202b3964a2234e3740b4239b4e0f4a29744",
+    "at": "2027-01-01T01:40:25Z",
+    "cases": {
+      "A01": {
+        "parameters": "USD 36，退半，门槛 20/10",
+        "expected": {
+          "released": true,
+          "held": 18,
+          "newDraft": 18,
+          "needsReview": true
+        },
+        "actual": {
+          "released": true,
+          "held": 18,
+          "newDraft": 18,
+          "needsReview": true
+        },
+        "evidence": "SQL finance · unsent batch / rebuilt_id",
+        "status": "passed",
+        "differences": {},
+        "missing": []
+      },
+      "A02": {
+        "parameters": "旧批准 3600 分，重送同一退款，另测提交先占用",
+        "expected": {
+          "stale": "VERSION_CHANGED",
+          "events": 1,
+          "originalAttempt": true
+        },
+        "actual": {
+          "stale": "VERSION_CHANGED",
+          "events": 1,
+          "originalAttempt": true
+        },
+        "evidence": "SQL finance · stale submission / event dedupe + PG rehearsal pay_unknown/refund",
+        "status": "passed",
+        "differences": {},
+        "missing": []
+      },
+      "A03": {
+        "parameters": "USD 36 已到期，另单 36 未到期退款 18",
+        "expected": {
+          "first": 36,
+          "later": 18,
+          "duplicate": false
+        },
+        "actual": {
+          "first": 36,
+          "later": 18,
+          "duplicate": false
+        },
+        "evidence": "SQL maturity · A03 first batch / net / command replay",
+        "status": "passed",
+        "differences": {},
+        "missing": []
+      },
+      "A04": {
+        "parameters": "{'mode': 'solo', 'gross': 10000, 'fee': 0, 'registered': '2026-01-01', 'delay': 2591999} USD 分，后续毛额 2500、12500，另测 10000 抵清",
+        "expected": {
+          "reversal": 4000,
+          "carried": 3000,
+          "batch": 2000,
+          "zeroBatchAbsent": true,
+          "receiptChanged": false,
+          "offsetsApplied": 1
+        },
+        "actual": {
+          "reversal": 4000,
+          "carried": 3000,
+          "batch": 2000,
+          "zeroBatchAbsent": true,
+          "receiptChanged": false,
+          "offsetsApplied": 1
+        },
+        "evidence": "PG rehearsal · A04 observed / duplicateCarry / immutable receipt",
+        "status": "passed",
+        "differences": {},
+        "missing": []
+      },
+      "A05": {
+        "parameters": "手填与 LINK77，失效、暂停、自购、老客、OAuth 回跳、灰度",
+        "expected": {
+          "fallback": "LINK77",
+          "self": "partner_unavailable",
+          "public": false,
+          "existingRebound": false,
+          "suspendedBound": false
+        },
+        "actual": {
+          "fallback": "LINK77",
+          "self": "partner_unavailable",
+          "public": false,
+          "existingRebound": false,
+          "suspendedBound": false
+        },
+        "evidence": "SQL signup_source / identity + referral 1–21",
+        "status": "passed",
+        "differences": {},
+        "missing": []
+      },
+      "A06": {
+        "parameters": "失败、发分中断、并行补送、取消、异额重放",
+        "expected": {
+          "interrupt": 500,
+          "grants": 1,
+          "commissions": 1,
+          "conflict": 409,
+          "successTimeChanged": false
+        },
+        "actual": {
+          "interrupt": 500,
+          "grants": 1,
+          "commissions": 1,
+          "conflict": 409,
+          "successTimeChanged": false
+        },
+        "evidence": "PG payment-window · inside.check / A06 recovery",
+        "status": "passed",
+        "differences": {},
+        "missing": []
+      },
+      "A07": {
+        "parameters": "USD 100，费用 5，40%，另测未知费用与 EUR",
+        "expected": {
+          "net": 95,
+          "commission": 38,
+          "mixed": "CURRENCY_MISMATCH",
+          "unknownFeeVerified": false
+        },
+        "actual": {
+          "net": 95,
+          "commission": 38,
+          "mixed": "CURRENCY_MISMATCH",
+          "unknownFeeVerified": false
+        },
+        "evidence": "SQL fee_review / command_verify_net + PG payment-window bill.commissions",
+        "status": "passed",
+        "differences": {},
+        "missing": []
+      },
+      "A08": {
+        "parameters": "336h 前一秒及整点，冻结跨期、驳回、全退",
+        "expected": {
+          "before": true,
+          "at": false,
+          "releases": 1,
+          "net": 0,
+          "heldAcrossCutoff": true
+        },
+        "actual": {
+          "before": true,
+          "at": false,
+          "releases": 1,
+          "net": 0,
+          "heldAcrossCutoff": true
+        },
+        "evidence": "PG A08 boundary + UI 390px support zh/en",
+        "status": "passed",
+        "differences": {},
+        "missing": []
+      },
+      "A09": {
+        "parameters": "消费与退款受理两种锁序，先退后付、争议乱序",
+        "expected": {
+          "lockOrders": 2,
+          "doubleReversal": false,
+          "refundBeforePaymentRejected": true
+        },
+        "actual": {
+          "lockOrders": 2,
+          "doubleReversal": false,
+          "refundBeforePaymentRejected": true
+        },
+        "evidence": "PG test-refund-race + payment-window A09 / overlapping disputes + affiliate-signed · early refund 400",
+        "status": "passed",
+        "differences": {},
+        "missing": []
+      },
+      "A10": {
+        "parameters": "双人 A/B，改户后送款，并发 pay_unknown/pay",
+        "expected": {
+          "self": "42501",
+          "review": true,
+          "stale": "22023",
+          "attempts": 1
+        },
+        "actual": {
+          "self": "42501",
+          "review": true,
+          "stale": "22023",
+          "attempts": 1
+        },
+        "evidence": "PG rehearsal dual + UI batch with held sibling",
+        "status": "passed",
+        "differences": {},
+        "missing": []
+      },
+      "A11": {
+        "parameters": "未知后刷新、停付、处理中、凭证不符、原号成功或明确未扣款",
+        "expected": {
+          "newAttempt": false,
+          "reconciled": true,
+          "notDebited": "closed",
+          "processingLocked": true,
+          "mismatchLocked": true,
+          "originalReference": true,
+          "lookupWhileStopped": true
+        },
+        "actual": {
+          "newAttempt": false,
+          "reconciled": true,
+          "notDebited": "closed",
+          "processingLocked": true,
+          "mismatchLocked": true,
+          "originalReference": true,
+          "lookupWhileStopped": true
+        },
+        "evidence": "UI A11 reserve once + PG rehearsal + HTTP A11 original reference + test-affiliate-policy · 原号停付后查款",
+        "status": "passed",
+        "differences": {},
+        "missing": []
+      },
+      "A12": {
+        "parameters": "zh/en 320/390/820/1360，暂停、空表、负余额",
+        "expected": {
+          "repeats": 3,
+          "pausedCopy": 0,
+          "emptyRows": 0,
+          "closing": -38,
+          "widths": "320/390/820/1360",
+          "languages": "zh/en",
+          "firstPurchase": true
+        },
+        "actual": {
+          "repeats": 3,
+          "pausedCopy": 0,
+          "emptyRows": 0,
+          "closing": -38,
+          "widths": "320/390/820/1360",
+          "languages": "zh/en",
+          "firstPurchase": true
+        },
+        "evidence": "UI registration-orders · paused / empty / last",
+        "status": "passed",
+        "differences": {},
+        "missing": []
+      },
+      "A13": {
+        "parameters": "64 字符码，禁用剪贴板，刷新及切换账号",
+        "expected": {
+          "manual": true,
+          "zone": "UTC",
+          "currency": "USD",
+          "promise": false,
+          "leak": false
+        },
+        "actual": {
+          "manual": true,
+          "zone": "UTC",
+          "currency": "USD",
+          "promise": false,
+          "leak": false
+        },
+        "evidence": "UI registration-orders · link / FAQ / statement + operations 28–29",
+        "status": "passed",
+        "differences": {},
+        "missing": []
+      },
+      "A14": {
+        "parameters": "换套餐和条款，14 积分跨批消费 10，重试及旧流水",
+        "expected": {
+          "reconfirm": true,
+          "remaining": 4,
+          "legacy": "reconciliation_required",
+          "consumed": 10,
+          "termsChanged": 409
+        },
+        "actual": {
+          "reconfirm": true,
+          "remaining": 4,
+          "legacy": "reconciliation_required",
+          "consumed": 10,
+          "termsChanged": 409
+        },
+        "evidence": "checkout-ui zh/en + checkout-consent + credit-trace draw",
+        "status": "passed",
+        "differences": {},
+        "missing": []
+      },
+      "A15": {
+        "parameters": "USD 分，最低 2000、上限 5000、30 天周期、冻结 720h、非法参数、停付与恢复",
+        "expected": {
+          "held": 1999,
+          "batched": 2000,
+          "badInput": false,
+          "before720": false,
+          "at720": true,
+          "rehearsalHeld": 1999,
+          "rehearsalBatched": 2000,
+          "overLimitRejected": true,
+          "cycleRejected": true,
+          "stoppedSendRejected": true
+        },
+        "actual": {
+          "held": 1999,
+          "batched": 2000,
+          "badInput": false,
+          "before720": false,
+          "at720": true,
+          "rehearsalHeld": 1999,
+          "rehearsalBatched": 2000,
+          "overLimitRejected": true,
+          "cycleRejected": true,
+          "stoppedSendRejected": true
+        },
+        "evidence": "test-affiliate-policy · 719:59:59 / 720:00:00、同策略演练与结算、停付拒绝",
+        "status": "passed",
+        "differences": {},
+        "missing": []
+      },
+      "A16": {
+        "parameters": "停新付款、同流水争抢、私有下载、坏凭证，USD 分",
+        "expected": {
+          "channels": 1,
+          "ledger": 11400,
+          "paid": 15200,
+          "closing": -3800,
+          "unauthorized": 403,
+          "lookupWhileStopped": true,
+          "duplicateRejected": true,
+          "mismatchRejected": true
+        },
+        "actual": {
+          "channels": 1,
+          "ledger": 11400,
+          "paid": 15200,
+          "closing": -3800,
+          "unauthorized": 403,
+          "lookupWhileStopped": true,
+          "duplicateRejected": true,
+          "mismatchRejected": true
+        },
+        "evidence": "PG A16 competing / audit + UI A16 private download / independent reconciliation",
+        "status": "passed",
+        "differences": {},
+        "missing": []
+      },
+      "A17": {
+        "parameters": "2024-10 同码，2025-01-01 与 02-02 注册，02-03 付款",
+        "expected": {
+          "january": 0,
+          "february": 1,
+          "januaryCutoff": "2025-01-31",
+          "februaryCutoff": "2025-03-04",
+          "sameCode": "TEST"
+        },
+        "actual": {
+          "january": 0,
+          "february": 1,
+          "januaryCutoff": "2025-01-31",
+          "februaryCutoff": "2025-03-04",
+          "sameCode": "TEST"
+        },
+        "evidence": "PG payment-window · A17 linked.check",
+        "status": "passed",
+        "differences": {},
+        "missing": []
+      },
+      "A18": {
+        "parameters": "LINK77 回跳及重登，另测 TEST 跨两个 Chrome 上下文重复绑定",
+        "expected": {
+          "reason": "already_bound",
+          "source": "LINK77",
+          "timeChanged": false,
+          "deviceRebindsRejected": 2,
+          "deviceCode": "TEST",
+          "deviceRegistration": "2025-02-02"
+        },
+        "actual": {
+          "reason": "already_bound",
+          "source": "LINK77",
+          "timeChanged": false,
+          "deviceRebindsRejected": 2,
+          "deviceCode": "TEST",
+          "deviceRegistration": "2025-02-02"
+        },
+        "evidence": "SQL signup_source · another login + referral 8–15 + test-affiliate-devices 两个 Chrome 上下文",
+        "status": "passed",
+        "differences": {},
+        "missing": []
+      },
+      "A19": {
+        "parameters": "1 人首购和复购 3 次，另 1 人期外首购",
+        "expected": {
+          "registrations": 2,
+          "buyers": 1,
+          "orders": 4,
+          "lateCommission": 0,
+          "lateFulfilled": true
+        },
+        "actual": {
+          "registrations": 2,
+          "buyers": 1,
+          "orders": 4,
+          "lateCommission": 0,
+          "lateFulfilled": true
+        },
+        "evidence": "PG payment-window · online.traffic / late.check / bill + UI A19",
+        "status": "passed",
+        "differences": {},
+        "missing": []
+      },
+      "A20": {
+        "parameters": "注册起 0、2591999、2592000、2592001 秒，渠道成功",
+        "expected": {
+          "commission": "1/1/0/0",
+          "fulfilled": 4
+        },
+        "actual": {
+          "commission": "1/1/0/0",
+          "fulfilled": 4
+        },
+        "evidence": "PG payment-window · purchases.check 1/4/5/6",
+        "status": "passed",
+        "differences": {},
+        "missing": []
+      },
+      "A21": {
+        "parameters": "期内建单期外付、迟到重送、缺渠道时刻，逆序三单",
+        "expected": {
+          "credits": 30,
+          "commissionMinor": 7600,
+          "missing": "Payment recorded; commission requires evidence",
+          "outsideCommission": 0,
+          "lateNotificationCommission": 1,
+          "duplicateGrants": 0
+        },
+        "actual": {
+          "credits": 30,
+          "commissionMinor": 7600,
+          "missing": "Payment recorded; commission requires evidence",
+          "outsideCommission": 0,
+          "lateNotificationCommission": 1,
+          "duplicateGrants": 0
+        },
+        "evidence": "PG payment-window · outside / missing / cutoffFirst + HTTP payment fact inbox",
+        "status": "passed",
+        "differences": {},
+        "missing": []
+      },
+      "A22": {
+        "parameters": "最后一秒，窗口后退款，未付与已付，USD 分",
+        "expected": {
+          "paidBalance": -3800,
+          "receiptChanged": false,
+          "windowReset": false,
+          "unpaidReversed": true,
+          "maturityChanged": false
+        },
+        "actual": {
+          "paidBalance": -3800,
+          "receiptChanged": false,
+          "windowReset": false,
+          "unpaidReversed": true,
+          "maturityChanged": false
+        },
+        "evidence": "PG payment-window · A22 signed refunds / afterPaid",
+        "status": "passed",
+        "differences": {},
+        "missing": []
+      },
+      "A23": {
+        "parameters": "8 注册，复购全退，USD 注册/人数/单数/净额/佣金",
+        "expected": {
+          "before": "8/2/3/275/110",
+          "after": "8/2/2/180/72"
+        },
+        "actual": {
+          "before": "8/2/3/275/110",
+          "after": "8/2/2/180/72"
+        },
+        "evidence": "PG payment-window · A23 campaign / adminReport HTTP",
+        "status": "passed",
+        "differences": {},
+        "missing": []
+      },
+      "A24": {
+        "parameters": "双历史基线，改规两次，旧单退款、期内复购、角色切换",
+        "expected": {
+          "oldPercent": 20,
+          "newHours": 720,
+          "anonymous": 401,
+          "crossRole": 403,
+          "historicalReplay": "shared/dedicated",
+          "repeatRateBps": 4000,
+          "languages": "zh/en"
+        },
+        "actual": {
+          "oldPercent": 20,
+          "newHours": 720,
+          "anonymous": 401,
+          "crossRole": 403,
+          "historicalReplay": "shared/dedicated",
+          "repeatRateBps": 4000,
+          "languages": "zh/en"
+        },
+        "evidence": "PG A24 pre-upgrade / affiliate-policy legacy + SQL historical replay + UI zh/en sign-out",
+        "status": "passed",
+        "differences": {},
+        "missing": []
+      }
+    }
+  }
+]

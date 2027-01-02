@@ -1,4 +1,45 @@
 # 项目进度
+## #17 临界订单跨期退损（2026-12-30）
+
+- 当前树与本地 integration/whatsfate-v3.2 1efda2a 对齐。红测发现满 720h 无佣金的订单，已核拒付后迟到的开案仍未决，客服无复算按钮。20261230050000 在签名事件入口对无佣金订单使用渠道成功时刻检查下界，保留同票终态、金额、币种和时间验证。仅处理新投递，历史未决未回填。达人页原只显示日期，现中英刷新可见成熟秒。
+- ./init.sh 和 NODE_PATH 指向隔离 pglite 0.6.4、pg、playwright-core、esbuild 的 node scripts/test-payment-window.mjs 通过。再设 REFUND_PG_BIN 为本地 PG 18.4 bin，ORDER_UI=1 SUPPORT_UI=1 同脚本通过。Chrome 390px 中英错误重试、切换权限、刷新、回单及 23:59:59 UTC，期间一次刷新超时，原设置重跑通过。临时 Unix socket 集群创建 anon/authenticated/service_role BYPASSRLS 三角色（仅 service_role 有 BYPASSRLS），node scripts/test-affiliate-batch-race.cjs <socket目录> <端口> 通过。
+- A09 双事务消费和受理各先一次，退款先则旧批 failed，提交先则 unknown 保留原号。签名环回 HTTP 先退后付、拒付先终态后开案、付款重送，10 积分归零且仅冲 3800 美分。A22 注册 2025-01-01 UTC，渠道 01-30 23:59:59 成功，跨期退损未付和已付各扣 10 积分、冲 3800，已付 15200 回单不变、结转 −3800，规则快照与成熟时刻不变。01-31 整点不计佣，早于付款的票据仍需核实。限本地合成，未连远程库、生产或真实资金，D01–D07 未签。
+
+## #16 部分退款及拒付（2026-12-30）
+
+- 87e8418 合入集成 6bff0ab。客服查询原单后凭渠道资料填写去重累计损失、剩余净额、费用候选和凭证，仅管理员、test_mode USD。迁移 20261230040000，原批积分按累计比例四舍五入，原批不足拒绝，未归因订单净额填 0。重叠范围需人工核实，服务器校验上下界，费用候选不可中途切换。均为隔离假设，D01–D07 未签，未连接托管服务或真实资金。
+- 红绿记录：缺少 RPC、390px 找不到累计损失输入、已核重叠仍冻结导致可用 −38 而非 −57，逐项修复。签名回环 HTTP 两次各退 25，冻结 10 分恢复至 7 再至 5，累计冲回 950 再至 1900 美分。原净额 95，半退按比例和保留费用分别剩佣 19 和 18，重送及同损拒付先终态后开案未重扣，原模拟回单不改，可用 −57 再至 −77。A22 原截止前一秒未付与已付回归保留，注册起 720 小时按渠道成功时刻。
+- 复验用 ./init.sh、#8 隔离依赖加 SUPPORT_UI=1 NODE_PATH 指向临时 node_modules 运行 node scripts/test-payment-window.mjs，Chrome 中英 390px 权限、差异拒绝、纠正、刷新。另临时安装 pg 和 @embedded-postgres/darwin-x64 18.4，运行该包 scripts/hydrate-symlinks.js，REFUND_PG_BIN 指向其 native/bin 运行同脚本，含 A09 两种锁序。仅合成身份、私有 socket 和本地 SQL，真实渠道费用、托管权限及完整跨端验收待复核。
+
+
+## #8 分范围规则提案与复核（2026-12-30）
+
+- 实现 616007c，合入本地集成 fe2a6de 后按序加载 37 个分销迁移与 #9，保留 #4 结转、#6 分享授权和 A17 跨月注册回归。迁移 20261229080000 复用设置命令、请求回执与财务审计，旧 save_rules 禁止直写，已存在的同参回执仍可重放。#9 迁移在缺少 #8 时保留固定 720 小时默认值。历史规则回归改用既存版本夹具，旧写入拒绝另测。
+- 本地合成红绿证据：公开命令从不支持提案到可提交、独立复核、同参重放、异参冲突和权限拒绝。A24 渠道时间恰在生效点的复购按 4000 基点，旧单仍保留旧版。注册起默认 720 小时，不含终点。另用合成 744 小时版本验出原固定截断，修复后第 720 小时按 3500 基点，第 744 小时不计佣，旧快照不改。
+- A15 客户端传 0 曾让 USD 19.99 入批，修复后被拒。以事务合成时钟验证冻结截止前一秒 19.99、整点 20 入批。模拟开关关闭拒绝送款，打开后可模拟核销，周期内和超限均拒绝。周期按上个已模拟付款批次的创建时刻起算，限额按单批，达人版本优先于全局，均为隔离测试假设，D01–D07 待签。
+- 本地复验用 Node 26 和 Chrome。先运行 `./init.sh`、`node scripts/test-affiliate-operations.cjs`（29 项），再运行 `d=$(mktemp -d) && npm install --prefix "$d" @electric-sql/pglite@0.6.4 esbuild@0.28.2 playwright-core@1.66.1 && POLICY_UI=1 NODE_PATH="$d/node_modules" node scripts/test-payment-window.mjs`。含 A06/A17/A21、支付事实、设置、财务、旧限期及成熟期 SQL。后台中文 390px、英文 1360px，过期时间报错、换管理员、刷新恢复、独立审批通过。23514 为预期非法时间。
+- 浏览器运行实际后台组件、样式、命令 Edge 和 SQL，合成语言、认证、灰度及传输，签名支付走回环 HTTP。PGlite 单连接，未访问远程数据库、生产或资金。托管鉴权、并发、四端完整 A24 和正式参数签认待集成验收。
+
+- #8 集成复验（fe2a6de + 7cdbfc9）：./init.sh、29 项操作、POLICY_UI=1 全序 A06/A17/A21/A15/A24、拒自审、独立审批、旧入口拒写、中英后台均通过。私有 PG 18.4 依次加载分销及支付窗口迁移，设置、财务、旧限期、成熟、演练、报表、模拟回单 SQL 和 A04 双连接通过。周期起点和单批限额仅作模拟，未签认或放行。
+
+## #6 达人资格与长期链接（2026-12-30）
+
+- 已快进到集成 204eacd。沿用管理员账号搜索、保存命令及身份审计，新增目录资格预览，达人页和后台均需服务端 can_share 明确授权。迁移 20261229060000 保留受限环境的身份及历史试点成员为演练资格，解除灰度不会自动转正。正式转正需另行授权，未改候选期限、优先级或 D01–D07。
+- 红测：解除限制后演练码能换取 token，390px 合成接口下演练身份仍显示一个链接输入框。修复后本地 PGlite 0.6.4 合成 Auth/Profile、支付外壳加载分销迁移和 #9，依次运行 server/supabase/tests/affiliate_{identity,attribution_deadline,partner_access,admin_settings_command}.test.sql 均通过。A05 覆盖非管理员、灰度拒绝、手填与链接、老客回跳、暂停及终止，两个注册保留同一财务身份。
+- 按下方 #9 命令运行 scripts/test-payment-window.mjs，A17 以 2024-10-01 的同码两次访问、真实绑定后模拟 2025-01-01 和 02-02 两个 Auth 注册时刻，02-03 同一渠道成功时间各发 10 分，佣金分别 0 和 1 笔；A06/A21 与原支付事实 SQL 通过。
+- ./init.sh、referral 19、admin access 6 通过。本地 Chrome 390px 实际组件和样式、合成会话及 API，中英 18 项状态与错误展示、6 项刷新及重试通过。未连接托管服务，完整四端及签认后灰度范围待集成复验。
+
+## #9 签名支付通知（2026-12-30）
+
+- 基线 d0058bd，./init.sh 通过。Node 26 复验 `d=$(mktemp -d) && npm install --prefix "$d" @electric-sql/pglite@0.6.4 && NODE_PATH="$d/node_modules" node scripts/test-payment-window.mjs`。仅随机回环 HTTP，合成 Auth/Profile 和 Supabase 传输适配，真实 Edge 处理、支付与分销 SQL，内存库串行执行。
+- A21 红→绿，注册起第 720 小时佣金 1→0，仍到账 10 分，起点和结束前 1ms 迟报均 1 条，缺时刻待核。A06 失败后成功、账本故障 500 后重传、迟到取消、异参 409，单笔仅一次发分及佣金。首报 USD 100 报成 0.01 从 200 改为 409，零发分。原 payment fact SQL 全过，调整合成注册与复购日期以保持期内。
+- 范围为 AFFILIATE_ENABLED=true 的 test_mode，未改旧关闭分销路径、生产限制、演练旧规则或签认 D01–D07。托管及双连接并发待集成验收。
+
+## #2 未送批次退款撤销（2026-12-30）
+
+- integration/whatsfate-v3.2 d0058bd。仅修改渠道事件 RPC 中的批次更新，保留试点检查。未送批次沿用 failed，释放整批并保留原明细、审批审计。已提交转 unknown，不改历史未知批次。
+- ./init.sh 通过。隔离 PostgreSQL 16（禁网络、48132 私有 socket，合成 Auth/Profile/payment_logs，测试库 restricted=false）运行分销迁移。affiliate_finance 新断言先报 unsent batch not released，迁移后通过，含 36−18、20 顺延、10 重建、拒绝旧页、重复事件与再审批。affiliate_refund_fact_guard、affiliate_dispute_event_order、affiliate_pilot_isolation 均通过。
+- A02 复验用空测试库执行 affiliate_finance.test.sql 到首次批准重放后结束 DO 并提交。会话 A 在事务内用 affiliate_batch_command 提交 approved 3600；B 调 record_affiliate_provider_event 退款 5000，pg_blocking_pids 确认 B 等 A 后提交 A。结果 unknown|3600|1|VERSION_CHANGED（原批、金额、锁定分录数、旧页重送）。现有模拟路径以批次 UUID 定位，独立出款参考号仍待付款任务。未改计佣规则、演练 UI 或签认 D01–D07。
 
 ## 分销整合版双版本发布（2026-12-28）
 
@@ -499,3 +540,313 @@
 - 在 Dodo Dashboard 归档临时商品 `pdt_0Nmb33Tux3u9tBMs4r6SC`。
 - 使用管理员账号对线上支付设置入口进行权限与视觉验收。
 - 通过人工法律审核确认支付、隐私和退款文案。
+
+## #3 A03 原单成熟后抵扣（2026-12-30）
+
+- 基线 integration/whatsfate-v3.2 d0058bd。隔离 PostgreSQL 私有 socket 53471，合成 Auth、profiles、payment_logs，按序加载 affiliate 迁移，测试库 restricted=false。仅在同等隔离环境运行 server/supabase/tests/affiliate_maturity.test.sql，事务回滚。
+- 红灯依次为可付 1800 而非 3600、3500 门槛制单失败、只修金额后提前占用退款导致到期净额 3600 而非 1800。迁移 20261229030000 同步检查余额、汇总与占用的 mature_at，保留历史。绿灯为首批 USD 36，第二单到期 USD 18，重放刷新仍两批且可付 0。
+- 空库重放及 affiliate_maturity、affiliate_finance、affiliate_rehearsal SQL 通过，./init.sh 和 29 项客户端操作回归通过。未覆盖浏览器、托管部署或真实资金。原函数谓词变化会中止迁移，集成需复验。仅处理成熟扣减，不改变注册计佣窗口，不签 D01–D07。
+
+- #6 集成复验（204eacd + b5dacb8）：./init.sh、referral/admin access、PGlite 支付 A06/A17/A21 和事实 SQL 通过。另用私有 socket PostgreSQL 18.4 合成 Auth（JWT sub、profile、积分邀请触发器）及支付外壳，按文件名重放全部 affiliate 与 #9，解除测试库限制后 identity、attribution_deadline、partner_access、admin_settings_command 通过。未复跑浏览器。
+
+## #4 A04 已付冲回结转（2026-12-30）
+
+- 本地 integration/whatsfate-v3.2 204eacd 已含 #3，收尾 fast-forward 检查无新增。复用现有按达人加锁、净额校验及占用，不另记冲回。20261229040000 保持模拟 USD 制单边界，统一可付与应付的环境，并限定同币种同环境的未决阻断。确认模拟付款时记录 paid_at，旧日期未知留空，不回填创建时间。
+- 红灯依次为已付日期缺失、合成异环境分录使 USD 20 变 26、异范围冻结阻止制单。绿灯为已付 40 全退后加 10 结转 −30，事务内加 30 至零仍拒绝，回滚后加 50 得 20。两连接用 pg_blocking_pids 确认等待，首笔提交后另一笔拒绝，刷新仅一张新草稿且可付 0，原已付整条记录（含日期和凭证引用）不变，另一达人仍有 40。
+- 复验仅用一次性 PostgreSQL 18 私有 socket，合成 auth.users、自动建 profiles（默认 user）、payment_logs，按序加载 *affiliate* 与 20261229090000，隔离库 pilot restricted=false。安装 pg 8 后执行 NODE_PATH=<隔离依赖>/node_modules node scripts/test-affiliate-carry.cjs <绝对socket目录> <端口>，连接 postgres 库，双事务会提交合成数据。另在空库重放，A04、affiliate_finance、maturity、rehearsal、reports、simulated_receipt SQL、客户端操作 29 项及 ./init.sh 通过。
+- 未改注册起按渠道成功时间 [0,720h) 的 #9 规则。无 UI 改动，未验浏览器、托管环境或真实资金。迁移依赖既有函数谓词，变化时中止。D01–D07 待签。
+
+- #4 集成复验（31cf80c + 94af55f）：新建私有 PostgreSQL 18.4，合成 Auth、profiles、支付表及 service_role 权限，按序重放全部分销迁移（#2、#3、#4、#6 后加载 #9）。#6 四组 SQL 与 finance、maturity、rehearsal、reports、simulated_receipt 通过。A04 双连接验证 −30、零拒绝、仅一张 20 草稿、旧回单不变。./init.sh、操作 29 项、原支付脚本及临时扩展至全部分销迁移的 A06/A17/A21 和事实 SQL 均通过。仓库支付脚本仍选载迁移，#8 合入时需保留 A17。
+
+## #5 A02 与 A10 的退款、送款互斥（2026-12-30）
+
+- 从 204eacd 快进至 integration/whatsfate-v3.2 fe2a6de。复用 #2 的批次行锁和撤批逻辑。红灯为先提交的回执缺 paymentReference。20261229050000 使 affiliate-commands 使用的 affiliate_batch_command 在锁内记录模拟批次 UUID，同参重放及已提交或未知冲突均返回原号。未修改历史回执。
+- PostgreSQL 18.4 禁 TCP、私有 socket 54505，预建 anon、authenticated、service_role BYPASSRLS。以 NODE_PATH=<隔离安装 pg@8 的 node_modules> node scripts/test-affiliate-batch-race.cjs <私有 socket 目录> 54505 复验。脚本创建并删除独立库，仅该库关闭 pilot 限制。注册后第 11 天渠道付款成功，40 天后通知，经 record_affiliate_payment_fact 履约、核净额、制单审批。每对事务用 pg_blocking_pids 确认等待。
+- 绿灯：退款先到则 USD 36 批次 failed，旧页 VERSION_CHANGED 无原号；提交先到则退款后 unknown，重放与重送冲突指向同号。双提交仅一个 applied，同请求并发另一个 replayed，重复退款刷新仍 unknown。./init.sh、29 项操作检查、test-payment-window.mjs 和 affiliate_finance、maturity、refund_fact_guard、dispute_event_order、pilot_isolation、rehearsal 六组 SQL 通过。合成基座补齐 auth.users.updated_at 和 service_role 读取 payment_logs、profiles 权限。
+- 范围限模拟 RPC。#19 双人复核与改户、#20 正式参考号与查款、托管环境及浏览器集成待验。未操作生产、真实资金或签认 D01–D07。
+
+- #5 集成复验（b9d9984 + 6fb47c4）：保留 #8 和 #5 两条功能记录。私有 PG 18.4 从空库按序应用 #4、#5、#6、#8、#9 等迁移。上述六组及设置、旧限期、报表、模拟回单共十组 SQL 通过。双连接退款先到拒旧额，送款先到维持原号，双提交及同请求重放、A04 通过。./init.sh、操作 29 项及 POLICY_UI=1 全序支付、审批及中英文回归通过。仍限隔离模拟，#19、#20 及正式签认待验。
+
+## #7 注册来源确认与一次归属（2026-12-30）
+
+- 从集成 fe2a6de 起步，快进至 b9d9984、373ef75。沿用未签 D01 的候选行为（有效手填优先，无效或暂停则回退有效点击，点击 30 天，意图最多 30 分钟且不延长点击）。20261229070000 只补充 prepare_signup 的公开码和来源，沿用限流、灰度与消费时资格检查。邮箱和社交入口共用中英确认，取消继续注册且不传意图。先部署迁移，旧响应缺来源时新客户端跳过绑定。未改变注册起默认 [0,720h) 按渠道付款成功时间判断的逻辑，固定归属不代表终身计佣。
+- 红灯为 RPC 缺少手填来源、取消仍返回令牌。复验命令为 ./init.sh、node scripts/test-affiliate-referral.cjs（20 项）及 NODE_PATH=<隔离依赖>/node_modules node scripts/test-payment-window.mjs（Node 26、PGlite 0.6.4）。后者重放分销迁移并运行 affiliate_signup_source.test.sql，通过公开 RPC、邮箱 profile 触发器和 OAuth 命令覆盖自购、暂停、无效回退、灰度拒绝、老客、换会话重试、注册时刻与来源不变；A17 同码跨月两人不同截止点、A21 支付边界及既有回归一并验证。
+- 本地 Chrome 390×844，Next /auth?mode=register&partner=LUNA88 刷新后手填 UNKNOWN，拦截合成来源及 Auth，中文确认提交含令牌、英文取消无令牌，模拟注册 400 后输入恢复。重登和换设备用独立 RPC 请求及客户端会话重载模拟，未连第三方 OAuth、托管库或真实资金。D01–D07 未签；手机原生确认框按钮语言随系统。迁移依赖既有函数文本，锚点变化会中止。
+
+- #7 集成复验（373ef75 + f89762c）：./init.sh、referral 20、operations 29、POLICY_UI=1 顺序迁移 A05/A17/A18/A21、A06/A15/A24 和中英政策面板通过。另在空白 PGlite 合成 Auth 复验 identity、attribution_deadline、partner_access 和同一 bind_signup 请求三次，均保持 LINK77 及 Auth 注册时间。先迁移再发客户端，未连真实 OAuth。
+
+## #10 A07 按单核费和更正（2026-12-30）
+
+- 本地 integration/whatsfate-v3.2 从 fe2a6de 快进至 b9d9984、373ef75，含 #9。原有管理员核净面板显示选单金额、费用和凭证，切单清空输入，已核单显式更正。沿用 verify_net、预期版本、模拟 USD、权限和请求回执。20261229100000 限定无冻结、无冲回且未被批次占用的已核订单，以原费率和到期时间追加佣金差额，审计保存操作者、请求和更正前后凭证与金额。不改注册起按渠道成功时间 [0,720h) 的默认规则。
+- 隔离 TDD 红灯为最新版本更正被 VERSION_CHANGED 拒绝、客户端未发送 correction、面板未显示原凭证。绿灯为合成 USD 100 手续费 6 更正至 5，净额 95，佣金和可付均为 38。未核可付 0，漏费、EUR 混入、越权、旧版和入批后更正被拒，重放仅一条更正审计，达人看不到凭证。
+- 复验用 Node 26、独立安装 @electric-sql/pglite@0.6.4，NODE_PATH=<隔离依赖>/node_modules node scripts/test-payment-window.mjs 含 affiliate_fee_review、command_verify_net、finance、maturity、A06/A17/A21 与政策回归。另跑 node scripts/test-affiliate-operations.cjs 30 项、./init.sh。临时 esbuild + Playwright Chrome 合成接口挂载实际面板、翻译与 CSS，中文 390px、英文 1360px 检查凭证、空值阻止、提交与刷新回调、无横向溢出。刷新数据和权限由 SQL 验证。
+- 未验托管环境或真实资金。已入批、退损、冻结不开放直接更正，凭证沿用引用。迁移依赖既有命令定义锚点，变化时中止。D01–D07 仍待签。
+
+- #10 集成复验（a164b83 + f2dd0cf）：./init.sh、operations 30、POLICY_UI=1 顺序迁移及支付政策、中英面板、fee_review 和 command_verify_net 通过。独立 PGlite 追加断言验证重放后仅一笔 +40 美分佣金差额、一次更正审计，漏费、混币、越权拒绝。#7 重放及三组身份 SQL 再过。限模拟，未签认。
+
+## #13 A14 套餐确认与积分消费明细（2026-12-30）
+
+- 起点 373ef75，先跑 ./init.sh 和隔离 test-payment-window.mjs，后快进合入 #7、#10 至 8af6641。红灯为未确认仍返回 200、消费 metadata 为空、充值页缺确认框及明细。真实入口为 /recharge → payment-checkout 和 divination-draw 使用的 consume_credits。
+- 20261229130000 迁移保留原订单空确认，服务端记录服务条款与退款政策日期、套餐、币种、价格、积分及确认时刻。更新法律文本时同步更新 nextjs/lib/checkoutTerms.ts 与 payment-checkout 的日期。旧确认不得取回不同版本的收银台。已签发的外部链接不在本地撤销范围内。
+- 保留分享奖励依赖的单笔 −10 流水，metadata.allocations 记录有序批次及扣量。原有不可还原消费标记 reconciliation_required，未猜测批次。充值页按 RLS 分页展示本人明细。隔离试验用 Node 26、独立 NODE_PATH 指向安装 @electric-sql/pglite@0.6.4、esbuild、playwright-core 的 node_modules 和本机 Chrome。
+- node scripts/test-credit-trace.mjs 验证先购后赠、同类 FIFO、3+3+4、余额 14→4、冻结不足回滚、幂等冲突和越权拒绝。node scripts/test-checkout-consent.mjs 以合成 Auth、PostgREST 和渠道适配器验证 401、旧版或换包 409、保存、重放与唯一键冲突分支。node scripts/test-checkout-ui.cjs 用本地实际组件和合成网络检查中文 390px、英文 1360px，覆盖错误、刷新清空确认、明细和历史待核。
+- 仅本地合成验证。未访问托管库、真实资金及生产，未代签 D01–D07。#9 仍为开放依赖，已集成本地实现，保持注册起 [0,720h) 按渠道付款成功时刻判定。
+- 8af6641 上最终 ./init.sh、上述三组 A14 及 node scripts/test-payment-window.mjs 均通过，含 A05/A18、A06/A21、A17、政策与费用 SQL。
+
+- #13 集成复验（8af6641 + e85cf36）：接续暂存合并，记录前索引与来源提交一致。./init.sh 及上列四组脚本通过。test-payment-window 按文件名顺序重放相关迁移至 20261229130000，签名支付重放、冲突、金额拒绝、政策和费用 SQL 均通过。旧版或换包 409，确认版本与时刻落库，中 390 / 英 1360 通过。3+3+4 扣 10，14→4，冻结不足回滚、跨用户不可见、越权扣分拒绝和历史待核通过。条款 2026-09-01、退款 2026-05-27 两端一致，需手动同步。已发外链无法本地撤销。仅隔离合成验证。
+
+## #11 注册窗口逐笔佣金（2026-12-30）
+
+- 从 8af6641 续做，115ca16 实现，c7cd164 合入本地 integration/whatsfate-v3.2 7f8bb35。20261229110000 仅对签名支付命中内置默认规则时使用注册窗口快照，保留已复核版本优先级、定制旧规则及历史快照。达人 /partner 显示注册、测试已核付费去重人数、首购或复购、比例和付款时间。
+- 隔离红灯：略过本票迁移，四笔合计 3800 而非 15200 美分，注册数缺失；原页面复购标签 0 而非 3。绿灯：签名 HTTP → 核净命令 → partner_overview，注册 2 人，1 人首购加三次复购，单笔 USD 100−5=95，40% 各 38。第二人窗口外首购正常履约。A20 注册起点及截止前一秒计佣，满 720h 和后一秒只履约，每笔成熟时间另从付款起算。A21 迟到、并发及换事件号重放、缺时间待核通过。其他达人不可见本单，费用凭证未泄露。
+- 合入后 ./init.sh、node scripts/test-affiliate-operations.cjs 30 项、ORDER_UI=1 POLICY_UI=1 NODE_PATH=<隔离依赖>/node_modules node scripts/test-payment-window.mjs 通过（Node 26、PGlite 0.6.4、esbuild、playwright-core、本机 Chrome）。真实达人页使用合成会话和 RPC 返回值，中英 390px 检查错误重试、刷新、四行标签及页面宽度；政策页中英 390/1360px 和支付、核费、成熟等 SQL 通过。
+- 仅本地模拟，未接托管库、生产或真实资金。迁移依赖既有函数文本锚点，变化时中止。首购标识沿用入账时快照，乱序跨单通知不追改旧标签。D01–D07 待签。
+
+### #11 乱序签名通知复验（2026-12-30）
+
+- 35214f9 上重现：UTC 2025-01-01 注册，先报 1 月 30 日 23:59:59 并核净 3800 美分，再报注册起点，首次和换事件号均 200 requires evidence，核净 invalid。旧顺序保护将等费率注册窗口与依赖顺序的旧规则一并拦截。
+- 20261229110001 保留旧规则、缺时间和冲突保护。签名支付遇到更晚的注册窗口订单可继续入账，在原事务按渠道时刻及同刻订单 ID 校正注册窗口首购标识，不改费率、成熟时间或账本。替代上一节关于乱序标签的限制。未自动处理历史已进入人工复核的记录。
+- scripts/test-payment-window.mjs 永久回归分别将恰满 720h 订单放在最先和最后通知。两组均三单 30 积分，起点首购、截止前一秒复购各 3800，合计 7600 美分，截止单无佣金，换事件号无重复。./init.sh、operations 30、ORDER_UI=1 POLICY_UI=1 支付窗口 A19–21 及 SQL、A14 test-credit-trace.mjs、test-checkout-consent.mjs、test-checkout-ui.cjs 均通过。依赖同上，仅隔离合成；已含本地集成 7f8bb35，未改集成树。
+
+- #11 集成复验（7f8bb35 + 3c7e6b4）：基线 init 和隔离支付 smoke 通过。合并后 ./init.sh、operations 30、ORDER_UI=1 POLICY_UI=1 顺序重放相关迁移至 20261229130000、A19–21、费用/政策/成熟 SQL、A14 三组及上述中英 UI 均通过。2025-01-01 UTC 注册，先报 1 月 30 日 23:59:59 后报起点并换事件号重放，720h 单先报或后报均三单 30 积分，起点首购、前一秒复购各 3800 美分，截止单零佣。另在内存中暂缓 110001 重现旧待核，补跑该迁移后 payment_logs 行不变、总积分 20、起点零佣且核净仍 invalid。历史待核需人工处理，文本锚点仍受上游函数变化影响。限本地模拟，未签认。
+## #14 A08／A09 普通整单退款（2026-12-30）
+
+- 工作树与本地 integration/whatsfate-v3.2 同为 7f8bb35，结束前 git merge --ff-only 确认无新增提交。#2、#13 在 GitHub 仍开放，本地已含撤批与消费批次实现。先跑 ./init.sh、隔离支付 smoke，红灯为缺 request_order_refund、结案和查询 RPC，无佣金全退被拦，浏览器找不到订单与退款。
+- /recharge → 订单与退款，按本人查看、申请和邮件申诉。20261229140000_order_refund.sql 以渠道付款成功至锁后受理时刻 [0,336h) 检查原购买批次，原子冻结可用额及佣金，沿 #2 撤销未送批次、保留已占原号。未决不自动释放。每单一个普通申请，驳回后复议走申诉。注册起 [0,720h) 的计佣资格不改。
+- Node 26，NODE_PATH 指向隔离安装 @electric-sql/pglite@0.6.4、pg、esbuild、playwright-core 的 node_modules。本轮 ./init.sh、node scripts/test-payment-window.mjs、node scripts/test-credit-trace.mjs、node scripts/test-checkout-consent.mjs、node scripts/test-checkout-ui.cjs 均通过。Chrome 合成接口挂载实际充值页，中文 390px 和英文 1360px 检查申诉、错误重试、冻结 10、刷新恢复和页面宽度。
+- REFUND_PG_BIN=<本地 PostgreSQL 17 bin 目录> node scripts/test-payment-window.mjs 也通过。脚本临时 initdb，仅 Unix socket，固定 UTC，结束即销毁。pg_blocking_pids 确认第二事务等待，两种顺序各仅一笔 −10。验 336h 前一秒与截止后、匿名和跨用户拒绝、冻结中断回滚、跨期消费其他批、重复驳回、无佣金整退。签名本地 HTTP 先退后付、乱序争议、重复事件，模拟核费 100−5 后佣金 38，全退结案重放余额 0，后续拒付不重复冲回。
+- 仅本地合成。close_order_refund 限 service_role 凭证结案，不发起退款。有佣金先沿用现有财务复核，无佣金需单一匹配的全额成功事实。复杂冲突留待人工核对。渠道事实测试启用本地 AFFILIATE_ENABLED，托管环境、客服后续工单、真实资金和生产均未验证，D01–D07 未签。
+
+- #14 集成复验（dd72d08 + 3eb4f39）：基线 init 和隔离支付 smoke 通过。合并后 ./init.sh、operations 30、ORDER_UI=1 POLICY_UI=1 支付窗口（PGlite）、REFUND_PG_BIN 临时 PostgreSQL 17.10 支付窗口、credit-trace、checkout-consent、checkout-ui 全通过。相关迁移顺序至 140000，含 110001。#11 乱序两组 30 积分及 7600 美分。#14 两种锁序各一笔 −10，中断回滚、跨期另批消费、重复驳回、权限、签名先退后付和乱序争议通过。另经 stdin 临时扩展 PG 测试，用同一订单 provider_paid_at 加 336h 前一秒和整点直接调用 private.can_request_refund 得 true/false，full 案申请时间回拨 40 天后全退重放及后续拒付仅冲回 3800 美分、账本净零。仅模拟申请时间跨期，未实跑资金结算，签认与人工复核限制同上。
+
+## #18 财务模拟制单（2026-12-30）
+
+- 起点 827493e，gh #1、#18 无评论，#4/#8/#11/#14 虽开放，集成树已有对应实现。开工 ./init.sh 和隔离支付 smoke 通过。红灯依次为截点前一秒仍入批、请求新增参数仍 HTTP 200、中文财务表单缺 cutoff_at。
+- 管理员 → 订单与测试结算 → 创建模拟结算批次。20261230060000_affiliate_settlement_cutoff.sql 要求 UTC 或带偏移量的截点和公司到账凭证编号，门槛按本批和生效政策取高。只取模拟 USD，锁定同组已成熟且无未决事件的已核分录，保留已知的成熟订单负项以防回拨截点绕过冲回。凭证只进管理员概览。命令按请求参数记指纹，回执含原批号及金额。原注册起 720 小时按渠道成功时间计佣的规则未变。
+- Node 26，隔离 NODE_PATH 安装 PGlite 0.6.4、esbuild、playwright-core、pg。./init.sh、node scripts/test-affiliate-operations.cjs 30 项、ORDER_UI=1 POLICY_UI=1 node scripts/test-payment-window.mjs。A01 36 撤批冲回 18，20 顺延、10 重建并再审批。A03 36 先入批，未成熟负项不抢扣，到期 18 仅一次。A15 1999 留存，2000 含 720h 整点，提前一秒及非法输入拒绝。Edge 本地合成 HTTP 非管理员 403、已支付后同参重放 200 原批、异参 409。中 390px 英 1360px 未决退款排除，2801 门槛报错、2800 成功、刷新保留凭证。
+- REFUND_PG_BIN 指向隔离 PostgreSQL 17.10，test-payment-window.mjs 临时 Unix socket 实例上另跑 test-affiliate-carry.cjs 和 test-affiliate-batch-race.cjs（参数为同实例 socket 目录和端口），负 3000、零顺延、并发一个 2000 草稿、原回单不变，批次竞态通过。ZIWEI_PILOT_TEST_DIR 指向含 PGlite 和 pgvector 的隔离安装，node scripts/test-affiliate-pilot-local.mjs 顺序迁移和环回签名场景通过。
+- 限本地合成，沿用 admin 权限。到账编号由财务填写，未接银行核验。旧调用方需补新字段，迁移依赖既有函数文本。未连远程库、生产或真实资金，D01–D07 未签，D05/D06 正式口径和托管验收待定。
+## #12 历史订单、原注册证据与跨期退款（2026-12-30）
+
+- 起点 dd72d08，./init.sh 和隔离支付 smoke 通过。5b5996a 增量迁移 20261229120000，5a9d2e4 合入本地 integration/whatsfate-v3.2 827493e，b7a0897 增加逐单规则显示及升级回归。#11 在本地已集成，GitHub 依赖仍 OPEN。
+- 红灯为非有限注册时刻被当成窗口外、恢复原证据并同步后仍有待核、管理页缺注册原因、达人旧单缺规则标签。现由签名 HTTP 入账，原 Auth 时刻空或非有限则履约 10 积分、零佣待核；管理员可查原因，达人不可见付款问题。合成恢复原证据后旧 sync_payments RPC 生成佣金并移除该待核，不补造时间。
+- A24 在 110000 之前用旧 finance 写核费、制单、批准、提交和模拟回执 SIMULATED-A24，再顺序升级至 140000。旧单和批次读回一致，原注册起第 720 小时前一秒复购按 40%，旧单全退回单不变。另测 20% 旧单在 40% 和 35% 两次复核生效后按 USD 95 × 20% 冲回 1900 美分。
+- A22 合成 UTC 1 月 1 日注册，1 月 30 日 23:59:59 渠道付款，2 月 2 日签名全退和复核各重放。已付批次 15200 美分原样保留，余额 −3800；未付另单 +3800 后退回 −3800 总余额，两笔原成熟时刻与快照不变，截止点另购仍只履约。
+- 合入后 Node 26，NODE_PATH 指向隔离安装 @electric-sql/pglite@0.6.4、playwright-core 和 esbuild。./init.sh、node scripts/test-affiliate-operations.cjs 30 项、node scripts/test-credit-trace.mjs、node scripts/test-checkout-consent.mjs、node scripts/test-checkout-ui.cjs 通过。ORDER_UI=1 POLICY_UI=1 node scripts/test-payment-window.mjs 使用本地 Chrome 和合成会话，达人中英 390px 重试、刷新、切换后旧回执和管理员入口消失，后台中文 390px 英文 1360px 复验待核原因、错误和刷新。
+- 只验证本地合成数据。未跑托管、真实出款或生产迁移，未签 D01–D07，尤其未设 D03 真实切换日期。仍依赖现有 job 函数文本锚点，改变时迁移中止；不回写旧结清或已完成任务。真实历史缺证需人工核对。
+
+- #12 集成复验（827493e + 6488e40）通过。合并前后 init、隔离支付 smoke，合并后 operations 30、A14 三脚本、双 UI 支付窗口和临时 PostgreSQL 17.10 双锁序通过。另取支付脚本建表和 migrate(false)、migrate(true) 连续执行，空合成基表无业务数据按序至 140000，clear_registration_review 已创建。升级路径保留 SIMULATED-A24，缺证两笔待核，恢复一笔同步后消项。A19–21 乱序、A22、A24 和 #14 均通过。
+### 2026-12-30 #15 客服匹配与结案
+- 本树基线与收尾 integration/whatsfate-v3.2 均为 827493e，含 #14（GitHub 依赖仍 open）。基线和收尾 ./init.sh、隔离 node scripts/test-payment-window.mjs 均通过。沿用注册起 720 小时按渠道付款成功时间，A19–21 回归通过。
+- /admin 支付页 → 退款客服。现有 admin 角色按待处理列表或站内订单 UUID 查原单，邮件人工录入当前账户邮箱和凭证编号。站内证据用原单、登录人和服务端受理时间。共享 #14 原子冻结，结案记录操作者与独立凭证。无转账，部分退款、拒付或冲突交财务。邮箱变更或特殊申诉须人工核对。
+- Node 26，NODE_PATH 指向隔离安装 @electric-sql/pglite@0.6.4、pg、esbuild、playwright-core。SUPPORT_UI=1 REFUND_PG_BIN=<本地 PostgreSQL 17.10 bin> node scripts/test-payment-window.mjs 通过。仅临时 Unix socket、回环 HTTP 签名 webhook、真实 SQL，Chrome 390px 中英文组件经本地 RPC 桥验证普通用户拒绝、错邮箱、受理、重载待办、驳回。红测依次捕获缺 RPC、邮箱未拦截、无队列、缺界面及渠道金额缺失。
+- A08/A09 双事务两种锁序、336h 前一秒及截止、跨期、先退后付和乱序争议通过。10 积分重复申请固定首次时间与证据，驳回两次余额 10，全退两次余额 0，本人订单可查结果。部分退 2500 分保持 pending，拒绝两种结案。退款后同损拒付仅冲 3800 分。node scripts/test-checkout-ui.cjs、test-credit-trace.mjs、test-admin-affiliate-access.cjs（均在 scripts/）通过。
+- 仅合成环境，未验证托管鉴权、真实邮件或资金，未操作远程库或生产，D01–D07 未签。后续集成复核跨票场景。
+
+- #15 集成复验（2d6ae78 + 3296ffe）通过。沿用 #12 分段升级并按序加入 20261230030000，空合成基表及旧批次升级均通过。./init.sh、PGlite 支付窗口、临时 PostgreSQL 17.10 同开 SUPPORT_UI=1 ORDER_UI=1 POLICY_UI=1 通过，含 A08/A09 两种锁序、签名 HTTP、重复驳回、全退、部分退冻结、A19–21、A22/A24。后台权限 6 项、A14 追溯及充值 UI 通过。仍限本地合成。
+
+- #18 集成复验。合入 #12 2d6ae78 后 A22 升级后测试缺制单依据报 22023，已仅补升级后调用，升级前 A24 保留原请求。再合入 #15 c0fa4d5，复跑 ./init.sh、operations 30、ORDER_UI=1 POLICY_UI=1 支付窗口含 A22/A24 及中英浏览器、隔离 PG 17.10 支付窗口及 carry、batch-race、pilot-local 顺序迁移至 20261230060000 及环回 HTTP 均通过。仅本地合成，限制见上方 #18。
+
+- #18 独立合并复验（c0fa4d5 + 398a088）。前后 ./init.sh、PGlite payment-window 通过，pilot-local 从 schema 顺序到 20261230060000 通过。operations 30 项、临时 PG 17.10 上 payment-window 同开 ORDER_UI、POLICY_UI、SUPPORT_UI 通过，含 A01/A03/A15、720h 边界、A24 旧回单、中文 390 英文 1360 未决退款隔离、错误和刷新。另在关闭临时实例前以连接的 host、port 跑 carry 和 batch-race，负 3000、零结转、单个 2000 草稿及竞态通过。
+- 临时 Node registerHooks 将 policy-ui 的 send 通过 127.0.0.1 随机端口转发给真实 Edge handler 和合成鉴权，单缺或双缺 cutoff_at、arrival_evidence 均 400，非管理员 403，改参 409，同参重放原批 2000 分。旧制单调用方须升级。仅模拟，凭证未核银行，D05/D06 待签认。
+
+- #16 独立集成复验（6bff0ab + 70cba89）。合并前后 ./init.sh、PGlite payment-window 通过。pilot-local 从 schema 顺序重放至 20261230060000（含 040000），签名回环通过。隔离 PostgreSQL 18.4 同开 SUPPORT_UI、ORDER_UI、POLICY_UI，A09 双锁序、A22 未付与已付、D04 两单分别冲回 USD 19/20、剩 USD 19/18、同损拒付去重、已付批次回单不变、#18 截止重放与退款隔离、中英 390px 客服差异纠正与刷新通过。batch-race 首跑 42P01，测试基表漏载退款依赖，仅同步 payment-window 的三项迁移后 batch-race 和 carry 通过。限本地合成，重叠仍需人工核实，费用方案未签认。
+
+### 2026-12-30 #19 独立复核和付款前核查
+- 起点 6bff0ab，./init.sh、隔离 payment-window 通过。d7e1bc9 后合入集成 tip 1efda2a（#16），迁移 20261230070000。/admin → 达人分销 → 订单与测试结算 → 独立复核与模拟付款。沿用合成 admin 双身份，列出收款版本、逐项正负金额、付款 ID、费用及到账依据。退回留原因，可同时更换模拟账户版本。旧无快照未送批只能退回重制，已送仍用原号。
+- TDD 红测先见自审成功、HTTP 缺摘要、改户重制仍为 v1、缺界面及布尔退回原因误收。合并后 --all-sql 另发现 #16 复核读权限不足及完整 schema 注册夹具缺邮箱。仅授 service_role 读取 order_losses 的 payment_id/refunds/disputes，夹具补合成邮箱。
+- Node 26，隔离 npm 前缀装 @electric-sql/pglite@0.6.4、@electric-sql/pglite-pgvector、pg、playwright-core、esbuild，NODE_PATH 指向该 node_modules。收尾 ./init.sh、node scripts/test-affiliate-operations.cjs 30 项、ZIWEI_PILOT_TEST_DIR=<前缀> node scripts/test-affiliate-pilot-local.mjs --all-sql 的 23 份 SQL 和环回 HTTP 通过。制单旧请求 400，A 自审 403，B 缺摘要 409、空白或布尔原因 400、有效批准 200，旧摘要送款 409。批次与概览用 service_role，鉴权为合成适配器。
+- node scripts/test-payment-window.mjs 在 PGlite 及 REFUND_PG_BIN=<PG 17.10 bin> POLICY_UI=1 ORDER_UI=1 SUPPORT_UI=1 下通过。批准后修改费用凭证阻止送款。Chrome 中 390 英 1360 自审禁用、切身份批准、改户退回、错误和刷新通过。A19–22 仍按注册起 720 小时和渠道成功时刻。用 test-refund-race.mjs 的 isolatedPostgres 创建只监听临时 socket 的实例，在支付脚本关闭前用该 host、port 执行 test-affiliate-carry.cjs，A04 通过。另建带三角色的临时实例运行 node scripts/test-affiliate-batch-race.cjs <socket> <port>，A10 改户先行旧页冲突、重制版本 2、退款两种锁序、争议撤批、双提交唯一原号和同请求重放通过。
+- 限制：改户是模拟批次退回时递增版本，不存真实账户。未访问远程库、生产或资金，未跑 Staging 脚本，仅适配调用和语法检查。D01–D07 未签，#5/#18 在 GitHub 仍 open，集成分支已含相关实现。
+
+- #19 集成复验（1efda2a + 2da635c）。init、operations 30、pilot-local --all-sql 顺序至 070000 共 23 SQL 与签名回环、自审 403 和独立批准、双引擎 payment-window、中文 390 英文 1360 改户退回刷新、batch-race 两锁序与原号重放通过。临时 PG 追加断言将已批准 basis 的 review、review_digest、approved_by、approved_at 置空，提交 conflict，退回重制有摘要。order_losses 的 service_role SELECT 恰三列，anon/authenticated 实读均 42501。仅合成。
+
+- #17 集成复验（dcbd21c + ad311ae）。init、operations 30、pilot-local --all-sql 顺序 030000 至 070000、双引擎 payment-window、临时 PG batch-race 均通过。A09 双锁序、A22 已付与未付跨期、720h 无佣金迟到开案已决、中英 390 刷新成熟秒、A10 两种锁序及无摘要旧批通过。限合成，新投递生效，旧未决未回填。
+### 2026-12-30 #22 达人中心
+- 基线和收尾 integration/whatsfate-v3.2 1efda2a，已含 #11、#16（GitHub 仍 open）。页头 → /partner → affiliate 的 me 与 partner_overview。迁移 20261230100000 在本人账单查询中附带分享资格，暂停保留历史、返回空码。页面校验两次身份一致，按账号重建。暂停在刷新或重新加载后反映，无实时推送。
+- Node 26，隔离 NODE_PATH 安装 @electric-sql/pglite@0.6.4、playwright-core、esbuild。本树先 ./init.sh 和 node scripts/test-payment-window.mjs。红测捕获 HTTP/RPC 缺 membership、320px 溢出、长链接输入缺失和负数币种不明确。收尾 ./init.sh、node scripts/test-affiliate-operations.cjs 30 项、ORDER_UI=1 node scripts/test-payment-window.mjs 通过。合成 Auth 和 pilot，回环 HTTP 真实 Edge 与 SQL，401/403、伪造 partner_id 不越权、签名支付与退款重放通过。
+- A12/A13 浏览器加载真实页面与样式，合成会话和账单响应。中英各 320/390/820/1360，64 字符推广码剪贴板失败可全选，重试、刷新、暂停无分享、空记录、切号旧回执及管理入口消失。1 月 30 日 23:59:59 UTC 的单据 3 月 1 日同秒最早可审核，FAQ 说明不代表到账，冲回及余额各 -USD 38.00。
+- A19 注册 2、已核 1 人、首购及三次复购共 USD 152；注册起 720 小时按渠道付款成功时间，截止及之后不计佣，期外首购发 10 积分。A20–22/A24、D04 回归通过。限本地合成，未验证托管、生产或真实资金，未签 D01–D07。迁移依赖已有函数文本锚点，变化时中止。应先升级 SQL 再更新页面，否则缺身份快照时页面拒绝显示。
+
+- #22 集成复验（283e893 + 5278957）。保留 time 元素及 UTC 秒、合并两组 ORDER_UI 断言。init、operations 30、pilot-local 全序至 100000、23 SQL 和回环、双引擎 payment-window、batch-race 通过。A12/A13 中英 320/390/820/1360 刷新、剪贴板失败手选、切号、暂停无链接、-USD 38.00、空态及 23:59:59 UTC，A19 四单一人、#17 与 A10 回归通过。限合成，暂停需刷新，先部署 SQL。
+
+### 2026-12-30 #20 出纳原号查款（A10/A11）
+- 本地 integration/whatsfate-v3.2 c9a2ce9 含 #19，GitHub 依赖仍 open。管理员 → 达人分销 → 订单与测试结算 → 独立复核与模拟付款。沿用 approved → submitted 锁内占用的批次 UUID。仅首次 applied 与原号一致时显示一次演练提示，重载、处理中、差异和未知只查原号。
+- 20261230080000_affiliate_payout_lookup.sql 在现有命令指纹中纳入 lookup。管理员概览返回结果和版本，原 finance RPC 在批次行锁下校验版本、原号、金额、币种、查款结论及凭证编号，沿用审计。查到成功保留回单，明确未扣款才释放并重新制单复核。旧在途批次首次查款版本为 0。历史已付回单保持不变。
+- 红测发现任意文字关单 HTTP 200、直接 RPC 仅凭回执即标成功、界面缺少占号和查款。隔离 Node 26，NODE_PATH 指向临时 npm 前缀的 node_modules，含 PGlite 0.6.4、pglite-pgvector、pg、esbuild、playwright-core。./init.sh 和 node scripts/test-payment-window.mjs 基线通过。收尾 node scripts/test-affiliate-operations.cjs 30 项，ZIWEI_PILOT_TEST_DIR 指向该前缀运行 node scripts/test-affiliate-pilot-local.mjs --all-sql，23 SQL 与回环签名 HTTP 覆盖 403、原号同参重放、异参冲突、错误凭证拒绝、差异锁定、明确未扣款后新号重制。
+- 临时 socket-only PostgreSQL 18，REFUND_PG_BIN 指向本地 bin 跑 node scripts/test-payment-window.mjs，注册起 720h 按渠道成功时刻、截止不计、A09 两锁序通过。node scripts/test-affiliate-batch-race.cjs 和 test-affiliate-carry.cjs（临时 socket 目录及端口）双提交一胜，退款和改户竞态、A04 原回单及 2000 分重制通过。
+- 仅本地合成，人工查款结论与凭证编号由获授权管理员录入，未连接银行核验真实性。未代签 D01–D07，未操作真实资金、远程环境或发布。旧调用端提交终态须升级补充查款字段。
+- 最新集成 c9a2ce9 收尾 ./init.sh、POLICY_UI=1 node scripts/test-payment-window.mjs 通过。中文 390、英文 1360 真实管理组件与样式、合成会话，首次占号，刷新只查原号，处理中重载，凭证金额不符报错仍锁定，录入正确原号、金额、币种和凭证后回单可见且不再允许送款。
+### 2026-12-30 #23 推广转化
+- 基线及收尾 integration/whatsfate-v3.2 c9a2ce9 已含 #22。真实 ?partner= → validate_candidate，签发成功写私有点击，浏览器随机 UUID 只落摘要。运营订单与测试结算及 /partner 共用 affiliate_finance 的角色范围和 FinanceLists。已核测试订单按币种、账户去重，部分退损取已核剩余净额，缺依据时净额待核，全退移出有效统计。未改变归属、佣金快照和付款规则。
+- Node 26，临时 npm prefix 安装 @electric-sql/pglite@0.6.4、@electric-sql/pglite-pgvector、esbuild、playwright-core，NODE_PATH 指向其 node_modules，ZIWEI_PILOT_TEST_DIR 指向 prefix。先 ./init.sh 和 node scripts/test-payment-window.mjs。红测见 HTTP 无 traffic、浏览器无访客标识、RPC 无 conversions、界面无统计区域及候选清理后点击 3→0。最终 ./init.sh，node scripts/test-{affiliate-referral,affiliate-operations,admin-affiliate-access}.cjs 各自运行 21/30/6 通过，node scripts/test-affiliate-pilot-local.mjs --all-sql 顺序到 110000、23 SQL 与回环通过。
+- ORDER_UI=1 POLICY_UI=1 node scripts/test-payment-window.mjs 通过。签名通知、复购全退重放 A23 注册恒 8，人数/单数/USD 净额/佣金 2/3/275/110 → 2/2/180/72 → 1/1/85/34。事务内 EUR 85/34 与 USD 190/76 分列。3 点击 2 访客清理后保留。回环 401/403 及伪造范围、达人中英 320/390/820/1360 错误重试、刷新净额 380→285、切号，运营中 390 英 1360 重载通过。A19–21 注册起 720 小时按渠道付款成功时刻含起不含止，A24 保留旧单规则。
+- 仅本地合成 Auth、PGlite 及浏览器，未接远程、生产、真实资金，未签 D01–D07。先迁移再部署前端，函数文本锚点变化会中止。仅回填尚存候选，已清理历史不可恢复。无标识只计点击，清存储或换设备会分作新访客，访客数不是实名人数。
+
+- #23 集成复验（c9a2ce9 + af67400）。合并前后 ./init.sh、隔离 PGlite payment-window 通过。合并后 referral/operations/admin-access 21/30/6，pilot-local --all-sql 顺序至 110000、23 SQL 与签名回环通过。ORDER_UI=1 POLICY_UI=1 中英达人 320/390/820/1360，运营中 390 英 1360，A23 注册恒 8，2/3/275/110 → 2/2/180/72 → 1/1/85/34，EUR/USD 分列，401/403、伪造范围、A24 旧单及复购通过。3 点击 2 访客清理后保留。另在 migrate(true) 前签发无 visitor_id 的 TEST 候选，临时断言升级后点击数等于存量候选且访客摘要数零，再签发旧请求只增一次点击。仅合成，历史已删除候选无法恢复，先迁移后部署。
+
+### 2026-12-31 #20 集成复验
+- a5743f8 同步 dc04bb3 得 048b33a，再以 --no-ff 合入。#1、#20 无评论，#19 已合入但票仍 open。两侧基线 init 与 payment-window 通过，同步及合入后 ./init.sh、referral/operations/admin-access 21/30/6、pilot-local --all-sql 23 项及签名回环、ORDER_UI=1 POLICY_UI=1 node scripts/test-payment-window.mjs 通过。
+- A10/A11 中文 390、英文 1360 独立复核、改户、占号后刷新和处理中只查原号，金额差异锁定、匹配回单，HTTP 覆盖重放、过期查款及明确未扣款。达人中英 320/390/820/1360。A23 注册 8，人数/单数/USD 净额/佣金 2/3/275/110 → 2/2/180/72 → 1/1/85/34。
+- 临时 PostgreSQL 18.4 仅 Unix socket，REFUND_PG_BIN 运行 payment-window，A09 双锁序、A19–21 注册起 720 小时按渠道成功时刻含起不含止、逆序通知及 A24 通过。batch-race 与 carry 通过，双提交一胜，A04 原回单不变、仅一笔 2000 分草稿。carry 使用 payment-window 全迁移夹具，补合成 auth.users.email_confirmed_at 和注册建档触发器并解除本地 pilot 限制。仅本地合成，查款凭证真实性依赖人工核实，未签 D01–D07，未触及生产或真实资金。
+
+### 2026-12-31 #21 独立付款核验与财务对账
+- gh 读取 #1 与 #21（无评论），原生依赖 #20 仍 open，代码已在基线及收尾 integration/whatsfate-v3.2 e1a94d1。独立 ./init.sh 通过。首次 smoke 缺 PGlite，临时 npm prefix 安装 @electric-sql/pglite@0.6.4、@electric-sql/pglite-pgvector、esbuild、playwright-core、pg、@embedded-postgres/darwin-x64，NODE_PATH 指向其 node_modules，ZIWEI_PILOT_TEST_DIR 指向 prefix，node scripts/test-payment-window.mjs 基线通过。
+- 红测依次出现未知回单动作、无独立匹配、损坏文件 400 未校验、界面无流水输入。迁移 20261231010000 复用 pilot 授权与私有回单，默认无人获任命。合成管理员须列入 private.affiliate_verifiers，不能为制单人、审批人、操作批次者、收款人或所选回单上传者。查款成功保留 paid_simulated，独立核验另记唯一流水、凭证摘要、人员与时间。旧批次不补造核验。流水在模拟域内去两端空格、统一大写后唯一。同参重放原结果，不重复记账。
+- 停新付款后仍查款及对账 2000 分，核实佣金减模拟已付等于期末未付，核验前后汇总一致。金额、币种、回单编号、摘要、回单 ID 差异拒绝。REFUND_PG_BIN 指向临时 18.4 bin（包内 hydrate-symlinks 后），Unix socket-only payment-window 两个 service_role 会话同步阻塞竞争，仅 TEST-016 成功，OTHER 返回 22023，A09 双锁序、A19–21 注册起 720 小时按渠道成功时刻含起不含止、A22/A24 历史回单通过。
+- 收尾 ./init.sh、operations/admin-access/referral 30/6/21、node scripts/test-affiliate-pilot-local.mjs --all-sql 顺序至 20261231010000、23 SQL 与签名回环 A11 明确未扣款及重放通过。ORDER_UI=1 POLICY_UI=1 node scripts/test-payment-window.mjs 覆盖达人中英 320/390/820/1360，运营中文 390 英文 1360 原号刷新、处理中、差异、查款成功后切 C，跨批 test-016 重复拒绝，TEST-017 对账并重载。真实 Edge handler 合成 Auth 与内存 Storage，下载 200，其他身份和撤管理员后 403，损坏对象 500。
+- 仅本地合成，未操作远程、生产、真实资金或签认 D01–07。先迁移再更新 affiliate-receipts-v2 与前端，函数文本锚点缺失会中止。文件完整性由服务核验，文件内容与渠道真实性仍依赖人工比对，未接银行。沿用管理员和所属达人下载范围，每次重新鉴权。
+
+### 2026-12-31 #21 集成复验
+- 干净 e1a94d1 与远端一致，#1/#21 无评论，依赖 #20 仍 open 但已合入。基线 ./init.sh 与临时 PGlite payment-window 通过，dde2811 已含基线，--no-ff 合入后按上节临时依赖与命令重跑，init、30/6/21、迁移至 20261231010000、23 SQL 与签名 HTTP 通过。
+- ORDER_UI=1 POLICY_UI=1 达人中英 320/390/820/1360、运营中 390 英 1360 通过。A11 原号占用一次、刷新、处理中、差异锁定、成功匹配，回环明确未扣款及重放。A16 跨批重复拒绝、独立对账重载、停付后 2000 分余额复算、下载撤权及损坏拒绝通过。
+- REFUND_PG_BIN 临时 PG 18.4 双连接仅 TEST-016 成功，OTHER 22023。A09 两锁序、A19–21 注册起 720 小时按渠道成功时刻含起不含止、逆序 30 积分与 7600 分通过。A22 退款后 15200 分原批次含回单不变，A24 升级前已付及两次改规后旧单按 20% 退款通过。仅本地合成，未签认、未接真实资金或远程业务环境。历史核验不补造，渠道真实性仍需人工核实。
+
+### 2026-12-31 #25 自定义演练及异常场景
+- gh 读取 #1、#25，均无评论，原生依赖 #17、#21 仍 open，已合入。起点及收尾本地 integration/whatsfate-v3.2 均 0009f0d，git merge --ff-only 无新增。前后 ./init.sh 和 payment-window 通过。按 #1 确认入口，红测固定 3600 而非 4000、改户动作无效、无结转、无异常查款、界面缺输入、空延时被接受和无演练时钟后逐项修复。
+- 20261231030000 只改演练表和演练函数。注册 UTC 零点，渠道成功偏移秒，模拟到期跳到冻结终点。只读正式 current_affiliate_policy(NULL,paid) 全局规则，默认 720 小时含起不含止，40%，不导入真实达人身份、凭证和订单。部分退款为净额折半的合成比例样例，拒付为累计全损。已分配冲回的来源锁定，明确未扣款终止该演练。先迁移再更新管理界面，沿用现有开关和成员权限。
+- 临时 npm prefix 安装 @electric-sql/pglite@0.6.4、@electric-sql/pglite-pgvector、pg、esbuild、playwright-core、@embedded-postgres/darwin-x64，NODE_PATH 指向该 node_modules，ZIWEI_PILOT_TEST_DIR 指向 prefix。node scripts/test-affiliate-pilot-local.mjs --all-sql 及追加 --production-baseline（只读本地 git 历史）分别通过 23 SQL、签名回环、旧回执重放。REHEARSAL_UI=1 node scripts/test-payment-window.mjs 以 Chrome 中文 390 英文 1360 实测组件接本地 RPC，拒权、费用错误后恢复、100−5 佣金 38、原号处理中重载通过。
+- 包内 hydrate-symlinks 后 REFUND_PG_BIN 指向 native/bin，node scripts/test-payment-window.mjs 临时 PG 18.4 仅 Unix socket，A02 提交先占号后退款仍锁原号、重复退款和旧版本拒绝，A04 −40+10→−30 再加 50 制单 20、双会话仅抵一次，A09 消费受理两锁序与签名乱序、A10 改户撤批、自审拒绝、独立审批和双提交一胜，A11 处理中、差异、查到成功或明确未扣款通过。仅本地合成，未签 D01–07、未接真实资金或远程业务环境，Staging 另验。
+
+### 2026-12-31 #25 集成复验
+- 干净 0009f0d 与 origin 一致，gh #1/#25 无评论，#17/#21 open 且已合入。基线 ./init.sh、payment-window 通过。a8e5cac 已含起点，--no-ff 合入，按上节临时依赖复跑 init、全量及本地历史基线各 23 SQL、签名 HTTP 和历史写入回放通过。
+- PGlite 演练界面中 390 英 1360 拒权、纠错、佣金 38 和处理中刷新通过。临时 PG 18.4 双连接 A02 先提交后退款保留原号、拒重复和旧版，A04 −40+10→−30 再加 50 制单 20、单次抵扣及原回单不变，A09 双锁序及乱序重放，A10 自审拒绝、独立审批、改户撤批和单次提交，A11 处理中、差异、成功和明确未扣款通过。注册后 2591999 秒计 4000 分，2592000 秒为零，A19–21 逆序 30 积分和 7600 分通过。
+- 仅本地合成，未操作远程业务环境、真实资金或签认。沿用上节全局规则和退款样例限制，Staging 待验，#24 单独集成。
+
+### 2026-12-31 #24 达人脱敏账单与财务审计
+- gh 已读 #1、#24，原生依赖 #21、#22 仍 open，四票均无评论，两个依赖的代码已在 integration/whatsfate-v3.2 0009f0d。起点干净，./init.sh 与 node scripts/test-payment-window.mjs 基线通过。临时 npm prefix 安装 @electric-sql/pglite@0.6.4、@electric-sql/pglite-pgvector、esbuild、playwright-core、pg、@embedded-postgres/darwin-x64，NODE_PATH 指向 prefix/node_modules，ZIWEI_PILOT_TEST_DIR 指向 prefix。
+- 逐步红绿见 partner_statement 未识别 400、audit_statement 越权未正确拒绝、中文按钮缺失、审计收款版本缺失。独立迁移 20261231020000 后再部署 affiliate-commands 与前端，未改写共享函数。每次下载按当前会话鉴权，复用现有管理员审计权限，未新增角色。模拟 JSON 按 UTC 和币种以最小单位整数字符串导出，达人仅本人分录与批次白名单，无 UUID、凭证、客户信息或链接。管理端保留审批快照中的收款版本，缺失的历史信息不补造。回单仍走私有接口，文件仅列摘要及核验关联。
+- HTTP 强传其他达人编号无效，非达人及达人越权审计 403，authenticated 直接 RPC 42501，service_role 合法审计成功。只读事务中四单合计 15200 分，已付后冲回一单 3800 分，USD 净分录 11400 减模拟已付 15200 得期末 -3800，审计逐币重算一致。临时 PostgreSQL 18.4 包内 hydrate-symlinks 后 REFUND_PG_BIN 指向 native/bin，Unix socket-only payment-window 通过 A09 双锁序、A16 停付查款和并发仅一个流水、A19–21 注册起 720 小时按渠道成功时刻含起不含止、A24 旧单两次改规后按 20% 退款。
+- node scripts/test-affiliate-pilot-local.mjs --all-sql 至本迁移，23 SQL 及签名 HTTP 通过。operations/admin-access/referral 31/6/21 与 batch-csv 通过，包含身份切换后丢弃账单及回单响应。仅本地合成，未签 D01–D07、未操作生产或真实资金。全量 JSON 一次读取，仅验证演练规模，渠道真实性仍需人工核实。
+- 收尾 git merge --ff-only integration/whatsfate-v3.2 已是最新 0009f0d，./init.sh 与 ORDER_UI=1 POLICY_UI=1 node scripts/test-payment-window.mjs 通过。达人中英 320/390/820/1360 下载、断网重试、刷新、长链接手动复制、FAQ、切账号，管理端中 390 英 1360 原号处理→凭证差异→成功、重复流水拒绝、重载后审计 TEST-017 与回单摘要相等、登出删除回单及审计入口通过。回单合成存储损坏 500、他人和撤权 403。
+
+### 2026-12-31 #24 同步 #25 集成
+- 94e901f 起点 ./init.sh 和 payment-window 通过，合并本地 integration/whatsfate-v3.2 1240d86。仅进度及清单冲突，核对双方记录保留，payment-window 自动合并保留演练及账单测试。沿用 #24 临时依赖，合并后 ./init.sh、operations/admin-access/referral 31/6/21、batch-csv 通过。
+- node scripts/test-affiliate-pilot-local.mjs --all-sql 及追加 --production-baseline 两轮均按序执行 20261231020000 账单、20261231030000 演练，各 23 SQL 和签名 HTTP 通过，本地历史写入回放通过。REFUND_PG_BIN 临时 PG 18.4 payment-window 通过 A02/A04/A10 单次提交与抵扣、A09 双锁序、A16 单流水及期末 11400−15200=−3800 分，A19–21 注册起 720 小时按渠道成功时刻和 A24 旧规回归通过。
+- ORDER_UI=1 POLICY_UI=1 REHEARSAL_UI=1 node scripts/test-payment-window.mjs 一次通过中英演练、达人 320/390/820/1360、管理中 390 英 1360，含差异处置、审计下载、刷新和登出清除入口。仅本地合成，未签认、未接真实资金或生产，沿用双方演练规模和数据限制。
+
+### 2026-12-31 #24 集成复验
+- 干净 1240d86 与 origin 一致，gh #1/#24 无评论，依赖 #21/#22 open 且已合入。基线 ./init.sh 和 payment-window 通过。5e67dbc 已包含该 tip，--no-ff 合入后沿用上节临时依赖，init、operations/admin-access/referral 31/6/21 和 batch-csv 通过。
+- --all-sql 及追加 --production-baseline 本地历史两轮均先 20261231020000 账单后 20261231030000 演练，各 23 SQL、签名 HTTP 通过，历史写入回放通过。临时 PG 18.4 双连接 A02/A04/A10 单次提交和抵扣、A09 两锁序、A16 单流水通过。强传他人编号仍仅本人脱敏账单，非达人下载与达人审计 403，authenticated RPC 42501，service_role 管理审计重算 USD 11400−15200=−3800 分。A19–21 注册起 720 小时按渠道成功含起不含止，逆序 30 积分与 7600 分，A24 两次改规后旧单按 20% 退款通过。
+- ORDER_UI、POLICY_UI、REHEARSAL_UI 同开通过中英演练、达人 320/390/820/1360、运营中 390 英 1360，覆盖断网恢复、刷新、差异、重复流水、审计和登出，私有回单撤权与损坏拒绝通过。仅本地合成，未操作远程业务环境、资金或签认。全量 JSON 仅验演练规模，渠道真实性和 Staging 待验。
+
+### 2026-12-31 #26 测试员差异导出与本地验收
+- 新工作树与本地 integration/whatsfate-v3.2 同为 4efec13。gh 读 #1、#26（无评论），原生依赖 #23/#24/#25 open、无评论，代码已含。基线 ./init.sh、PGlite payment-window 通过。TDD 经协调确认接口，逐次红绿覆盖 38→37、漏项/跳过、整轮重跑及多出付款。补 A04 恰好抵清拒绝制单及测量输出。
+- 第一轮本地 PG、UI、辅助契约通过，pilot-local 因漏设临时 ZIWEI_PILOT_TEST_DIR 中止，未算通过；设置后两基线各 23 SQL 及签名 HTTP 通过。同步集成仍为 4efec13。19c6687 完整复跑 init、checkout-consent/credit-trace/checkout-ui、referral 21、operations 31、admin 6、batch CSV、PG 18.4、四 UI 开关、双基线 SQL 各 23 及回环签名、报告器 4/4 通过。A04 实测 4000→3000→2000 分，零额无批次；A19–21 按渠道成功时间注册起含首不含尾 720 小时。空模板退出 1，24 项 untested。
+- docs/affiliate-acceptance.md 含重跑与 #27 空模板，affiliate-acceptance-local.json 逐项实测本地 24 passed，输出节选见同名 txt。A04 直接取回执测量，其余由测试员按断言登记。CLI 不鉴定证据真实性。组件使用模拟身份，本轮不证明托管权限、真实渠道或资金；#27 需最终 SHA 独立托管复验，D01–07 未签，未部署。
+
+### 2026-12-31 #26 集成复验
+- gh #1/#26 无评论，原生依赖 #23/#24/#25 open，代码均在干净的 4efec13，origin 同步。基线 init 与 payment-window 通过，确认 f7b56bc 包含该 tip 后 --no-ff 合入。按 docs/affiliate-acceptance.md 临时依赖复跑 init、PGlite、PG 18.4、checkout 三项、referral/operations/admin 21/31/6、CSV、报告器 4/4。两套本地基线各 23 SQL 和签名回环、历史写入回放通过。
+- 独立对照 #1 与 19c6687 报告。A01–04 finance 撤批重审、陈旧拒绝、maturity 分期、PG 并发保留原号及一次抵扣，A04 输出 4000/3000/2000 分及零额无批次。A05–09 注册候选、支付中断重试、净额 95 佣金 38、336h 受理与双锁序、争议不重冲。A10–11 双人改户失效、单指令及原号查款分支。A12–13 达人中英四宽度暂停、负值、空表、复制与脱敏下载。A14–16 换约和跨批、1999/2000 分及冻结 720h 整点、竞争单流水与审计 11400−15200=−3800。
+- A17 同码绑定后回填两注册时刻，A18 SQL 重绑拒绝保留 LINK77 与注册时刻，referral 模拟回跳。A19–21 渠道成功注册起 0/2591999/2592000/2592001 秒计佣 1/1/0/0，逆序 30 积分及 7600 分。A22 退款保留到期时刻、规则与回单，A23 8/2/3/275/110 → 8/2/2/180/72，A24 旧单两次改规后按 20% 退款及复购。四 UI 开关同开通过，客服中英 390、达人中英 320/390/820/1360、运营与演练中 390 英 1360，含重载、错误和权限。
+- 示例重算 24 passed，A07 改 38→37 返回 1 且仅该行 failed，清空 cases 与文档空模板均返回 1、24 untested。比较器不校验各场景应有字段或证据真伪，除 A04 外为人工摘录。A18 所引断言未直接换浏览器标识或跨设备登录，A17 为合成时钟，组件模拟身份。仅本地，#27 需最终 SHA 托管复验并补换设备，未签认、未接真实渠道或资金。
+
+### 2026-12-31 #27 本地准备，托管 24 项均待验
+
+- 起点和收尾 integration/whatsfate-v3.2 均为 6b9ecee。gh 读 #1、#27 及原生依赖 #12/#26（open，均无评论）。先 ./init.sh 与 payment-window 通过。按已确认浏览器、签名 HTTP、隔离 PG、报告 CLI 逐项红绿。临时 npm prefix 首选 arm64 与 x64 主机不符，改为 darwin-x64 PG 18.4 并在临时目录执行 hydrate-symlinks。演练初跑缺政策依赖，换设备初跑缺本地 bind 命令传输，补充后通过。
+- 按 docs/affiliate-acceptance.md 完整复跑，checkout 三项、referral/operations/admin 21/31/6、CSV、旧报告 4/4。四 UI 开关通过中英演练、客服 390、达人 320/390/820/1360、运营财务中 390 英 1360、权限与断网重试、登出、回单损坏拒绝。A17 同一旧码两次注册，UTC 2025-01-01→01-31、02-02→03-04，02-03 支付分别 0/1。A18 两独立 Chrome 上下文与模拟登录令牌刷新重绑两次 already_bound，仍 TEST、02-02。A19–21 注册起 720 小时按渠道成功含首不含尾，逆序 30 积分、7600 分。A23 8/2/3/275/110→8/2/2/180/72，A24 旧单两次改规仍按 20%。
+- 两套 --all-sql 各 23 SQL，旧 Web 在新命令前后均写入重放，签名 v2 伪签 401、缺时刻与先退 400、成功与退款重复、异参 409，零发分。payoutsEnabled=false、simulationOnly=true，非模拟批次拒绝且零批次。默认无策略仍可做模拟。仅合成，不能据此证明托管或生产设置。
+- 3f5b9d5 同步集成已最新，复跑 init、smoke、test-affiliate-hosted 3/3（旧本地报告、篡改设备证据、缺注册证据、无保护等拒绝）、test-affiliate-access（五身份、写日志失败回滚、并发变化中止、原禁用与原工作区和缺行还原、拒绝未限制库）。test-affiliate-upgrade 共享 32544/32545、专用 32570/32574 阻塞退款只成功一次，旧 create/pay 逐字段重放、异参冲突、service_role SQL 与迁移前克隆旧读通过。REFUND_PG_BIN payment-window 32600/32601 A02 双序、A04 与 A10 交换胜方和重放，32600/32602 A09 两锁序，A16 单流水及审计 11400−15200=−3800 通过。
+- docs/affiliate-release-checklist.md 记录操作、放行与回退。仅本地离线验证，未接远程业务、未签认、未部署。最终受保护 Preview 项目与团队、配置和代码、五主体、模拟订单、直连 TLS、私桶与全库隔离均待核。受限库不支持公开注册及真实履约，缺安全入口保留未测，禁止关闭限制。授予 admin 不证明岗位隔离。托管登录、签名 HTTP、ACL 恢复及原始证据须另派复核，摘要不能证明真实性。D01–07、两人发布签认及额外授权未齐。
+
+### 2027-01-01 #27 集成准备复验
+- gh #1/#27 和依赖 #12/#26 均 open 无评论，依赖实现 2d6ae78、6b9ecee 在集成历史。干净基线与 origin 同为 6b9ecee，init、payment-window 通过，确认 bfcf451 已含该 tip 后 --no-ff 合入准备工作。
+- 按 docs/affiliate-acceptance.md 与 affiliate-release-checklist.md 用临时依赖复验 init、PGlite、checkout 三项、referral/operations/admin 21/31/6、CSV、报告 4/4 和托管报告守卫 3/3。权限日志写入失败回滚、原禁用/缺行/既有记录恢复、并发变更与非受限库拒绝通过。
+- PG 18.4 共享 33170/33171、专用 33207/33211 退款阻塞仅一次，旧 create/pay 回放、异参冲突、迁移前克隆回退读通过。两套各 23 SQL、旧 Web 前后写入及回退、回环签名 HTTP 冲突重放退款零发分通过。默认 payoutsEnabled=false、simulationOnly=true，拒绝非模拟批次。
+- 33012/33014 交换锁序验证 A02/A04/A10，33012/33015 A09 双序，A16 单流水余额 −3800 分。按渠道成功时刻，注册起 720h 含首不含尾，逆序 30 积分和 7600 分。A17 同码不同注册窗口，A18 两浏览器上下文重绑两次拒绝。
+- 四开关首次日志到 maturity 通过，续跑并行时达人切回账号等订单超时一次，后续通过，仍有时序风险。单跑两次演练金额匹配两处，限定 test-rehearsal-ui.cjs:53 精确核对 USD 100.00 / USD 95.00 / USD 38.00 整行。未改超时或业务。四开关同开完整复跑退出 0，演练及客服中英、达人 320/390/820/1360、运营财务中 390 英 1360 含权限、错误、刷新恢复通过。
+- #27 仍 blocked。仅本地合成与模拟身份，待受保护最终 SHA 托管 A01–24、真实权限恢复和隔离核验。D01–07、两人签认及额外授权缺，未部署。
+
+### 2027-01-01 PR #28 双轴修复与本地复验
+
+干净基线 4815e46，gh 读取 #1–27，先 init 与 payment-window 通过。业务提交 3557820 含最新 integration/whatsfate-v3.2 4815e46，远程同 SHA。临时依赖，未使用外部业务配置。按 docs/affiliate-acceptance.md 及放行清单从 01:40:25 UTC 复跑，详见 docs/affiliate-acceptance-local.json 末轮及同名 txt。八项证据如下。
+
+1. 规范 1。RefundOrders、CreditUsage 走 api/payment，SupportRefund 走 api/admin。迁移中浏览器曾发现 queryTable 残留，修正后 checkout 390/1360 与客服 390 中英通过，覆盖消费批次、退款失败重试、受理与重载。
+2. 规范 2。报告所列视图和注册确认提取 359 个类型化双语键，affiliateText 调 t 并替换动态参数。tsc、referral 21、operations 31、admin 6、CSV 通过。四开关同开，含演练中英、达人 320/390/820/1360、运营财务中 390 英 1360，拒权、切号、刷新、断网恢复与凭证损坏拒绝。
+3. 规范 3。_shared/checkoutTerms.ts 唯一定义日期和格式，Edge 独立按套餐取价。checkout-consent 旧版和错套餐 409，checkout-ui 核对 standard/USD/9.99/30，credit-trace 通过。
+4. 规范 4。affiliate-commands 两处共用 commandErrors。Settlement HTTP 权限、非法参数、幂等重放和冲突通过。
+5. 规范 5。compile-ui-css.cjs 共享 Tailwind 编译，客服及演练保留独立断言，演练三项金额精确匹配通过。
+6. 规格 1。先复现 1999 误入批及历史注册绕过门槛。仅新增 20261231040000/050000，共享 check_affiliate_batch。test-affiliate-policy 用同一复核策略在隔离事务改为全局对照，1999 顺延、2000 制单，超 5000 拒绝，周期内拒绝、30 天整放行，批准后调门槛拒绝送款。停付拒绝 pay/pay_unknown，处理中和不符均保留原号，原号成功，财务仍可核对。演练按当前全局策略检查制单和送款，按合成时间计算周期，未改历史回放或无策略模拟。
+7. 规格 2。修前 ok=true + pending 返回 0。修后即使保留有效证据，24 行 ok=true 仍全部 untested、退出 1。按仓库末轮固定必要字段，包含 A11 两种锁定、A15 719:59:59 与 720:00:00、A17 两个截止点及 A18 双上下文。旧轮按新要求 7 通过 17 缺测，新轮 24 通过，重导逐字节相等。
+8. 规格 3。A07 实际 37、预期 38 且缺 mixed，修前 untested 丢差异，修后 failed、missing=[mixed]、differences 含 38/37，退出 1。报告 CLI 7/7、托管守卫 3/3、权限恢复及并发变更中止通过。
+
+两套各 23 SQL，回环签名 v2 伪签 401、缺时刻和先退 400、重放及异参 409、零发分，旧 Web 前后写及回退、默认停付与仅模拟通过。PG 18.4 39162/39163 验证 A02/04/10 双序及单次抵扣，39162/39164 A09 双锁序，A16 单流水 11400−15200=−3800。共享 39418/39419、专用 39454/39461 阻塞退款一次、旧 create/pay 回放、异参冲突、克隆回退读通过。A17 同码不同注册期，A18 两次拒改。注册起 720h 按渠道成功 0/2591999/2592000/2592001 秒计佣 1/1/0/0，全部履约，逆序三单 30 积分 7600 分。A23 8/2/3/275/110→8/2/2/180/72，旧单两次改规后仍按 20%。
+
+#27 保持 blocked。本地断言由测试员录入，报告无法证明附件真实性。受保护 Preview 最终 SHA、托管权限与隔离、真实托管登录和安全注册履约入口仍待验。D01–07、双签及额外授权未齐，未部署、未推送、未签认，未接生产或资金。
+
+### 2027-01-01 独立集成复验 4815e46 + 5cb6f8c
+
+干净集成与 origin 均 4815e46，init、payment-window 通过后 --no-ff 合并。临时本地依赖按 docs/affiliate-acceptance.md 和放行清单复跑。对照 gh issue view 1 的验收表、末轮逐行参数及下列断言，未发现预期与本地算例冲突。金额看各行单位，A04 是冲回和结转的绝对分值。未复制实际值生成新轮。
+
+- 规范五项。CreditUsage、RefundOrders 走 api/payment，SupportRefund 走 api/admin。类型化 affiliateText 双语、共享 checkoutTerms、两处 commandErrors 和客服/演练共用 compile-ui-css 经源码与 init、checkout 三项、referral/operations/admin 21/31/6、CSV、Settlement HTTP 与浏览器验证。规格三项见 A15 策略和下述两项报告检查。
+- A01–04 finance、maturity SQL 与 test-rehearsal。36 撤批退半，20 顺延、10 重审 18；旧额 VERSION_CHANGED，退款一次，分期 36/18；已付冲回 40 抵 10 再加 50 得 20，零额无批，回执不变。PG 18.4 40606/40630 交换 A02/04/10 胜方，保留原号、抵扣一次。
+- A05–09 signup_source、identity、referral、test-payment-window 与 signed。LINK77 回退，自购暂停老客拒绝，候选未公开；500 后重放一次发分计佣，异参 409，成功时刻不变。fee_review 与 command_verify_net 核对 (100−5)×40%=38，未知费待核、混币拒绝。336h 前一秒受理、整点关闭，跨期冻结仅释放一次；40606/40631 消费与受理双锁序，先退拒绝、争议不重冲。
+- A10–13 rehearsal、policy UI 和 registration-orders UI。自审 42501、改户旧批失效、独立审批单指令。处理中和不符锁定，原号成功、未扣关闭。达人中英 320/390/820/1360 首购和三复购、暂停无复制、−USD 38、空表、手动复制、UTC、FAQ 无到账承诺及切号清除。
+- A14–16 checkout-consent、credit-trace、affiliate-policy 和 audit。换约 409，跨批消费 10 余 4，历史待核。同策略结算与演练 1999 顺延、2000 入批，超限与周期内拒绝，冻结 719:59:59 拦截、720:00:00 放行，停付阻止发送仍可查原号。竞争单流水，11400−15200=−3800，拒重、拒不符、拒越权下载。
+- A17–21 payment-window、devices 和 referral。旧 TEST 绑定后回填合成注册时钟，1/1、2/2 的截止为 1/31、3/4，2/3 计 0/1。两 Chrome 上下文模拟换登录两次 already_bound，仍 TEST、2/2，另测 SQL LINK77。两注册一买家四单，期外履约。注册起渠道成功 0/2591999/2592000/2592001 秒计 1/1/0/0，四笔均履约。逆序三单 30 积分 7600 分，晚通知按原时刻，缺时刻待核。
+- A22–24 payment-window 与 policy。末秒订单跨期退款，未付冲回、已付 −3800，原回单、成熟与窗口不变。8/2/3/275/110 减一复购 95/38 得 8/2/2/180/72。匿名与跨角色拒绝，新规复购 40%，两次换规旧单仍 20%。
+- 两基线各 23 SQL，签名 v2 401、缺时刻与先退 400、成功退款重放、冲突 409、零发分，旧 Web 前后写及回退，默认停付仅模拟。upgrade 共享 40666/40667、专用 40705/40709 阻塞退款一次、旧 create/pay 回放、冲突与克隆回退读通过。hosted 3/3，access 原权限恢复、并发变化及非受限库拒绝。
+- acceptance 7/7，重导逐字节一致，旧轮 7 通过 17 缺测，末轮 24 通过。逐个同时删除预期和实际的 122 个键均 untested。A07 缺 mixed 且 38→37 保留差异并 failed。反例：两边同改 37 仍退出 0。CLI 只核字段与一致性，无法鉴真或独立推导预期。附件多为人工摘录，A17 用伙伴创建时间与模拟注册，A18 模拟令牌，均不能证明真实链接签发和托管登录。#27 blocked，最终受保护 SHA、隔离与五主体、受限注册履约、托管全轮和权限还原待验。未部署、未签认、未接生产资金。
+- 四开关同开退出 0，演练中英、客服中英 390、达人中英四宽、运营财务中 390 英 1360，含刷新、切号、损坏凭证和权限。
+
+### 2027-01-01 PR #28 翻译入口复审
+
+- 5cb6f8c 干净起步，init 和 payment-window 通过。读复核报告及 CLAUDE.md:89，快进至已提交集成 c73a895 后复验。移除 affiliateText 布尔语种分支，所有 359 个 affiliate 词条通过 useLanguage 的 t 读取，非组件状态、金额、邮件注册和 OAuth 确认由调用方传 t。formatTranslation 只对译文做插值。两份词表键、非空值与占位符核对通过。
+- 红绿证据：checkout-ui 首轮找不到 hook 注入的 Test catalog，referral 中文手填确认误显示英文，客服移除外传 zh 后找不到订单号。修正后 checkout-ui 中 390 英 1360 同页往返切换，检查替换标题、消费记录、冻结 10 积分及重载。另用临时本地 Chrome 390、实际 LanguageProvider、模拟用户及订单，验证 zh→en→zh 的 URL、消费记录和已展开待退订单数量。referral 21、operations 31、admin 6、CSV、checkout-consent、credit-trace 通过。
+- 同步后 init、PGlite payment-window 及 SUPPORT_UI=1 ORDER_UI=1 POLICY_UI=1 REHEARSAL_UI=1 同开退出 0。演练中英、客服 390 中英、达人 320/390/820/1360、运营财务中 390 英 1360，含双设备重绑拒绝、切号、拒权、重试、回单与刷新。仅本地合成，未部署、未推送、未接生产与资金，#27 仍 blocked，托管与签认缺口不变。
+
+### 2027-01-01 独立集成复验 c73a895 + 207619a
+
+- 暂存工作区原有 CLI 版本缓存到临时目录，干净基线与 origin 一致。init、PGlite payment-window 通过后 --no-ff 合入 review tip，合并后 init 再通过。
+- 两语言 359 键集合、非空值、占位符和 t 逐键一致。临时 Chrome 390、真实 LanguageProvider、模拟未登录，zh→en→zh 每轮 359 项、URL 和 localStorage 均匹配。checkout-consent、credit-trace、checkout-ui 中 390 英 1360 往返切换、referral 21、operations 31、admin 6 和 CSV 通过。
+- SUPPORT_UI、ORDER_UI、POLICY_UI、REHEARSAL_UI 同开 payment-window 退出 0。演练中英、客服 390 中英、达人双语四宽、运营财务中 390 英 1360 通过。注册起 720h 左闭右开，截止通知先到或后到均履约 30 积分、计佣 7600 分。仅隔离本地合成数据，#27 托管仍 blocked，未部署、未签认、未接生产资金。
+
+### 2027-01-01 PR #28 A24 回单错误原地切换
+
+- 本地快进 e9926d0，离线 init 与 payment-window 通过。scripts/test-receipt-language.cjs 首轮复现网络错误切回中文仍显示英文，修正回单组件后再复现拒权提示旧译文。回单、明细改存翻译键和刷新失败或 CSV 成功标记，由当前 t 渲染。意外异常使用通用重试译文。
+- 本地 Chrome 使用真实组件与词表，模拟身份、语言上下文及响应。中英各起一次，请求中及完成后原地往返，网络错误、拒权、上传成功但刷新失败均通过。换号中迟到拒权不覆盖新账号，撤权后回单、下载与 CSV 隐藏，再换号只留查看入口。operations 31、admin 6、CSV、tsc、四开关同开 payment-window 通过，含演练、客服 390、达人四宽及运营财务中 390 英 1360。
+- 只读预检脱敏摘要及最小条件见 session-handoff.md。#27 blocked，托管 A01–24 全未测。本次无远程操作，未推送、部署、签认或接触真实资金。
+
+### 2027-01-01 独立合并 650cb29 与 A24 复验
+
+- bullhead 与远端集成起点 e9926d0 一致，保留外部 CLI 缓存。init、payment-window smoke 通过后 --no-ff 合入 285aec1，合并后 init 通过。
+- A24 网络及拒权提示请求中与结束后双向切换、撤权与换号通过。operations 31、admin 6、CSV、四 UI 同开通过。720h 左闭右开，截止通知先到或后到均 30 积分、7600 分。报告测试 7/7，已有样例重导逐字节一致。
+- PG 并发冻结、消费、付款及追加订单通过。共享与专用升级阻塞退款分别 49177/49180、49231/49244，旧 create/pay 重放、冲突、仅退一次与回退通过。两基线各 23 SQL，回环签名 HTTP、旧 Web 写入与回退通过。仅隔离本地合成，#27 blocked，托管 A01–24 仍未测，未部署、未签认、未接生产资金。
+
+### 2027-01-01 #27 独立 Preview 与受限本地准备
+
+- afd7706 离线 init 首次缺缓存，复制同基线 node_modules 后通过。NODE_PATH=/tmp/merge27.ajyOSK/node_modules，payment-window 回环 HTTP 和 SQL 通过。--restricted-only 在公开分享拒绝时先复现空 token，再以事务临时函数限定模拟达人，五身份两次绑定、打断回滚、重放、一笔佣金和零积分通过。未改云端或迁移。
+- 新 ref zctxvxmrscfmghtwbcpv。旧目标及冲突部署证明先红后绿。hosted + acceptance 13 项通过，包括本地 Chrome 五账号登录页，四端仍需实际成员手验。构建与入口见 docs/affiliate-release-checklist.md。保留独立分支与集成工作区已有 CLI 缓存变更。
+- #27 blocked。A01–24 托管全未测，CLI 来源、成员保护、自然注册、非消费履约账本、双基线托管回退和 D01–07 签认未证。未推送、部署或接触业务环境。
+
+### 2027-01-02 #27 审查修复与隔离复验
+
+- wf27-fix 基于 8019a65，合入 integration/whatsfate-v3.2 提示已包含。离线 init 缺缓存，复用同提交依赖后通过。NODE_PATH=/tmp/merge27.ajyOSK/node_modules，PG_BIN 指向其 embedded-postgres native/bin。
+- 先复现五主体查询 42703、核验人未受任仍授权、达人 me 循环和会话 Cookie，再修复。test-affiliate-access 临时 PG 验证五人、十会话、独立 C、拒绝漂移及恢复。test-affiliate-hosted 与 test-affiliate-acceptance 共 18 项通过，含 Chrome 双语、达人稳定请求、退出切号、320 消费模拟与刷新、部署及七入口守卫。
+- test-payment-window 通过。A17 合成链接签发 2024-11-15，同链接独立归因 2025-01-01 和 02-02，截止 01-31 和 03-04。--restricted-only 临时密钥 ES256 回环两代签名、重放、冲突、零积分和中断回滚通过。test-affiliate-pilot-local --all-sql 两种隔离历史基线各 23 SQL、旧写入与回退通过。
+- 托管 A01–24 仍未测。静态文件 API 返回格式、成员回跳、独立双会话签发、Edge 依赖及出站、自然注册、真实履约待核、托管回退与 D01–07 未证。模拟消费仅标签页。未访问云业务环境、部署、推送或接入资金。下一轮先运行 ./init.sh，见 docs/affiliate-release-checklist.md。
+
+### 2027-01-02 #27 复审后续
+
+- 3f5bcab 上复核两份追加审查，已包含集成 tip 8019a65。重跑离线 init、payment-window、--restricted-only、test-affiliate-access、node --test scripts/test-affiliate-{hosted,acceptance}.mjs 通过，后两套共 19 项。仅本地临时 PG、PGlite、回环和 Chrome 拦截夹具。
+- 先红后绿覆盖第十一条会话、错绑恢复、六上下文四端四宽刷新、订单待确认与完成、缺失归因和回单失败。禁止刷新令牌，加载及请求复核固定身份。回单返回错误脱敏 503，仅重复对象 409 经原字节及哈希复核才继续。统一 Edge 目标、公开套餐字段和构建前后 HEAD 检查。
+- 受限入口要求已合法消费的注册意图，同一订单以零积分签名履约、退款事件及佣金记录核对。托管禁用标签页模拟。当前权限无法自然注册或为旧用户补造意图，无合规前置证据必须停止。六次成员 SSO、十一会话签发、托管四端完整业务操作、实际退款与 A01–24 均未验，仍 blocked。未访问远程或改云权限。接续从 ./init.sh 和 docs/affiliate-release-checklist.md 开始。
+
+### 2027-01-02 #27 独立集成复验
+
+- bullhead 合并前 ./init.sh 和 test-affiliate-acceptance 7/7。确认 1fbf1dd 含 8019a65，--no-ff 合并为 6c2d4a8，合并后 ./init.sh 通过。保留原 CLI 缓存差异，独立本地干净副本首次缺 React，链接本树 nextjs/node_modules 后按放行清单 --build 两次，四文件逐字节相同，清单 fa18b1f24761b78c1949ca5a1be68dffcb9db07294a83b3c72deab16bc68e991。
+- 按 docs/affiliate-release-checklist.md 和 docs/affiliate-acceptance.md 使用临时依赖。node --test scripts/test-affiliate-{hosted,acceptance}.mjs 19/19，含拦截四端六会话及报告守卫。access 权限恢复、payment-window --restricted-only ES256 双入口重放与冲突、REFUND_PG_BIN 竞态通过。pilot-local --all-sql 默认及 --production-baseline 各 23 SQL、旧 Web 写入与回退通过。upgrade 共享和专用历史库均观测到并发退款阻塞、仅退款一次及旧回单回退。
+- 四 UI 全开首次策略回单失败，旧 keyUpload 替身返回 undefined，无法读取 upload.error。仅修测试替身，成功返回 error:null，重复对象模拟 409，未改断言或业务。SUPPORT_UI=1 ORDER_UI=1 POLICY_UI=1 REHEARSAL_UI=1 node scripts/test-payment-window.mjs 完整重跑通过，含中英复核、刷新和审计。清单其余八个独立脚本通过。仅本地合成，双构建对应合并提交。托管 A01–24、自然注册与真实履约、授权签认仍缺，blocked。下一轮先 ./init.sh。
+
+### 2027-01-02 #27 Preview 核验修复与 Standards 复验
+
+- 从本地 integration/whatsfate-v3.2 6c32ce5 开始，读取 #1/#27 本地副本、接续手册与 Standards 复审。离线 init 初跑缺 npm 缓存，复用同基线已安装依赖后 init、TypeScript 及 payment-window smoke 通过。
+- test-affiliate-preview 使用原生 Fetch Response 和浏览器接口夹具，先复现 401 与官方 302 均报 status is not a function。f8e5bea 修正数值属性读取，401 和官方 SSO 302 通过，拒绝公开 200、伪官方域名、错误回跳、无成员响应、错误成员 SHA 及文件字节差异。保留精确部署、构建前后 HEAD、成员、文件、CSP 与 Edge 版本验证。
+- 8528ead 用具名成员与浏览器映射核对十一条会话，隔离 PostgreSQL 拒绝第二设备绑定到错误主体。两版回单共用不可覆盖上传及 409 分类，v2 保留 ready 跳过上传，两版仍分别核对存储字节并返回各自响应。离线 Edge 打包与夹具拒绝不确定上传，允许同字节 409 重放。
+- 合入本地 integration tip 时已包含 6c32ce5。复跑离线 init、payment-window、隔离 PG access、preview/hosted/acceptance 26/26。仅合成数据与拦截夹具。平台成员真实登录、回跳 Cookie、托管文件 API 原字节和 A01–24 仍待验，#27 保持 blocked。未访问云、日志或凭据，未改共享配置、部署或推送。
+
+### 2027-01-02 #27 SSO 独立集成复验
+
+- bullhead 核对集成 6c32ce5 和 wf27-sso 10f6393，合并前离线 ./init.sh、报告守卫 7/7、payment-window smoke 通过。非快进合并 7f37859 的两父提交为上述提交。合并后离线 ./init.sh 通过，原 Supabase CLI 缓存逐字节保留。
+- 原工作树的缓存改动触发 Preview 干净工作树守卫。在 7f37859 的干净副本重跑 preview/hosted/acceptance 26/26。合成原生 401 与官方 SSO 302 通过，公开 200、伪域名、错误回跳、无成员响应、错误 SHA 或文件字节均拒绝。静态双构建四文件逐字节相同，清单 ff06c157c3726d48087f1f9de886e6663d3b6cd2837b685e2cb0296326d54c83。七 Edge 入口隔离打包通过。
+- 私有 PostgreSQL access 验证十一会话归属、漂移拒绝和权限恢复。payment-window 四 UI 全开与 PostgreSQL 双连接竞态通过，--restricted-only 的 ES256 双入口、重放、冲突和中断回滚通过。仅本地合成。平台成员实际 SSO、回跳 Cookie、托管文件字节和 A01–24 仍待验，#27 保持 blocked。

@@ -1,4 +1,4 @@
-import type { AffiliateBatchDetail, AffiliateOverview } from '@/types/affiliate'
+import type { AffiliateBatchDetail, AffiliateOverview, LookupResult } from '@/types/affiliate'
 import type { TranslationKey } from '@/i18n'
 
 export type AffiliateCommandCategory =
@@ -24,12 +24,14 @@ export interface AffiliateTransportResponse<T> {
   error: AffiliateOperationError | null
 }
 
-type AffiliateAction = 'verify_net' | 'save_settings' | 'admin_upsert' | 'save_rules' | 'review_event' | 'release_hold' | 'create_batch' | 'batch_status' | 'sync_payments' | 'pilot_scenario' | 'pilot_event' | 'pilot_mature'
+type AffiliateAction = 'propose_policy' | 'approve_policy' | 'verify_net' | 'save_settings' | 'admin_upsert' | 'save_rules' | 'review_event' | 'release_hold' | 'create_batch' | 'batch_status' | 'sync_payments' | 'pilot_scenario' | 'pilot_event' | 'pilot_mature'
 const SUCCESS_CODE: Record<AffiliateAction, string> = {
   verify_net: 'NET_VERIFIED',
   save_settings: 'FEE_DRAFT_SAVED',
   admin_upsert: 'PARTNER_SAVED',
   save_rules: 'RULE_SAVED',
+  propose_policy: 'RULE_SAVED',
+  approve_policy: 'RULE_SAVED',
   review_event: 'EVENT_REVIEWED',
   release_hold: 'HOLD_RELEASED',
   create_batch: 'BATCH_CREATED',
@@ -74,6 +76,7 @@ export interface VerifyNetInput {
   paymentFeeMinor: number | string
   fxFeeMinor: number | string
   evidence: string
+  correction?: boolean
   expectedVersion?: string
   expectedState?: 'pending_net' | 'verified' | 'held'
 }
@@ -145,13 +148,18 @@ interface BatchDraft {
   partnerId: string
   currency: string
   minimumMinor: string
+  cutoffUtc: string
+  arrivalEvidence: string
 }
 
 interface BatchStatusDraft {
+  expectedDigest?: string
+  changeAccount?: boolean
   batchId: string
   expectedStatus: string
   expectedAmountMinor: number
   status: string
+  lookup?: { reference: string; version: number; result: LookupResult; amount_minor?: number; currency?: string }
   receiptReference: string
 }
 
@@ -176,8 +184,12 @@ export interface AffiliateOperations {
   createPilotScenario(partnerId: string, options?: VerifyNetOptions): Promise<AffiliateCommandResult<PilotScenario>>
   sendPilotEvent(event: PilotEventDraft, options?: VerifyNetOptions): Promise<AffiliateCommandResult<AffiliateOverview>>
   maturePilotScenario(paymentId: string, options?: VerifyNetOptions): Promise<AffiliateCommandResult<AffiliateOverview>>
+  statement(admin: boolean): Promise<AffiliateCommandResult<Record<string, unknown>>>
   batchDetail(batchId: string): Promise<AffiliateCommandResult<AffiliateBatchDetail>>
   exportBatch(batchId: string): Promise<AffiliateCommandResult<{ detail: AffiliateBatchDetail; csv: string }>>
+  reconcileReceipt(input: {
+    batch_id: string; receipt_id: string; channel_id: string; amount_minor: number; currency: string; receipt_reference: string
+  }): Promise<AffiliateCommandResult<{ channel_id: string }>>
   listReceipts(batchId: string): Promise<AffiliateCommandResult<{ receipts: AffiliateReceipt[] }>>
   downloadReceipt(receiptId: string): Promise<AffiliateCommandResult<Blob>>
   uploadReceipt(batchId: string, file: File, refresh?: () => Promise<void>): Promise<AffiliateCommandResult<{ receipt_id: string }>>
@@ -186,6 +198,7 @@ export interface AffiliateOperations {
   reviewEvent(input: ReviewEventDraft, options?: VerifyNetOptions): Promise<AffiliateCommandResult<AffiliateOverview>>
   releaseHold(input: ReleaseHoldDraft, options?: VerifyNetOptions): Promise<AffiliateCommandResult<AffiliateOverview>>
   savePartner(input: PartnerDraft, options?: VerifyNetOptions): Promise<AffiliateCommandResult<AffiliateOverview>>
+  changePolicy(action: 'propose_policy' | 'approve_policy', input: Record<string, unknown>, options: VerifyNetOptions): Promise<AffiliateCommandResult<AffiliateOverview>>
   saveRule(input: RuleDraft, options?: VerifyNetOptions): Promise<AffiliateCommandResult<AffiliateOverview>>
   restoreAccess(): void
   saveFeeDraft(input: Record<string, string>, options?: VerifyNetOptions): Promise<AffiliateCommandResult<AffiliateOverview>>
@@ -249,6 +262,7 @@ function normalizeVerifyNet(input: VerifyNetInput): {
       fx_fee_minor: fxFeeMinor,
       evidence,
       simulation: true,
+      ...(input.correction ? { correction: true } : {}),
       ...(input.expectedVersion ? { expected_version: input.expectedVersion } : {}),
       ...(input.expectedState ? { expected_state: input.expectedState } : {}),
     },
@@ -481,8 +495,12 @@ export function createAffiliateOperations(deps: AffiliateOperationsDeps): Affili
     const partnerId = input.partnerId.trim().toLowerCase()
     const currency = input.currency.trim().toUpperCase()
     const minimum = amount(input.minimumMinor)
-    if (!UUID.test(partnerId) || !CURRENCY.test(currency) || minimum === null) return invalidDraft()
-    return submit('create_batch', { partner_id: partnerId, currency, min_amount: minimum, simulation: true }, options)
+    const evidence = input.arrivalEvidence.trim()
+    const cutoff = Date.parse(input.cutoffUtc + 'Z')
+    if (!UUID.test(partnerId) || currency !== 'USD' || minimum === null
+      || !Number.isFinite(cutoff) || cutoff > Date.now() || evidence.length < 3 || evidence.length > 500) return invalidDraft()
+    return submit('create_batch', { partner_id: partnerId, currency, min_amount: minimum,
+      cutoff_at: new Date(cutoff).toISOString(), arrival_evidence: evidence, simulation: true }, options)
   }
 
   async function changeBatchStatus(input: BatchStatusDraft, options: VerifyNetOptions = {}) {
@@ -491,6 +509,8 @@ export function createAffiliateOperations(deps: AffiliateOperationsDeps): Affili
     if (!UUID.test(batchId) || !statuses.includes(input.expectedStatus) || !statuses.includes(input.status)
       || amount(input.expectedAmountMinor) === null) return invalidDraft()
     return submit('batch_status', {
+      ...(input.lookup && { lookup: input.lookup }),
+      expected_digest: input.expectedDigest ?? null, change_account: !!input.changeAccount,
       batch_id: batchId, expected_status: input.expectedStatus, expected_amount_minor: input.expectedAmountMinor,
       status: input.status, receipt_reference: input.receiptReference.trim(), simulation: true,
     }, options)
@@ -773,9 +793,11 @@ export function createAffiliateOperations(deps: AffiliateOperationsDeps): Affili
       ? submit('pilot_mature', { payment_id: paymentId.toLowerCase() }, options ?? {})
       : Promise.resolve(invalidDraft()),
     batchDetail, exportBatch, uploadReceipt,
+    statement: admin => resource('affiliate', { action: admin ? 'audit_statement' : 'partner_statement' }, 'STATEMENT'),
+    reconcileReceipt: input => resource('affiliate-receipts', { ...input, action: 'reconcile' }, 'RECONCILED'),
     listReceipts: batchId => resource('affiliate-receipts', { action: 'list', batch_id: batchId }, 'RECEIPTS_LISTED'),
     downloadReceipt: receiptId => resource('affiliate-receipts', { action: 'download', receipt_id: receiptId }, 'RECEIPT_DOWNLOADED'),
-    verifyNet, saveFeeDraft, savePartner, saveRule, reviewEvent, releaseHold, createBatch, changeBatchStatus, restoreAccess: () => { blocked.delete(deps.identity?.()) } }
+    changePolicy: submit, verifyNet, saveFeeDraft, savePartner, saveRule, reviewEvent, releaseHold, createBatch, changeBatchStatus, restoreAccess: () => { blocked.delete(deps.identity?.()) } }
 }
 
 

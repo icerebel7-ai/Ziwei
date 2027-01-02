@@ -1,20 +1,22 @@
 import { affiliatePilotAllowed } from '../_shared/affiliate-pilot.ts'
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { handleCORS } from '../_shared/cors.ts'
-import { createServiceClient } from '../_shared/client.ts'
+import { createServiceClient, pilotApiKey } from '../_shared/client.ts'
 import { getAuthenticatedUser } from '../_shared/auth.ts'
 import { jsonOk, jsonError } from '../_shared/response.ts'
 
+const commandErrors = new Set(['22023', '22003', '22007', '22008', '22P02', '23514', '23505', '23503', 'P0001'])
 const pilotActions = new Set(['pilot_scenario', 'pilot_event', 'pilot_mature'])
 const publicActions = new Set(['validate_candidate', 'prepare_signup'])
 const identityActions = new Set(['pilot_access', 'me', 'admin_list', 'admin_upsert', 'bind_signup', ...publicActions])
-const reportActions = new Set(['admin_users', 'batch_detail'])
+const statementActions = new Set(['partner_statement', 'audit_statement'])
+const reportActions = new Set(['admin_users', 'batch_detail', ...statementActions])
 const financeActions = new Set([
-  'admin_overview', 'partner_overview', 'save_rules', 'verify_net',
+  'admin_overview', 'partner_overview', 'save_rules', 'propose_policy', 'approve_policy', 'verify_net',
   'create_batch', 'batch_status', 'save_settings',
   'review_event', 'sync_payments', 'release_hold',
 ])
-const settingsCommands = new Set(['admin_upsert', 'save_rules', 'save_settings'])
+const settingsCommands = new Set(['admin_upsert', 'save_rules', 'propose_policy', 'approve_policy', 'save_settings'])
 const reviewCommands = new Set(['review_event', 'release_hold'])
 const batchCommands = new Set(['create_batch', 'batch_status'])
 const remainingCommands = new Set(['sync_payments', ...pilotActions])
@@ -66,7 +68,7 @@ serve(async (req) => {
         return auth.errorResponse
       }
       actorId = auth.user!.id
-      const allowed = affiliatePilotAllowed(Deno.env.get('SUPABASE_URL') || '', actorId, Deno.env.get('AFFILIATE_PILOT_USER_IDS'))
+      const allowed = affiliatePilotAllowed(Deno.env.get('SUPABASE_URL') || '', actorId, Deno.env.get('AFFILIATE_PILOT_USER_IDS'), action)
       if (action === 'pilot_access') {
         if (!allowed) return jsonOk({ enabled: false })
         const access = await supabase.rpc('affiliate_identity', { p_actor_id: actorId, p_action: 'me', p_payload: {} })
@@ -91,7 +93,7 @@ serve(async (req) => {
       const timestamp = String(Math.floor(Date.now() / 1000))
       const key = await crypto.subtle.importKey('raw', Uint8Array.from(atob(secret.replace(/^whsec_/, '')), ch => ch.charCodeAt(0)), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
       const signature = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`${id}.${timestamp}.${rawEvent}`)))))
-      const response = await fetch(Deno.env.get('SUPABASE_URL') + '/functions/v1/affiliate-pilot-events-v2', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: req.headers.get('Authorization')!, apikey: Deno.env.get('SUPABASE_ANON_KEY') || '', 'webhook-id': id, 'webhook-timestamp': timestamp, 'webhook-signature': 'v1,' + signature }, body: rawEvent })
+      const response = await fetch(Deno.env.get('SUPABASE_URL') + '/functions/v1/affiliate-pilot-events-v2', { method: 'POST', redirect: 'error', headers: { 'Content-Type': 'application/json', Authorization: req.headers.get('Authorization')!, apikey: pilotApiKey(), 'webhook-id': id, 'webhook-timestamp': timestamp, 'webhook-signature': 'v1,' + signature }, body: rawEvent })
       if (!response.ok) {
         if (response.status === 409) return jsonError('Simulation request conflict.', 409, 'REQUEST_CONFLICT', commandRequestId)
         if (response.status === 403) return jsonError('Access denied', 403, 'FORBIDDEN', commandRequestId)
@@ -116,7 +118,7 @@ serve(async (req) => {
         console.error('affiliate command failed', { action, code: command.error.code })
         if (command.error.code === '42501') return jsonError('Access denied', 403, 'FORBIDDEN', commandRequestId)
         if (command.error.code === '53000') return jsonError('Too many requests. Please try again later.', 429, 'RATE_LIMITED', commandRequestId)
-        if (['22023', '22P02', '23514', '23505', '23503', 'P0001'].includes(command.error.code)) {
+        if (commandErrors.has(command.error.code)) {
           return jsonError('Request could not be applied. Check the values and current status.', 400, 'INVALID_COMMAND', commandRequestId)
         }
         return jsonError('Could not confirm the command outcome. Retry the same request.', 500, 'COMMAND_OUTCOME_UNCONFIRMED', commandRequestId)
@@ -147,6 +149,7 @@ serve(async (req) => {
       return jsonError('Could not confirm the command outcome. Retry the same request.', 500, 'COMMAND_OUTCOME_UNCONFIRMED', commandRequestId)
     }
     const { data, error } = await supabase.rpc(
+      statementActions.has(action) ? 'affiliate_statement' :
       identityActions.has(action) ? 'affiliate_identity' : reportActions.has(action) ? 'affiliate_reports' : 'affiliate_finance',
       { p_actor_id: actorId, p_action: action, p_payload: payload },
     )
@@ -155,7 +158,7 @@ serve(async (req) => {
       console.error('affiliate operation failed', { action, code: error.code })
       if (error.code === '42501') return jsonError('Access denied', 403)
       if (error.code === '53000') return jsonError('Too many requests. Please try again later.', 429)
-      if (['22023', '22P02', '23514', '23505', '23503', 'P0001'].includes(error.code)) {
+      if (commandErrors.has(error.code)) {
         return jsonError('Request could not be applied. Check the values and current status.', 400)
       }
       return jsonError('Could not complete the operation. Please retry.', 500)

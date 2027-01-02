@@ -1,3 +1,4 @@
+import { formatTranslation, type Translator } from '@/i18n'
 import { bindAffiliateSignup, type AffiliateCommandEnvelopeResponse } from './affiliate-operations'
 
 // These are candidates only. The server decides eligibility and fixes attribution at registration.
@@ -25,6 +26,20 @@ let latestRequestedCode: string | null = null
 let lastObservedVisit: string | null = null
 let lastVisitSucceeded = false
 const pendingCaptures = new Map<string, Promise<AffiliateCandidate | null>>()
+
+function browserVisitorId() {
+  const key = 'whatsfate_affiliate_visitor'
+  try {
+    const saved = window.localStorage.getItem(key)
+    if (saved && UUID.test(saved)) return saved
+    const id = crypto.randomUUID()
+    window.localStorage.setItem(key, id)
+    return id
+  } catch {
+    // Storage or secure randomness unavailable. Still accept the link.
+    return undefined
+  }
+}
 
 function normalizeCode(value: string | null | undefined): string | null {
   const code = value?.trim().toUpperCase()
@@ -97,7 +112,7 @@ export function captureAffiliateFromUrl(): Promise<AffiliateCandidate | null> {
   const generation = captureGeneration
   const observedAt = Date.now()
   const promise = (async () => {
-    const result = await request<{ token: string | null; expires_at: string | null }>({ action: 'validate_candidate', code })
+    const result = await request<{ token: string | null; expires_at: string | null }>({ action: 'validate_candidate', code, visitor_id: browserVisitorId() })
     if (result && generation === captureGeneration && sequence === captureSequence && lastObservedVisit === visit) lastVisitSucceeded = true
     if (!result?.token || !result.expires_at || generation !== captureGeneration || sequence < acceptedSequence) return getStoredAffiliate()
     const candidate = { token: result.token, expires_at: result.expires_at, code, captured_at: observedAt }
@@ -139,19 +154,25 @@ function getSignupIntent(): SignupIntent | null {
   return null
 }
 
-export async function prepareAffiliateSignup(manualCode?: string): Promise<string | null> {
+export async function prepareAffiliateSignup(manualCode: string | undefined, t: Translator): Promise<string | null> {
   if (!affiliateAttributionEnabled || typeof window === 'undefined') return null
+  clearSignupIntent()
   await captureAffiliateFromUrl()
   // Wait for a validation already started by a landing-page navigation.
   await Promise.allSettled([...pendingCaptures.values()])
   const candidate = getStoredAffiliate()
   const manual = normalizeCode(manualCode)
-  clearSignupIntent()
   if (!candidate && !manual) return null
-  const result = await request<{ intent_token: string | null }>({
+  const result = await request<{ intent_token: string | null; code?: string; source?: string }>({
     action: 'prepare_signup', candidate_token: candidate?.token || null, manual_code: manual,
   })
   if (!result?.intent_token || !UUID.test(result.intent_token)) return null
+  const code = normalizeCode(result.code)
+  if (!code || (result.source !== 'manual' && result.source !== 'link')) return null
+  const link = result.source === 'link'
+  const source = link ? t('affiliate.referralLink') : t('affiliate.manualPartnerCode')
+  const message = formatTranslation(t('affiliate.confirmReferral'), source, code)
+  if (!window.confirm(message)) return null
   const intent = { token: result.intent_token, expires_at: Date.now() + 30 * 60 * 1000 }
   memoryIntent = intent
   try { window.sessionStorage.setItem(INTENT_KEY, JSON.stringify(intent)) } catch { /* Email metadata still carries the intent. */ }
