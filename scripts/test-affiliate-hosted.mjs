@@ -11,7 +11,7 @@ test('offline plan refuses unprotected aliases, wrong database, shared identitie
   const dir=mkdtempSync(join(tmpdir(),'wf27-'))
   try {
     const file=join(dir,'plan.json')
-    const plan={sha:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),ref:'zctxvxmrscfmghtwbcpv',
+    const plan={publishableSha256:'f'.repeat(64),sha:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),ref:'zctxvxmrscfmghtwbcpv',
       preview:'https://wf27-abc.vercel.app',deployment:'dpl_test',project:'prj_test',team:'team_test',
       ids:Array.from({length:5},()=>crypto.randomUUID()),migration:'20261231050000',
       edge:Object.fromEntries(['affiliate','affiliate-commands','affiliate-pilot-events','affiliate-pilot-events-v2','affiliate-rehearsal','affiliate-receipts','affiliate-receipts-v2'].map(x=>[x,1]))}
@@ -19,6 +19,8 @@ test('offline plan refuses unprotected aliases, wrong database, shared identitie
       writeFileSync(file,JSON.stringify({...plan,...diff}))
       return run('plan',file).status
     }
+    assert.equal(check({publishableSha256:'x'}),1)
+    assert.equal(check({source:'other'}),1)
     assert.equal(check({}),0)
     const attempt=JSON.parse(run('blank',file).stdout)
     const attempts=join(dir,'runs.json')
@@ -98,8 +100,27 @@ test('isolated browser opens five-account login without an external request',asy
     const page=await browser.newPage()
     const failures=[]
     page.on('pageerror',e=>failures.push(e.message))
-    await page.addInitScript(()=>{window.wf27Anon='fixture';window.wf27Ids=['a','b','c','d','e']})
-    await page.route('**/*',route=>{
+    await page.addInitScript(()=>{localStorage.language||='zh';window.wf27Publishable='sb_publishable_fixture';window.wf27Ids=['a','b','c','d','e'];window.wf27Sessions=['1','2','3','4','5']})
+    const calls=[]
+    const user={id:'d',email:'wf27-d@example.invalid'}
+    await page.route('**/*',async route=>{
+      const url=new URL(route.request().url())
+      if(url.origin==='https://zctxvxmrscfmghtwbcpv.supabase.co'){
+        const reply=json=>route.fulfill({json})
+        if(url.pathname==='/auth/v1/logout')return reply({})
+        if(url.pathname==='/auth/v1/user')return reply(user)
+        if(url.pathname==='/rest/v1/profiles')return reply({role:'user',credits:0})
+        if(url.pathname==='/rest/v1/credit_ledger')return reply([{id:'1',delta:-10,balance_after:12,created_at:'2026-01-01',metadata:{allocations:[{lot_id:'usage-lot',credits:10}]}}])
+        if(url.pathname==='/rest/v1/rpc/my_refund_orders')return reply([])
+        if(url.pathname==='/functions/v1/affiliate'){
+          const {action}=route.request().postDataJSON()
+          calls.push(action)
+          if(calls.length>5)return route.abort()
+          const partner={id:'partner',status:'active'}
+          if(action==='me')await new Promise(resolve=>setTimeout(resolve,20))
+          return reply({pilot_access:{enabled:true},me:{partner},partner_overview:{membership:partner,rules:[],summary:[],batches:[],commissions:[],registration_count:0,verified_buyers:0}}[action])
+        }
+      }
       const u=new URL(route.request().url())
       if(u.origin!=='http://127.0.0.1'){failures.push(u.origin);return route.abort()}
       const file=u.pathname.slice(1)||'index.html'
@@ -109,5 +130,144 @@ test('isolated browser opens five-account login without an external request',asy
     await page.waitForTimeout(500)
     assert.deepEqual(failures,[])
     assert.equal(await page.locator('option').count(),5)
+    assert.equal(await page.textContent('form button'),'登录')
+    await page.getByText('English',{exact:true}).click({timeout:1500})
+    assert.equal(await page.textContent('form button'),'Sign in')
+    await page.selectOption('select','d')
+    const enc=value=>Buffer.from(JSON.stringify(value)).toString('base64url')
+    const access=enc({alg:'ES256'})+'.'+enc({iss:'https://zctxvxmrscfmghtwbcpv.supabase.co/auth/v1',aud:'authenticated',session_id:'4',sub:user.id,exp:Math.floor(Date.now()/1000)+3600})+'.YWJj'
+    await page.fill('input[name=access]',access,{timeout:1500})
+    await page.fill('input[name=refresh]','fixture')
+    await page.click('form button')
+    await page.waitForTimeout(900)
+    assert.deepEqual(failures,[])
+    assert.deepEqual(calls,['pilot_access','me','partner_overview'])
+    assert.ok(await page.locator('summary').count()>0)
+    assert.equal((await page.context().cookies()).length,0)
+    await page.getByRole('button',{name:'Sign out'}).click()
+    await page.locator('form').waitFor({timeout:2000})
+    user.id='c'
+    user.email='wf27-c@example.invalid'
+    await page.setViewportSize({width:320,height:800})
+    await page.goto('http://127.0.0.1/')
+    await page.selectOption('select','c',{timeout:2500})
+    await page.fill('input[name=access]',enc({alg:'ES256'})+'.'+enc({iss:'https://zctxvxmrscfmghtwbcpv.supabase.co/auth/v1',aud:'authenticated',session_id:'3',sub:'c',exp:Math.floor(Date.now()/1000)+3600})+'.YWJj')
+    await page.fill('input[name=refresh]','fixture')
+    await page.click('form button')
+    page.setDefaultTimeout(2500)
+    await page.getByRole('button',{name:'Simulate registration'}).click()
+    const consent=page.locator('input[type=checkbox]')
+    await consent.nth(0).check()
+    await consent.nth(1).check()
+    assert.equal(await consent.nth(0).isChecked(),false)
+    await page.getByRole('button',{name:'Simulate top-up'}).click()
+    await page.getByRole('button',{name:'Use 10 simulated credits'}).click()
+    await page.reload()
+    await page.getByText('Simulated balance · 20').waitFor()
+    await page.getByText(/−10 · 20/).waitFor()
+    await page.locator('summary').filter({hasText:/credit usage/i}).click()
+    await page.getByText(/usage-lot/).waitFor()
+    assert.deepEqual(failures,[])
   }finally{await browser.close()}
+})
+
+test('restricted Edge admits only configured synthetic users on the new target',async()=>{
+  const {affiliatePilotAllowed}=await import('../server/supabase/functions/_shared/affiliate-pilot.ts')
+  const origin='https://zctxvxmrscfmghtwbcpv.supabase.co'
+  const ids=Array.from({length:5},()=>crypto.randomUUID())
+  const allowed=(url,user,list,action)=>affiliatePilotAllowed(url,user&&ids['abcde'.indexOf(user)],list.split(',').map(x=>ids['abcde'.indexOf(x)]).join(','),action)
+  assert.equal(allowed(origin,'a','a,b,c,d,e'),true)
+  for(const action of ['create_batch','batch_status','upload','pilot_event']){
+    assert.equal(allowed(origin,'e','a,b,c,d,e',action),false)
+    assert.equal(allowed(origin,'a','a,b,c,d,e',action),true)
+  }
+  assert.equal(allowed(origin,'a','a,b,c,d,e','reconcile'),false)
+  assert.equal(allowed(origin,'e','a,b,c,d,e','reconcile'),true)
+  assert.equal(allowed(origin,'a','a,a,c,d,e'),false)
+  assert.equal(allowed(origin,null,'a,b,c,d,e'),false)
+  assert.equal(allowed(origin,'x','a,b,c,d,e'),false)
+})
+
+test('new Edge target uses opaque server and publishable keys without legacy credentials',async()=>{
+  const {registerHooks}=await import('node:module')
+  const hooks=registerHooks({resolve(url,context,next){
+    if(url.startsWith('https://esm.sh/'))return {shortCircuit:true,url:'data:text/javascript,export const createClient=(url,key)=>({url,key}); export class SupabaseClient {}'}
+    return next(url,context)
+  }})
+  const env={SUPABASE_URL:'https://zctxvxmrscfmghtwbcpv.supabase.co',SUPABASE_SECRET_KEYS:'{"default":"sb_secret_fixture"}',SUPABASE_PUBLISHABLE_KEYS:'{"default":"sb_publishable_fixture"}'}
+  globalThis.Deno={env:{get:key=>env[key]}}
+  try{
+    const {createServiceClient,pilotApiKey}=await import('../server/supabase/functions/_shared/client.ts')
+    assert.equal(createServiceClient().key,'sb_secret_fixture')
+    assert.equal(pilotApiKey(),'sb_publishable_fixture')
+    delete env.SUPABASE_SECRET_KEYS
+    assert.throws(createServiceClient)
+  }finally{hooks.deregister();delete globalThis.Deno}
+})
+
+test('file deployments require the complete independent rebuild and exact member response',async()=>{
+  const {checkPreview}=await import('./affiliate-preview.mjs')
+  const {manifest}=await import('./affiliate-static.mjs')
+  const p={source:'files',deployment:'dpl_a',preview:'https://only.vercel.app',team:'team_t',project:'prj_x',sha:'b'.repeat(40)}
+  const files={'index.html':'html','app.css':'css','app.js':'js','vercel.json':'{}'}
+  const d={projectSettings:{ssoProtection:{deploymentType:'all'}},id:p.deployment,url:'only.vercel.app',target:null,readyState:'READY',ownerId:p.team,team:{id:p.team},projectId:p.project,meta:{githubCommitSha:p.sha,wf27ManifestSha256:manifest(files).digest}}
+  const member={url:p.preview+'/',status:200,sha:p.sha}
+  const proof={local:files,remote:{...files}}
+  checkPreview(p,d,401,null,member,proof)
+  for(const remote of [{},{...files,'app.js':'other'},{...files,'other':'extra'},{...files,'vercel.json':'x'}])
+    assert.throws(()=>checkPreview(p,d,401,null,member,{local:files,remote}))
+  for(const bad of [{gitSource:{}},{gitSource:{sha:'x'}},{meta:{githubCommitSha:p.sha}},{team:{id:'other'}}])
+    assert.throws(()=>checkPreview(p,{...d,...bad},401,null,member,proof))
+  assert.throws(()=>checkPreview(p,d,401,null,member))
+  assert.throws(()=>checkPreview(p,d,401,null,{...member,url:'https://other.vercel.app/'},proof))
+})
+
+test('member return, static assets and business routes fail closed',async()=>{
+  const {allowRequest,checkAsset}=await import('./affiliate-preview.mjs')
+  const preview='https://only.vercel.app',origin='https://zctxvxmrscfmghtwbcpv.supabase.co'
+  assert.ok(allowRequest(preview,preview+'/','GET',true))
+  assert.ok(allowRequest(preview,origin+'/rest/v1/credit_ledger?select=id','GET',false))
+  for(const [url,method,nav] of [[preview+'/?redirect=bad','GET',true],[preview+'.evil/','GET',true],[preview+'/app.js','POST',false],[origin+'/auth/v1/token?grant_type=password','POST',false],[origin+'/auth/v1/user','GET',true],[origin+'/functions/v1/payment-checkout','POST',false],[origin+'/rest/v1/credit_ledger','POST',false]])
+    assert.equal(allowRequest(preview,url,method,nav),false)
+  const files={'app.css':'abc','vercel.json':JSON.stringify({headers:[{headers:[{value:'csp'}]}]})}
+  const headers={'content-security-policy':'csp'}
+  checkAsset(files,'app.css',200,headers,Buffer.from('abc'))
+  for(const args of [[302,headers,'abc'],[200,{},'abc'],[200,headers,'abcd'],[200,{...headers,refresh:'0'},'abc']])
+    assert.throws(()=>checkAsset(files,'app.css',...args))
+})
+
+test('isolated seven Edge handlers reject wrong projects and require target Auth verification',async()=>{
+  const {buildEdge}=await import('./affiliate-edge.mjs')
+  const {createRequire}=await import('node:module')
+  const {runInNewContext}=await import('node:vm')
+  const dir=mkdtempSync(join(tmpdir(),'wf27-edge-'))
+  try{
+    const root=join(dir,'functions')
+    const names=buildEdge(root)
+    assert.equal(names.length,7)
+    const ids=Array.from({length:5},()=>crypto.randomUUID())
+    const env={SUPABASE_URL:'https://zctxvxmrscfmghtwbcpv.supabase.co',AFFILIATE_PILOT_USER_IDS:ids.join(','),SUPABASE_SECRET_KEYS:'{"default":"sb_secret_fixture"}'}
+    const runtime={Deno:{env:{get:key=>env[key]}},Request,Response,URL,atob}
+    for(const name of names){
+      const {outputFiles}=await createRequire(import.meta.url)('esbuild').build({entryPoints:[join(root,name,'index.ts')],bundle:true,write:false,format:'iife',external:['https://*']})
+      const start=()=>runInNewContext(outputFiles[0].text,{...runtime,require:()=>({serve:handler=>runtime.handler=handler,createClient:()=>({auth:{getUser:async token=>({data:{user:token===runtime.valid?{id:ids[0]}:null}})},rpc:async()=>({data:[]})})})})
+      const origin=env.SUPABASE_URL
+      for(const ref of ['nxugldclbeeuhkwoyewg','mpcrbdljwxnpqlddhdbn']){
+        env.SUPABASE_URL='https://'+ref+'.supabase.co'
+        assert.throws(start,/target/)
+      }
+      env.SUPABASE_URL=origin
+      start()
+      if(name!=='affiliate-rehearsal')continue
+      const call=async token=>(await runtime.handler(new Request('http://127.0.0.1/',{method:'POST',headers:{authorization:'Bearer '+token},body:'{"action":"list"}'}))).status
+      const enc=data=>Buffer.from(JSON.stringify(data)).toString('base64url')
+      const payload=enc({sub:ids[0],aud:'authenticated',iss:origin+'/auth/v1',exp:Math.floor(Date.now()/1000)+3600})
+      const token=alg=>enc({alg})+'.'+payload+'.YWJj'
+      runtime.valid=token('HS256')
+      assert.equal(await call(runtime.valid),401)
+      assert.equal(await call(token('ES256')),401)
+      runtime.valid=token('ES256')
+      assert.equal(await call(runtime.valid),200)
+    }
+  }finally{rmSync(dir,{recursive:true})}
 })

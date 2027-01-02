@@ -37,6 +37,9 @@ export async function exercise(db){
   await db.query("insert into affiliate_rules(partner_id,first_bps,repeat_bps,mode,effective_at,created_by) values($1,4000,4000,'lifetime',now()-interval '1 day',$2)",[partner,admin])
   const payment=randomUUID()
   await db.query("insert into payment_logs(id,user_id,package_id,amount,credits,provider,environment,currency,status,fulfillment_status,provider_payment_id) values($1,$2,'pilot-simulation',100,0,'dodo','test_mode','USD','pending','pending',$3)",[payment,buyer,'pilot_sim_'+payment])
+  await db.exec('savepoint http_replay')
+  await import('./test-restricted-http.mjs').then(m=>m.exercise(db,[admin,second,buyer,partner,reviewer],payment))
+  await db.exec('rollback to http_replay')
   const body={payment_id:payment,webhook_id:'pilot_sim_'+randomUUID(),body_sha256:'a'.repeat(64),amount_minor:10000,currency:'USD',occurred_at:new Date().toISOString()}
   const pay=()=>one("select affiliate_pilot_simulate_v2($1,'succeeded',$2) result",[admin,body])
   await db.exec('savepoint interruption')

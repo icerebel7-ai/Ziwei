@@ -57,6 +57,7 @@ serve(async req => {
       return new Response(bytes, { headers: { ...corsHeaders, 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename="simulation-receipt-${meta.receipt_id}"`, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' } })
     }
     if (body.action === 'upload') {
+      if (!affiliatePilotAllowed(Deno.env.get('SUPABASE_URL') || '', auth.user!.id, Deno.env.get('AFFILIATE_PILOT_USER_IDS'), 'upload')) return jsonError('Access denied', 403)
       if (typeof body.request_id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.request_id) || typeof body.content !== 'string' || typeof body.mime !== 'string' || !/^[A-Za-z0-9+/]*={0,2}$/.test(body.content)) return jsonError('Invalid file', 400)
       let bytes: Uint8Array
       try { bytes = Uint8Array.from(atob(body.content), ch => ch.charCodeAt(0)) } catch { return jsonError('Invalid file', 400) }

@@ -1,3 +1,4 @@
+import { affiliatePilotAllowed } from '../_shared/affiliate-pilot.ts'
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { getAuthenticatedUser } from '../_shared/auth.ts'
 import { createServiceClient } from '../_shared/client.ts'
@@ -13,6 +14,9 @@ serve(async req => {
   const client = createServiceClient()
   const auth = await getAuthenticatedUser(req, client)
   if (auth.errorResponse) return auth.errorResponse
+  const origin = Deno.env.get('SUPABASE_URL')
+  if (origin === 'https://zctxvxmrscfmghtwbcpv.supabase.co' &&
+      !affiliatePilotAllowed(origin, auth.user!.id, Deno.env.get('AFFILIATE_PILOT_USER_IDS'))) return jsonError('Access denied', 403)
   let request: Record<string, unknown>
   try { request = await req.json() } catch { return jsonError('Invalid request', 400, 'INVALID_COMMAND') }
   if (typeof request?.action !== 'string') return jsonError('Invalid request', 400, 'INVALID_COMMAND')

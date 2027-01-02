@@ -6,18 +6,20 @@ import {lstatSync,readFileSync,writeFileSync} from 'node:fs'
 import {isDeepStrictEqual} from 'node:util'
 import {createRequire} from 'node:module'
 import {createInterface} from 'node:readline/promises'
+import {edges} from './affiliate-edge.mjs'
 import {verify,openWorkspace} from './affiliate-preview.mjs'
-import {grant,restore,snapshot} from './affiliate-access.mjs'
+import {checkSessions,checkUsers,grant,restore,snapshot} from './affiliate-access.mjs'
 import {authenticate,contracts,requests} from './affiliate-hosted-checks.mjs'
 
 import targetConfig from './affiliate-target.cjs'
 const {ref}=targetConfig
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8'}).trim()
-const edges=['affiliate','affiliate-commands','affiliate-pilot-events','affiliate-pilot-events-v2','affiliate-rehearsal','affiliate-receipts','affiliate-receipts-v2']
 const read=file=>JSON.parse(readFileSync(file,'utf8'))
 const [mode,file,secrets,journal]=process.argv.slice(2)
 function validate(p) {
   assert.equal(p.ref,ref)
+  assert.ok(p.source===undefined||['git','files'].includes(p.source))
+  assert.match(p.publishableSha256,/^[a-f0-9]{64}$/)
   assert.equal(p.sha,git('rev-parse','HEAD'))
   assert.match(p.preview,/^https:\/\/[a-z0-9-]+\.vercel\.app$/)
   assert.match(p.team,/^team_[a-zA-Z0-9]+$/)
@@ -102,13 +104,16 @@ async function acl(db) {
     has_function_privilege('anon',p.oid,'execute') anonymous
     from pg_proc p where pronamespace='public'::regnamespace and proname like 'affiliate_%' order by 1`)).rows
 }
-async function logout(s) {
+async function logout(s,ids) {
   const results=await Promise.allSettled(s.tokens.map(async token=>{
     const r=await fetch('https://'+ref+'.supabase.co/auth/v1/logout?scope=global',{method:'POST',redirect:'error',
-      signal:AbortSignal.timeout(10000),headers:{apikey:s.anon,authorization:'Bearer '+token}})
+      signal:AbortSignal.timeout(10000),headers:{apikey:s.publishable,authorization:'Bearer '+token}})
     assert.ok(r.ok)
   }))
   assert.ok(results.every(r=>r.status==='fulfilled'),'verify session revocation')
+  const db=await connect(s)
+  try { assert.equal((await db.query('select id from auth.sessions where user_id=any($1::uuid[])',[ids])).rowCount,0) }
+  finally { await db.end() }
 }
 
 async function recover(s) {
@@ -129,13 +134,12 @@ async function run(attempt,s,browser) {
   validate(p)
   assert.equal(process.env.WF27_AUTHORIZED,p.deployment)
   assert.ok(process.stdin.isTTY && git('status','--porcelain')==='')
-  assert.ok(s.signing && s.anon && s.management && p.legacy!==p.payment)
+  assert.ok(s.signing && s.publishable && s.management && p.legacy!==p.payment)
+  assert.equal(hash(s.publishable),p.publishableSha256)
   assert.equal(attempt.sha,p.sha)
   assert.equal(attempt.environment,ref)
   assert.equal(new Date(attempt.at).toISOString(),attempt.at)
-  const claims=JSON.parse(Buffer.from(s.anon.split('.')[1],'base64url'))
-  assert.equal(claims.ref,ref)
-  assert.equal(claims.role,'anon')
+  assert.ok(/^sb_publishable_[A-Za-z0-9_-]+$/.test(s.publishable))
   const context=await browser.newContext({serviceWorkers:'block'})
   const page=await verify(p,s,context)
   const prompt=createInterface({input:process.stdin,output:process.stderr})
@@ -143,14 +147,14 @@ async function run(attempt,s,browser) {
     const answer=await prompt.question('Confirm authorized isolated Preview, staging-only runtime, no live integrations. Type deployment ID: ')
     assert.equal(answer,p.deployment)
   } finally { prompt.close() }
-  await authenticate(p,s)
+  const sessions=await authenticate(p,s)
   const db=await connect(s)
   const recheck=[]
   let recorded=false
   try {
     const privileges=await acl(db)
-    assert.equal((await db.query(`select count(*)=5 and bool_and(id=any($1::uuid[]) and email is not null and
-      email='wf27-'||id::text||'@example.invalid') isolated`,[p.ids])).rows[0].isolated,true)
+    await checkUsers(db,p.ids)
+    await checkSessions(db,p.ids,sessions,s.browserSessions)
     assert.ok(privileges.some(r=>r.name.startsWith('affiliate_rehearsal_command(') && r.service && !r.signed_in && !r.anonymous))
     assert.equal((await db.query('select max(version) v from supabase_migrations.schema_migrations')).rows[0].v,p.migration)
     assert.equal((await db.query("select public from storage.buckets where id='affiliate-simulation-receipts'")).rows[0].public,false)
@@ -182,7 +186,7 @@ async function run(attempt,s,browser) {
     try {
       try { await db.end() } finally { if (recorded) await recover(s) }
       if (recorded) for (const [route,body] of recheck) await requests(s)(route,0,body,403)
-    } finally { if (recorded) await logout(s) }
+    } finally { if (recorded) await logout(s,p.ids) }
   }
   writeFileSync(journal+'.session',JSON.stringify({plan:p,at:attempt.at,payoutsEnabled:false,restored:true,revoked:true}),{mode:0o600,flag:'wx'})
 }
@@ -191,10 +195,13 @@ async function main() {
   if (mode==='recover') {
     const s=privateFile(secrets)
     const record=privateFile(journal)
-    assert.deepEqual(record.ids,read(file).plan.ids)
+    const plan=read(file).plan
+    assert.equal(plan.ref,ref)
+    assert.equal(hash(s.publishable),plan.publishableSha256)
+    assert.deepEqual(record.ids,plan.ids)
     try { await recover(s) } finally {
       await authenticate(record,s)
-      await logout(s)
+      await logout(s,record.ids)
     }
     return
   }
