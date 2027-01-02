@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
+import { browserActors } from './affiliate-actors.mjs'
 
 // Only disposable Auth users. Never change global settings or ACLs.
 export async function snapshot(db,ids) {
@@ -86,7 +87,8 @@ export async function checkSessions(db,ids,script,browser,device){
   assert.equal(new Set(sessions).size,11)
   const {rows}=await db.query('select id,user_id from auth.sessions where user_id=any($1::uuid[])',[ids])
   assert.equal(rows.length,11)
-  for(const [i,id] of sessions.entries())assert.ok(rows.some(r=>r.id===id&&r.user_id===ids[i===10?2:i%5]),'unexpected session')
+  const owners=[...ids,...browserActors.map(actor=>ids[actor])]
+  for(const [i,id] of sessions.entries())assert.ok(rows.some(r=>r.id===id&&r.user_id===owners[i]),'unexpected session')
 }
 
 // Only read existing registration evidence. Never backdate intents or grant credits.

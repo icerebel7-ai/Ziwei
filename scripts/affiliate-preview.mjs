@@ -2,6 +2,7 @@ import {execFileSync} from 'node:child_process'
 import assert from 'node:assert/strict'
 
 import {buildPreview,manifest} from './affiliate-static.mjs'
+import {browserActors,consumerActor,secondConsumerBrowser} from './affiliate-actors.mjs'
 import targetConfig from './affiliate-target.cjs'
 function checkDeployment(p,d) {
   assert.ok(['preview','all_except_custom_domains','all'].includes(d.projectSettings?.ssoProtection?.deploymentType))
@@ -149,7 +150,7 @@ export async function verify(p,s,context) {
     assert.deepEqual(manifest(remote),manifest(files))
     assert.equal(d.meta.wf27ManifestSha256,manifest(files).digest)
   }
-  if(response.status()===302)checkSSO(p,302,response.headers.get('location'))
+  if(response.status===302)checkSSO(p,302,response.headers.get('location'))
   if(!context.pages().length){
     await context.routeWebSocket('**/*',socket=>socket.close())
     await memberLogin(context,p)
@@ -195,16 +196,17 @@ export async function verify(p,s,context) {
   return page
 }
 
-export async function openWorkspace(page,p,s,actor,i,trace) {
+export async function openWorkspace(page,p,s,browserIndex,trace) {
+  const actor=browserActors[browserIndex]
   const context=page.context()
-  if(actor===2)await page.exposeFunction('wf27ReadOrder',()=>trace)
+  if(actor===consumerActor)await page.exposeFunction('wf27ReadOrder',()=>trace)
   const sessions=[...s.browserSessions]
-  if(i===5)sessions[actor]=s.deviceSession
+  if(browserIndex===secondConsumerBrowser)sessions[actor]=s.deviceSession
   await context.addInitScript(({origin,ids,publishable,sessions,actor})=>{
       if(location.origin===origin) Object.assign(window,{wf27Ids:ids,wf27Actor:ids[actor],wf27Publishable:publishable,wf27Sessions:sessions})
     },{origin:p.preview,ids:p.ids,publishable:s.publishable,sessions,actor})
   await page.reload()
-  await page.locator('form input[name=access]').fill(s.browserTokens[i],{timeout:10000})
+  await page.locator('form input[name=access]').fill(s.browserTokens[browserIndex],{timeout:10000})
   await page.locator('form button').click()
   const selector=['#rehearsal-title','#rehearsal-title','summary','details summary','[role=tab]'][actor]
   for(const width of [320,390,820,1360]){
@@ -214,7 +216,7 @@ export async function openWorkspace(page,p,s,actor,i,trace) {
     await page.reload()
     await page.locator(selector).first().waitFor({timeout:15000})
     assert.equal(await page.locator('[role=alert]').count(),0)
-    if(actor===2)assert.ok((await page.locator('output').first().innerText()).includes(p.payment))
+    if(actor===consumerActor)assert.ok((await page.locator('output').first().innerText()).includes(p.payment))
     assert.equal(await page.evaluate(()=>window.wf27User.user.id),p.ids[actor])
   }
 }

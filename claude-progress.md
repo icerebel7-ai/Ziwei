@@ -837,3 +837,10 @@
 - bullhead 合并前 ./init.sh 和 test-affiliate-acceptance 7/7。确认 1fbf1dd 含 8019a65，--no-ff 合并为 6c2d4a8，合并后 ./init.sh 通过。保留原 CLI 缓存差异，独立本地干净副本首次缺 React，链接本树 nextjs/node_modules 后按放行清单 --build 两次，四文件逐字节相同，清单 fa18b1f24761b78c1949ca5a1be68dffcb9db07294a83b3c72deab16bc68e991。
 - 按 docs/affiliate-release-checklist.md 和 docs/affiliate-acceptance.md 使用临时依赖。node --test scripts/test-affiliate-{hosted,acceptance}.mjs 19/19，含拦截四端六会话及报告守卫。access 权限恢复、payment-window --restricted-only ES256 双入口重放与冲突、REFUND_PG_BIN 竞态通过。pilot-local --all-sql 默认及 --production-baseline 各 23 SQL、旧 Web 写入与回退通过。upgrade 共享和专用历史库均观测到并发退款阻塞、仅退款一次及旧回单回退。
 - 四 UI 全开首次策略回单失败，旧 keyUpload 替身返回 undefined，无法读取 upload.error。仅修测试替身，成功返回 error:null，重复对象模拟 409，未改断言或业务。SUPPORT_UI=1 ORDER_UI=1 POLICY_UI=1 REHEARSAL_UI=1 node scripts/test-payment-window.mjs 完整重跑通过，含中英复核、刷新和审计。清单其余八个独立脚本通过。仅本地合成，双构建对应合并提交。托管 A01–24、自然注册与真实履约、授权签认仍缺，blocked。下一轮先 ./init.sh。
+
+### 2027-01-02 #27 Preview 核验修复与 Standards 复验
+
+- 从本地 integration/whatsfate-v3.2 6c32ce5 开始，读取 #1/#27 本地副本、接续手册与 Standards 复审。离线 init 初跑缺 npm 缓存，复用同基线已安装依赖后 init、TypeScript 及 payment-window smoke 通过。
+- test-affiliate-preview 使用原生 Fetch Response 和浏览器接口夹具，先复现 401 与官方 302 均报 status is not a function。f8e5bea 修正数值属性读取，401 和官方 SSO 302 通过，拒绝公开 200、伪官方域名、错误回跳、无成员响应、错误成员 SHA 及文件字节差异。保留精确部署、构建前后 HEAD、成员、文件、CSP 与 Edge 版本验证。
+- 8528ead 用具名成员与浏览器映射核对十一条会话，隔离 PostgreSQL 拒绝第二设备绑定到错误主体。两版回单共用不可覆盖上传及 409 分类，v2 保留 ready 跳过上传，两版仍分别核对存储字节并返回各自响应。离线 Edge 打包与夹具拒绝不确定上传，允许同字节 409 重放。
+- 合入本地 integration tip 时已包含 6c32ce5。复跑离线 init、payment-window、隔离 PG access、preview/hosted/acceptance 26/26。仅合成数据与拦截夹具。平台成员真实登录、回跳 Cookie、托管文件 API 原字节和 A01–24 仍待验，#27 保持 blocked。未访问云、日志或凭据，未改共享配置、部署或推送。

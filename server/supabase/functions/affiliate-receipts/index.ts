@@ -1,3 +1,4 @@
+import { uploadReceipt } from '../_shared/affiliate-receipt-upload.ts'
 import { affiliatePilotAllowed } from '../_shared/affiliate-pilot.ts'
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { handleCORS, corsHeaders } from '../_shared/cors.ts'
@@ -66,11 +67,8 @@ serve(async req => {
       const meta = await rpc('reserve', { batch_id: body.batch_id, request_id: body.request_id, mime: body.mime, size: bytes.length, sha256: hash })
       // Reuse a server-generated immutable object key. A timeout may mean that
       // Storage accepted the upload, so never abandon or overwrite on error.
-      {
-        const upload = await client.storage.from(bucket).upload(meta.object_key, bytes, { contentType: body.mime, upsert: false, cacheControl: '0' })
-        if (upload.error && String((upload.error as {statusCode?: string}).statusCode) !== '409') {
-          return jsonError('Upload outcome is not yet confirmed. Retry the same file.', 503)
-        }
+      if (!await uploadReceipt(client.storage, bucket, meta.object_key, bytes, body.mime)) {
+        return jsonError('Upload outcome is not yet confirmed. Retry the same file.', 503)
       }
       const stored = await client.storage.from(bucket).download(meta.object_key)
       if (stored.error || !stored.data) return jsonError('Upload outcome is not yet confirmed. Retry the same file.', 503)

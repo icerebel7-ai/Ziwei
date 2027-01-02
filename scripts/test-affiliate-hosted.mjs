@@ -172,7 +172,7 @@ test('isolated browser opens five-account login without an external request',asy
     const {openWorkspace}=await import('./affiliate-preview.mjs')
     const plan={preview:'http://127.0.0.1',ids:['a','b','c','d','e'],payment:'order-id'}
     const buyerToken=enc({alg:'ES256'})+'.'+enc({iss:'https://zctxvxmrscfmghtwbcpv.supabase.co/auth/v1',aud:'authenticated',session_id:'6',sub:'c',exp:Math.floor(Date.now()/1000)+3600})+'.YWJj'
-    await openWorkspace(page,plan,{browserTokens:[,,,,,buyerToken],browserSessions:['1','2','3','4','5'],deviceSession:'6',publishable:'sb_publishable_fixture'},2,5,{payment:plan.payment})
+    await openWorkspace(page,plan,{browserTokens:[,,,,,buyerToken],browserSessions:['1','2','3','4','5'],deviceSession:'6',publishable:'sb_publishable_fixture'},5,{payment:plan.payment})
     assert.deepEqual(failures,[])
   }finally{await browser.close()}
 })
@@ -331,7 +331,7 @@ test('six isolated browser sessions exercise four protected surfaces and A18',as
       })
       await page.goto(p.preview)
       const order={payment:p.payment,fulfillment:'pending'}
-      await openWorkspace(page,p,s,actor,i,order)
+      await openWorkspace(page,p,s,i,order)
       if(actor===2){
         await page.locator('[data-confirm-pilot]').click({timeout:2000})
         order.fulfillment='fulfilled'
