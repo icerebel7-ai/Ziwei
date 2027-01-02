@@ -149,7 +149,7 @@ export async function verify(p,s,context) {
     assert.deepEqual(manifest(remote),manifest(files))
     assert.equal(d.meta.wf27ManifestSha256,manifest(files).digest)
   }
-  if(response.status()===302)checkSSO(p,302,response.headers.get('location'))
+  if(response.status===302)checkSSO(p,302,response.headers.get('location'))
   if(!context.pages().length){
     await context.routeWebSocket('**/*',socket=>socket.close())
     await memberLogin(context,p)
