@@ -7,6 +7,7 @@ import {isDeepStrictEqual} from 'node:util'
 import {createRequire} from 'node:module'
 import {createInterface} from 'node:readline/promises'
 import {edges} from './affiliate-edge.mjs'
+import {browserActors,consumerActor,secondConsumerBrowser} from './affiliate-actors.mjs'
 import {verify,openWorkspace} from './affiliate-preview.mjs'
 import {consumerTrace,checkSessions,checkUsers,grant,restore,snapshot} from './affiliate-access.mjs'
 import {authenticate,contracts,requests} from './affiliate-hosted-checks.mjs'
@@ -140,11 +141,11 @@ async function run(attempt,s,browser) {
   assert.equal(attempt.environment,ref)
   assert.equal(new Date(attempt.at).toISOString(),attempt.at)
   assert.ok(/^sb_publishable_[A-Za-z0-9_-]+$/.test(s.publishable))
-  assert.equal(s.browserTokens.length,6)
+  assert.equal(s.browserTokens.length,browserActors.length)
   const pages=[]
-  for(const actor of [0,1,2,3,4,2]){
+  for(let i=0;i<browserActors.length;i++){
     const context=await browser.newContext({serviceWorkers:'block'})
-    pages.push({actor,page:await verify(p,s,context)})
+    pages.push(await verify(p,s,context))
   }
   const prompt=createInterface({input:process.stdin,output:process.stderr})
   try {
@@ -152,7 +153,7 @@ async function run(attempt,s,browser) {
     assert.equal(answer,p.deployment)
   } finally { prompt.close() }
   const sessions=await authenticate(p,s)
-  const browsers=await authenticate({ids:[...p.ids,p.ids[2]]},{publishable:s.publishable,tokens:s.browserTokens})
+  const browsers=await authenticate({ids:browserActors.map(actor=>p.ids[actor])},{publishable:s.publishable,tokens:s.browserTokens})
   assert.deepEqual(browsers,[...s.browserSessions,s.deviceSession])
   const db=await connect(s)
   const recheck=[]
@@ -180,15 +181,15 @@ async function run(attempt,s,browser) {
       writeFileSync(journal,JSON.stringify({...data,ref,acl:privileges}),{mode:0o600,flag:'wx',flush:true})
       recorded=true
     })
-    await Promise.all(pages.map(({actor,page},i)=>openWorkspace(page,p,s,actor,i,trace)))
-    const consent=pages[2].page.locator('[data-confirm-pilot]')
+    await Promise.all(pages.map((page,i)=>openWorkspace(page,p,s,i,trace)))
+    const consent=pages[consumerActor].locator('[data-confirm-pilot]')
     await consent.check()
     assert.ok(await consent.isChecked())
     assert.deepEqual(await consumerTrace(db,p,false),trace)
     await contracts(db,p,s,recheck)
     Object.assign(trace,await consumerTrace(db,p,true))
-    for(const i of [2,5]){
-      const {page}=pages[i]
+    for(const i of [consumerActor,secondConsumerBrowser]){
+      const page=pages[i]
       await page.reload()
       const receipt=page.locator('output[data-state=fulfilled]')
       assert.ok((await receipt.innerText({timeout:15000})).includes(p.payment))
@@ -199,7 +200,7 @@ async function run(attempt,s,browser) {
       const answer=await tty.question('Complete protected browser checks, sign out, then type DONE within 20 minutes: ',{signal:AbortSignal.timeout(Math.max(0,deadline-Date.now()))})
       assert.equal(answer,'DONE')
     } finally { tty.close() }
-    for(const {page} of pages)await verify(p,s,page.context())
+    for(const page of pages)await verify(p,s,page.context())
     assert.equal((await db.query('select max(version) v from supabase_migrations.schema_migrations')).rows[0].v,p.migration)
     validate(p)
   } finally {
