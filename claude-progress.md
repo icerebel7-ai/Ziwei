@@ -831,3 +831,9 @@
 - 3f5bcab 上复核两份追加审查，已包含集成 tip 8019a65。重跑离线 init、payment-window、--restricted-only、test-affiliate-access、node --test scripts/test-affiliate-{hosted,acceptance}.mjs 通过，后两套共 19 项。仅本地临时 PG、PGlite、回环和 Chrome 拦截夹具。
 - 先红后绿覆盖第十一条会话、错绑恢复、六上下文四端四宽刷新、订单待确认与完成、缺失归因和回单失败。禁止刷新令牌，加载及请求复核固定身份。回单返回错误脱敏 503，仅重复对象 409 经原字节及哈希复核才继续。统一 Edge 目标、公开套餐字段和构建前后 HEAD 检查。
 - 受限入口要求已合法消费的注册意图，同一订单以零积分签名履约、退款事件及佣金记录核对。托管禁用标签页模拟。当前权限无法自然注册或为旧用户补造意图，无合规前置证据必须停止。六次成员 SSO、十一会话签发、托管四端完整业务操作、实际退款与 A01–24 均未验，仍 blocked。未访问远程或改云权限。接续从 ./init.sh 和 docs/affiliate-release-checklist.md 开始。
+
+### 2027-01-02 #27 独立集成复验
+
+- bullhead 合并前 ./init.sh 和 test-affiliate-acceptance 7/7。确认 1fbf1dd 含 8019a65，--no-ff 合并为 6c2d4a8，合并后 ./init.sh 通过。保留原 CLI 缓存差异，独立本地干净副本首次缺 React，链接本树 nextjs/node_modules 后按放行清单 --build 两次，四文件逐字节相同，清单 fa18b1f24761b78c1949ca5a1be68dffcb9db07294a83b3c72deab16bc68e991。
+- 按 docs/affiliate-release-checklist.md 和 docs/affiliate-acceptance.md 使用临时依赖。node --test scripts/test-affiliate-{hosted,acceptance}.mjs 19/19，含拦截四端六会话及报告守卫。access 权限恢复、payment-window --restricted-only ES256 双入口重放与冲突、REFUND_PG_BIN 竞态通过。pilot-local --all-sql 默认及 --production-baseline 各 23 SQL、旧 Web 写入与回退通过。upgrade 共享和专用历史库均观测到并发退款阻塞、仅退款一次及旧回单回退。
+- 四 UI 全开首次策略回单失败，旧 keyUpload 替身返回 undefined，无法读取 upload.error。仅修测试替身，成功返回 error:null，重复对象模拟 409，未改断言或业务。SUPPORT_UI=1 ORDER_UI=1 POLICY_UI=1 REHEARSAL_UI=1 node scripts/test-payment-window.mjs 完整重跑通过，含中英复核、刷新和审计。清单其余八个独立脚本通过。仅本地合成，双构建对应合并提交。托管 A01–24、自然注册与真实履约、授权签认仍缺，blocked。下一轮先 ./init.sh。

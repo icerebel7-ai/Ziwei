@@ -10,7 +10,11 @@ const web=createRequire(resolve(base,'package.json'))
 
 module.exports=async function testUI({a,b,c,query,db,owner,request,draftBatch,created,held}) {
   const files=new Map()
-  async function keyUpload(key,bytes){ if(!files.has(key)) files.set(key,new Blob([bytes])) }
+  async function keyUpload(key,bytes){
+    if(files.has(key)) return {error:{statusCode:'409'}}
+    files.set(key,new Blob([bytes]))
+    return {error:null}
+  }
   globalThis.localDb={
     storage:{from:()=>({
       upload:keyUpload,
